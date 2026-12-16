@@ -1,0 +1,26 @@
+{
+  "tool": "list_projects",
+  "arguments": {
+    "area": "Area 1"
+  },
+  "result": {
+    "items": [
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project in Area 1",
+        "type": "project",
+        "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 1
+  },
+  "urls": []
+}

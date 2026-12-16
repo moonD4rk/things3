@@ -1,0 +1,31 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "HbKGAeZKFDkWH5osSBNHvz"
+  },
+  "result": {
+    "item": {
+      "area": {
+        "title": "Area 1",
+        "uuid": "DciSFacytdrNG1nRaMJPgY"
+      },
+      "deadline": "2040-11-04",
+      "heading": {
+        "title": "Heading",
+        "uuid": "6QpDLSHZMRAUSAeZ9mNvgt"
+      },
+      "notes": "With\nNotes",
+      "project": {
+        "title": "Project in Area 1",
+        "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+      },
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "To-Do in Heading",
+      "type": "todo",
+      "uuid": "HbKGAeZKFDkWH5osSBNHvz"
+    },
+    "success": true
+  },
+  "urls": []
+}

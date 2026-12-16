@@ -1,0 +1,31 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "project": "TCozQq",
+    "view": "anytime"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Important"
+        ],
+        "title": "To-Do in Project",
+        "type": "todo",
+        "uuid": "E18tg5qepzrQk9J6jQtb5C"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 1
+  },
+  "urls": []
+}

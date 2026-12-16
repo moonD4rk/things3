@@ -1,0 +1,29 @@
+{
+  "tool": "list_areas",
+  "arguments": {},
+  "result": {
+    "items": [
+      {
+        "title": "Area 3",
+        "uuid": "Y3JC4XeyGWxzDocQL4aobo"
+      },
+      {
+        "title": "Area 2",
+        "uuid": "3UXZmXt9qNMTWL5iZNyrxj"
+      },
+      {
+        "tags": [
+          "Errand",
+          "Important"
+        ],
+        "title": "Area 1",
+        "uuid": "DciSFacytdrNG1nRaMJPgY"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 3
+  },
+  "urls": []
+}

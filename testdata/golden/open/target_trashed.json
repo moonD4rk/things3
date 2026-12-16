@@ -1,0 +1,31 @@
+{
+  "tool": "open",
+  "arguments": {
+    "target": "A2oPvtt4dXoypeoLc8uYzY"
+  },
+  "result": {
+    "item": {
+      "area": {
+        "title": "Area 1",
+        "uuid": "DciSFacytdrNG1nRaMJPgY"
+      },
+      "notes": "With\nNotes",
+      "project": {
+        "title": "Cancelled Project in Area",
+        "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+      },
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "Deleted Todo",
+      "trashed": true,
+      "type": "todo",
+      "uuid": "A2oPvtt4dXoypeoLc8uYzY"
+    },
+    "message": "Deleted Todo",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=A2oPvtt4dXoypeoLc8uYzY"
+  ]
+}

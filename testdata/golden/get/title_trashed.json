@@ -1,0 +1,14 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "Deleted Todo"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"Deleted Todo\""
+    },
+    "success": false
+  },
+  "urls": []
+}

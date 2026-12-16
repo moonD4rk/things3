@@ -1,0 +1,55 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "limit": 3,
+    "page": 2,
+    "view": "anytime"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Important"
+        ],
+        "title": "To-Do in Project",
+        "type": "todo",
+        "uuid": "E18tg5qepzrQk9J6jQtb5C"
+      },
+      {
+        "area": {
+          "title": "Area 3",
+          "uuid": "Y3JC4XeyGWxzDocQL4aobo"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Todo in Area 3",
+        "type": "todo",
+        "uuid": "EJxkdyCLyjJx6wucDPUcvu"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "To-Do in Area 1",
+        "type": "todo",
+        "uuid": "Q7uN9y3jp5ChZAGjZJhMfY"
+      }
+    ],
+    "page": 2,
+    "pages": 4,
+    "success": true,
+    "total": 10
+  },
+  "urls": []
+}

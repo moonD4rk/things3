@@ -1,0 +1,17 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "add_tags": [
+      "Errand"
+    ],
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?add-tags=Errand&auth-token=vKkylosuSuGwxrz7qcklOw&id=5pUx6PESj3ctFYbgth1PXY"
+  ]
+}

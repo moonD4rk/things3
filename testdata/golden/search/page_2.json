@@ -1,0 +1,63 @@
+{
+  "tool": "search",
+  "arguments": {
+    "limit": 5,
+    "page": 2,
+    "query": "To-Do"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Pending"
+        ],
+        "title": "To-Do in Anytime",
+        "type": "todo",
+        "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Someday",
+        "type": "todo",
+        "uuid": "JLYSEPFkLfBC5rhGJRa5S1"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:28-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Anytime",
+        "type": "todo",
+        "uuid": "NSzDo18ibpJ1H8xStXLvto"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "completed",
+        "title": "Completed To-Do in Inbox",
+        "type": "todo",
+        "uuid": "LgqUAQAdNsS3CGHok4EjLa"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:29-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Anytime",
+        "type": "todo",
+        "uuid": "Ak7cN3VDSnpW6MQt7tf4cd"
+      }
+    ],
+    "page": 2,
+    "pages": 7,
+    "success": true,
+    "total": 33
+  },
+  "urls": []
+}

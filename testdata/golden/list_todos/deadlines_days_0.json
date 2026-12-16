@@ -1,0 +1,80 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "days": 0,
+    "view": "deadlines"
+  },
+  "result": {
+    "items": [
+      {
+        "deadline": "2021-03-28",
+        "repeat": "every week after completion",
+        "repeating": true,
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Repeating To-Do",
+        "type": "todo",
+        "uuid": "K9bx7h1xCJdevvyWardZDq",
+        "when": "2020-12-19"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "deadline": "2021-05-21",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Overdue Todo automatically shown in Today",
+        "type": "todo",
+        "uuid": "KisAmSsnzCcRRumjY4TkVV"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "deadline": "2021-05-21",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Overdue Todo not shown in Today",
+        "type": "todo",
+        "uuid": "Cc73oaq1C2mDMpZZUJaBxe"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "deadline": "2040-11-04",
+        "heading": {
+          "title": "Heading",
+          "uuid": "6QpDLSHZMRAUSAeZ9mNvgt"
+        },
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "To-Do in Heading",
+        "type": "todo",
+        "uuid": "HbKGAeZKFDkWH5osSBNHvz"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 4
+  },
+  "urls": []
+}

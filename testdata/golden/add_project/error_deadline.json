@@ -1,0 +1,16 @@
+{
+  "tool": "add_project",
+  "arguments": {
+    "deadline": "2025-13-01",
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "invalid deadline \"2025-13-01\": use YYYY-MM-DD"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

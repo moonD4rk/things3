@@ -1,0 +1,17 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "area": "Area 1",
+    "project": "Project in Area 1",
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "project and area are mutually exclusive"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

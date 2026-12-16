@@ -1,0 +1,3693 @@
+{
+  "instructions": "things3 exposes the Things 3 task manager as verb-shaped tools that mirror its command line.\n\nReads (list_todos, list_projects, list_areas, list_tags, search, get) query the local database.\nWrites (add_todo, add_project, complete, schedule, move, edit) go through the Things URL scheme and are\nconfirmed against the database; each result reports verified true or false. A schedule, move, or edit that\nchanges nothing reports false, because Things leaves an item that is already in the requested state\nuntouched; complete is confirmed by the status itself. open reveals an item or list in the Things app.\n\nWherever a tool accepts an id, target, or destination it resolves a full UUID, a UUID prefix of four or\nmore characters, an exact title, or a title substring. When a title names several items the single open one\nwins (the single closed one when reopening); a match that is still ambiguous returns candidate UUIDs to\nretry with. A todo reports the project and area it belongs to even when it sits under a heading or inside\na project. Dates use YYYY-MM-DD; when also accepts today, tomorrow, evening, anytime, and someday; reminder\nuses HH:MM. Inherited URL-scheme limits: no delete or trash, no move to Inbox, checklist items can be\nreplaced or added but not checked off or changed one by one, and unknown tags are ignored by Things.\nTrashed items and repeating series (template true) can be read and opened by UUID but not changed; repeat\nsays how a series recurs.\n\nLists report total and pages. Start with the default page size, which answers most questions, and fetch\nfurther pages only when the question needs them. When only the count matters, pass limit 1 and read total.\nFor a date-scoped question on upcoming, logbook, or deadlines, pass days rather than paging the whole view.\nList and search items shorten notes; get returns the full note.",
+  "tools": [
+    {
+      "description": "Create a project. title is required. when accepts today, tomorrow, evening, anytime, someday, or YYYY-MM-DD; deadline is YYYY-MM-DD; reminder is HH:MM. area places it; tags takes a list; todos seeds initial child todos. Unknown tags are ignored by Things. The result reports whether the write was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "destination area (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "deadline": {
+            "description": "deadline date, YYYY-MM-DD",
+            "type": "string"
+          },
+          "notes": {
+            "description": "the project notes",
+            "type": "string"
+          },
+          "reminder": {
+            "description": "reminder time, HH:MM",
+            "type": "string"
+          },
+          "tags": {
+            "description": "tag names; unknown tags are ignored by Things",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "the project title",
+            "type": "string"
+          },
+          "todos": {
+            "description": "initial child todo titles",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "when": {
+            "description": "schedule: today, tomorrow, evening, anytime, someday, or YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "add_project",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Create a todo. title is required. when accepts today, tomorrow, evening, anytime, someday, or YYYY-MM-DD; deadline is YYYY-MM-DD; reminder is HH:MM. Place it with project, area (mutually exclusive), or heading (a heading within the destination project, requires project). tags and checklist take lists. Unknown tags are ignored by Things. The result reports whether the write was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "destination area (UUID, prefix, or title); mutually exclusive with project",
+            "type": "string"
+          },
+          "checklist": {
+            "description": "checklist item titles",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "deadline": {
+            "description": "deadline date, YYYY-MM-DD",
+            "type": "string"
+          },
+          "heading": {
+            "description": "a heading within the destination project; requires project",
+            "type": "string"
+          },
+          "notes": {
+            "description": "the todo notes",
+            "type": "string"
+          },
+          "project": {
+            "description": "destination project (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "reminder": {
+            "description": "reminder time, HH:MM",
+            "type": "string"
+          },
+          "tags": {
+            "description": "tag names; unknown tags are ignored by Things",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "title": {
+            "description": "the todo title",
+            "type": "string"
+          },
+          "when": {
+            "description": "schedule: today, tomorrow, evening, anytime, someday, or YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "type": "object"
+      },
+      "name": "add_todo",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Set a todo or project's status. status is required: completed, canceled, or incomplete (which reopens a completed or canceled item). target resolves a UUID, prefix, or title. The result reports whether the status change was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "completed, canceled, or incomplete (reopen)",
+            "enum": [
+              "completed",
+              "canceled",
+              "incomplete"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "description": "the item to update (UUID, prefix, or title)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "status"
+        ],
+        "type": "object"
+      },
+      "name": "complete",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Edit a todo or project's attributes; set at least one. title sets the title. notes replaces the notes, prepend_notes and append_notes add to them, clear_notes empties them. deadline (YYYY-MM-DD) sets and clear_deadline removes the deadline. tags replaces all tags, add_tags adds, clear_tags removes all. For a todo, checklist replaces the checklist, prepend_checklist and append_checklist add items, and clear_checklist removes it; existing items cannot be checked off or changed one by one. reminder (HH:MM) keeps the day the item is scheduled for and is rejected on an item with no scheduled day (use schedule first). A field and its clear_ counterpart are mutually exclusive. target resolves a UUID, prefix, or title. The result reports whether the edit was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "add_tags": {
+            "description": "add tags without removing existing ones",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "append_checklist": {
+            "description": "add checklist items at the bottom (todos only)",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "append_notes": {
+            "description": "add text after the notes",
+            "type": "string"
+          },
+          "checklist": {
+            "description": "replace the checklist with these items (todos only)",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "clear_checklist": {
+            "description": "remove the checklist (todos only)",
+            "type": "boolean"
+          },
+          "clear_deadline": {
+            "description": "clear the deadline",
+            "type": "boolean"
+          },
+          "clear_notes": {
+            "description": "empty the notes",
+            "type": "boolean"
+          },
+          "clear_tags": {
+            "description": "remove every tag",
+            "type": "boolean"
+          },
+          "deadline": {
+            "description": "set the deadline, YYYY-MM-DD",
+            "type": "string"
+          },
+          "notes": {
+            "description": "replace the notes",
+            "type": "string"
+          },
+          "prepend_checklist": {
+            "description": "add checklist items at the top (todos only)",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "prepend_notes": {
+            "description": "add text before the notes",
+            "type": "string"
+          },
+          "reminder": {
+            "description": "set the reminder HH:MM; requires and keeps a scheduled day",
+            "type": "string"
+          },
+          "tags": {
+            "description": "replace all tags",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "target": {
+            "description": "the item to edit (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "title": {
+            "description": "set the title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target"
+        ],
+        "type": "object"
+      },
+      "name": "edit",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Look up a single todo or project by id (Quick Find): a full UUID, a 4+ character prefix, an exact title, or a title substring. When a title names several items, the single open one wins. A todo answer includes its checklist; a project answer nests its incomplete todos and headings. A UUID also finds trashed items and repeating series (trashed or template is then true). This reads only and never opens the app; use open to reveal an item.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "the item to look up: full UUID, 4+ character prefix, exact title, or title substring",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "headings": {
+            "description": "a project's headings",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "uuid",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "todos": {
+            "description": "a project's incomplete todos",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "checklist": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "description": "incomplete, completed, or canceled",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "uuid": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uuid",
+                      "title",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "completed_at": {
+                  "description": "when the item was completed or canceled, RFC 3339",
+                  "type": "string"
+                },
+                "deadline": {
+                  "description": "the deadline date, YYYY-MM-DD",
+                  "type": "string"
+                },
+                "evening": {
+                  "description": "true when the todo is in the This Evening section of Today",
+                  "type": "boolean"
+                },
+                "heading": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "notes_truncated": {
+                  "description": "true when notes were shortened; use get for full text",
+                  "type": "boolean"
+                },
+                "project": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "reminder": {
+                  "description": "the reminder time, HH:MM",
+                  "type": "string"
+                },
+                "repeat": {
+                  "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                  "type": "string"
+                },
+                "repeating": {
+                  "description": "true when the item belongs to a repeating series",
+                  "type": "boolean"
+                },
+                "start": {
+                  "description": "the start bucket: inbox, anytime, or someday",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "incomplete, completed, or canceled",
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "template": {
+                  "description": "the repeating series itself: read-only, when is its next occurrence",
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trashed": {
+                  "description": "true when the item is in the Trash, where it is read-only",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "todo or project",
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                },
+                "when": {
+                  "description": "the scheduled start date, YYYY-MM-DD",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "uuid",
+                "title",
+                "status",
+                "start"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "success"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "List all areas. Results are paginated: read total and pages and fetch more only when needed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "description": "page size; defaults to 20, capped at 100",
+            "maximum": 100,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "description": "1-based page number",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_areas",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "title": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "uuid",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "description": "the 1-based page number returned",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "the total number of pages available",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "total": {
+            "description": "the total number of items before pagination",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "items",
+          "total",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "List projects, optionally filtered by area or tag. status selects incomplete (default), completed, canceled, or any. Results are paginated: read total and pages and fetch more only when needed. Notes are shortened here (notes_truncated); use get for full text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "keep only projects in this area (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "page size; defaults to 20, capped at 100",
+            "maximum": 100,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "description": "1-based page number",
+            "type": "integer"
+          },
+          "status": {
+            "description": "incomplete (default), completed, canceled, or any",
+            "enum": [
+              "incomplete",
+              "completed",
+              "canceled",
+              "any"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "keep only projects carrying this tag, case-insensitive",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_projects",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "checklist": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "description": "incomplete, completed, or canceled",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "uuid": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uuid",
+                      "title",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "completed_at": {
+                  "description": "when the item was completed or canceled, RFC 3339",
+                  "type": "string"
+                },
+                "deadline": {
+                  "description": "the deadline date, YYYY-MM-DD",
+                  "type": "string"
+                },
+                "evening": {
+                  "description": "true when the todo is in the This Evening section of Today",
+                  "type": "boolean"
+                },
+                "heading": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "notes_truncated": {
+                  "description": "true when notes were shortened; use get for full text",
+                  "type": "boolean"
+                },
+                "project": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "reminder": {
+                  "description": "the reminder time, HH:MM",
+                  "type": "string"
+                },
+                "repeat": {
+                  "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                  "type": "string"
+                },
+                "repeating": {
+                  "description": "true when the item belongs to a repeating series",
+                  "type": "boolean"
+                },
+                "start": {
+                  "description": "the start bucket: inbox, anytime, or someday",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "incomplete, completed, or canceled",
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "template": {
+                  "description": "the repeating series itself: read-only, when is its next occurrence",
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trashed": {
+                  "description": "true when the item is in the Trash, where it is read-only",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "todo or project",
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                },
+                "when": {
+                  "description": "the scheduled start date, YYYY-MM-DD",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "uuid",
+                "title",
+                "status",
+                "start"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "description": "the 1-based page number returned",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "the total number of pages available",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "total": {
+            "description": "the total number of items before pagination",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "items",
+          "total",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "List all tags. Results are paginated: read total and pages and fetch more only when needed.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "description": "page size; defaults to 20, capped at 100",
+            "maximum": 100,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "description": "1-based page number",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_tags",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "shortcut": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "uuid",
+                "title"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "description": "the 1-based page number returned",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "the total number of pages available",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "total": {
+            "description": "the total number of items before pagination",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "items",
+          "total",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "List a Things sidebar view exactly as the app shows it. 'view' is required: inbox, today, upcoming, anytime, someday, logbook, deadlines, or trash. Items are todos and, where the app lists them, projects (type tells which): today and upcoming include scheduled projects, someday lists Someday projects and standalone Someday todos, logbook lists closed projects and the closed todos not folded into one. anytime holds only todos you can act on now, so todos of a Someday project are absent. upcoming is in date order and includes each repeating series at its next occurrence and unscheduled items at their deadline; logbook is newest-first, deadlines soonest-first. Narrow further by project, area, or tag. For a date-scoped question pass days on upcoming, logbook, or deadlines; logbook defaults to the last 30 days. Results are paginated: read total and pages and fetch more pages only when the question needs them. Notes are shortened here (notes_truncated); use get for full text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "description": "keep only items in this area (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "days": {
+            "description": "day window for upcoming/logbook/deadlines; logbook defaults to 30, 0 = all",
+            "type": [
+              "null",
+              "integer"
+            ]
+          },
+          "limit": {
+            "default": 20,
+            "description": "page size; defaults to 20, capped at 100",
+            "maximum": 100,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "description": "1-based page number",
+            "type": "integer"
+          },
+          "project": {
+            "description": "keep only todos in this project (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "tag": {
+            "description": "keep only items carrying this tag, case-insensitive",
+            "type": "string"
+          },
+          "view": {
+            "description": "the sidebar view to list",
+            "enum": [
+              "inbox",
+              "today",
+              "upcoming",
+              "anytime",
+              "someday",
+              "logbook",
+              "deadlines",
+              "trash"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "view"
+        ],
+        "type": "object"
+      },
+      "name": "list_todos",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "checklist": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "description": "incomplete, completed, or canceled",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "uuid": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uuid",
+                      "title",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "completed_at": {
+                  "description": "when the item was completed or canceled, RFC 3339",
+                  "type": "string"
+                },
+                "deadline": {
+                  "description": "the deadline date, YYYY-MM-DD",
+                  "type": "string"
+                },
+                "evening": {
+                  "description": "true when the todo is in the This Evening section of Today",
+                  "type": "boolean"
+                },
+                "heading": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "notes_truncated": {
+                  "description": "true when notes were shortened; use get for full text",
+                  "type": "boolean"
+                },
+                "project": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "reminder": {
+                  "description": "the reminder time, HH:MM",
+                  "type": "string"
+                },
+                "repeat": {
+                  "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                  "type": "string"
+                },
+                "repeating": {
+                  "description": "true when the item belongs to a repeating series",
+                  "type": "boolean"
+                },
+                "start": {
+                  "description": "the start bucket: inbox, anytime, or someday",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "incomplete, completed, or canceled",
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "template": {
+                  "description": "the repeating series itself: read-only, when is its next occurrence",
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trashed": {
+                  "description": "true when the item is in the Trash, where it is read-only",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "todo or project",
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                },
+                "when": {
+                  "description": "the scheduled start date, YYYY-MM-DD",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "uuid",
+                "title",
+                "status",
+                "start"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "description": "the 1-based page number returned",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "the total number of pages available",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "total": {
+            "description": "the total number of items before pagination",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "items",
+          "total",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Move a todo or project to a project or area (the app's Move). to is required and resolves a UUID, prefix, or title. A todo can move to a project or an area; a project can move only to an area. The URL scheme cannot move items to the Inbox, and dates belong to schedule, not here. The result reports whether the move was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "target": {
+            "description": "the item to move (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "to": {
+            "description": "destination project or area (UUID, prefix, or title)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "to"
+        ],
+        "type": "object"
+      },
+      "name": "move",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Reveal an item or list in the Things app. Provide exactly one of: target (an item to reveal, resolved by UUID, prefix, or title), view (a built-in list: inbox, today, upcoming, anytime, someday, logbook, deadlines, or projects), or query (text to run the app's full-text search for). This is the only tool that touches the app UI.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "text to open the app's search for",
+            "type": "string"
+          },
+          "target": {
+            "description": "an item to reveal (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "view": {
+            "description": "a built-in list to open",
+            "enum": [
+              "inbox",
+              "today",
+              "upcoming",
+              "anytime",
+              "someday",
+              "logbook",
+              "deadlines",
+              "projects"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "open",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Schedule a todo or project (the app's When). when is required: today, tomorrow, evening, anytime, someday, or YYYY-MM-DD. reminder (HH:MM) optionally sets a reminder on that day; it needs a day, so it is rejected with anytime or someday. target resolves a UUID, prefix, or title. The result reports whether the change was verified in the database.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "reminder": {
+            "description": "reminder time on that day, HH:MM",
+            "type": "string"
+          },
+          "target": {
+            "description": "the item to schedule (UUID, prefix, or title)",
+            "type": "string"
+          },
+          "when": {
+            "description": "today, tomorrow, evening, anytime, someday, or YYYY-MM-DD",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "when"
+        ],
+        "type": "object"
+      },
+      "name": "schedule",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "item": {
+            "additionalProperties": false,
+            "description": "the item as it stands after a confirmed write",
+            "properties": {
+              "area": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "checklist": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "status": {
+                      "description": "incomplete, completed, or canceled",
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "completed_at": {
+                "description": "when the item was completed or canceled, RFC 3339",
+                "type": "string"
+              },
+              "deadline": {
+                "description": "the deadline date, YYYY-MM-DD",
+                "type": "string"
+              },
+              "evening": {
+                "description": "true when the todo is in the This Evening section of Today",
+                "type": "boolean"
+              },
+              "heading": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "notes": {
+                "type": "string"
+              },
+              "notes_truncated": {
+                "description": "true when notes were shortened; use get for full text",
+                "type": "boolean"
+              },
+              "project": {
+                "additionalProperties": false,
+                "properties": {
+                  "title": {
+                    "type": "string"
+                  },
+                  "uuid": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "uuid",
+                  "title"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reminder": {
+                "description": "the reminder time, HH:MM",
+                "type": "string"
+              },
+              "repeat": {
+                "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                "type": "string"
+              },
+              "repeating": {
+                "description": "true when the item belongs to a repeating series",
+                "type": "boolean"
+              },
+              "start": {
+                "description": "the start bucket: inbox, anytime, or someday",
+                "type": "string"
+              },
+              "status": {
+                "description": "incomplete, completed, or canceled",
+                "type": "string"
+              },
+              "tags": {
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "template": {
+                "description": "the repeating series itself: read-only, when is its next occurrence",
+                "type": "boolean"
+              },
+              "title": {
+                "type": "string"
+              },
+              "trashed": {
+                "description": "true when the item is in the Trash, where it is read-only",
+                "type": "boolean"
+              },
+              "type": {
+                "description": "todo or project",
+                "type": "string"
+              },
+              "uuid": {
+                "type": "string"
+              },
+              "when": {
+                "description": "the scheduled start date, YYYY-MM-DD",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "uuid",
+              "title",
+              "status",
+              "start"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "verified": {
+            "description": "whether the write was confirmed in the database",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "success",
+          "verified"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "description": "Full-text search across todos and projects. type narrows to todo, project, or any (default). status selects incomplete, completed, canceled, or any (default). tag keeps only items carrying that tag. Results are paginated: read total and pages and fetch more only when needed. Notes are shortened here (notes_truncated); use get for full text.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "default": 20,
+            "description": "page size; defaults to 20, capped at 100",
+            "maximum": 100,
+            "type": "integer"
+          },
+          "page": {
+            "default": 1,
+            "description": "1-based page number",
+            "type": "integer"
+          },
+          "query": {
+            "description": "the text to search for in titles and notes",
+            "type": "string"
+          },
+          "status": {
+            "description": "incomplete, completed, canceled, or any (default)",
+            "enum": [
+              "incomplete",
+              "completed",
+              "canceled",
+              "any"
+            ],
+            "type": "string"
+          },
+          "tag": {
+            "description": "keep only items carrying this tag, case-insensitive",
+            "type": "string"
+          },
+          "type": {
+            "description": "todo, project, or any (default)",
+            "enum": [
+              "todo",
+              "project",
+              "any"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search",
+      "outputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "additionalProperties": false,
+            "properties": {
+              "candidates": {
+                "description": "for an ambiguous target, the matching items to disambiguate between",
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "description": "the item title",
+                      "type": "string"
+                    },
+                    "type": {
+                      "description": "todo or project",
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "description": "the full UUID to retry with",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "type",
+                    "title"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "code": {
+                "description": "one of invalid_input, not_found, ambiguous, execution_failed",
+                "type": "string"
+              },
+              "hint": {
+                "description": "an optional suggestion for how to retry successfully",
+                "type": "string"
+              },
+              "message": {
+                "description": "human-readable explanation of the failure",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ],
+            "type": [
+              "null",
+              "object"
+            ]
+          },
+          "items": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "area": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "checklist": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "status": {
+                        "description": "incomplete, completed, or canceled",
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "uuid": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "uuid",
+                      "title",
+                      "status"
+                    ],
+                    "type": "object"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "completed_at": {
+                  "description": "when the item was completed or canceled, RFC 3339",
+                  "type": "string"
+                },
+                "deadline": {
+                  "description": "the deadline date, YYYY-MM-DD",
+                  "type": "string"
+                },
+                "evening": {
+                  "description": "true when the todo is in the This Evening section of Today",
+                  "type": "boolean"
+                },
+                "heading": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "notes": {
+                  "type": "string"
+                },
+                "notes_truncated": {
+                  "description": "true when notes were shortened; use get for full text",
+                  "type": "boolean"
+                },
+                "project": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "uuid": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "uuid",
+                    "title"
+                  ],
+                  "type": [
+                    "null",
+                    "object"
+                  ]
+                },
+                "reminder": {
+                  "description": "the reminder time, HH:MM",
+                  "type": "string"
+                },
+                "repeat": {
+                  "description": "how the series repeats, e.g. every 2 weeks on Mon (paused)",
+                  "type": "string"
+                },
+                "repeating": {
+                  "description": "true when the item belongs to a repeating series",
+                  "type": "boolean"
+                },
+                "start": {
+                  "description": "the start bucket: inbox, anytime, or someday",
+                  "type": "string"
+                },
+                "status": {
+                  "description": "incomplete, completed, or canceled",
+                  "type": "string"
+                },
+                "tags": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": [
+                    "null",
+                    "array"
+                  ]
+                },
+                "template": {
+                  "description": "the repeating series itself: read-only, when is its next occurrence",
+                  "type": "boolean"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "trashed": {
+                  "description": "true when the item is in the Trash, where it is read-only",
+                  "type": "boolean"
+                },
+                "type": {
+                  "description": "todo or project",
+                  "type": "string"
+                },
+                "uuid": {
+                  "type": "string"
+                },
+                "when": {
+                  "description": "the scheduled start date, YYYY-MM-DD",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "uuid",
+                "title",
+                "status",
+                "start"
+              ],
+              "type": "object"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "page": {
+            "description": "the 1-based page number returned",
+            "type": "integer"
+          },
+          "pages": {
+            "description": "the total number of pages available",
+            "type": "integer"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "total": {
+            "description": "the total number of items before pagination",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "success",
+          "items",
+          "total",
+          "page",
+          "pages"
+        ],
+        "type": "object"
+      }
+    }
+  ]
+}

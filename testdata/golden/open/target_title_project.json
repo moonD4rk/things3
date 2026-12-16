@@ -1,0 +1,22 @@
+{
+  "tool": "open",
+  "arguments": {
+    "target": "Project in Today"
+  },
+  "result": {
+    "item": {
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "Project in Today",
+      "type": "project",
+      "uuid": "PgsWnDkzXRz6zvofTqtHqn",
+      "when": "2021-04-17"
+    },
+    "message": "Project in Today",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=PgsWnDkzXRz6zvofTqtHqn"
+  ]
+}

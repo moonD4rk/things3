@@ -1,0 +1,19 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "days": 3,
+    "view": "inbox"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "days is only valid for the upcoming, logbook, and deadlines views"
+    },
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": false,
+    "total": 0
+  },
+  "urls": []
+}

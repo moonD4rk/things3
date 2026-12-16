@@ -1,0 +1,160 @@
+{
+  "tool": "search",
+  "arguments": {
+    "query": "To-Do",
+    "status": "completed"
+  },
+  "result": {
+    "items": [
+      {
+        "completed_at": "2021-03-28T15:14:28-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Anytime",
+        "type": "todo",
+        "uuid": "NSzDo18ibpJ1H8xStXLvto"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "completed",
+        "title": "Completed To-Do in Inbox",
+        "type": "todo",
+        "uuid": "LgqUAQAdNsS3CGHok4EjLa"
+      },
+      {
+        "completed_at": "2021-03-28T15:13:19-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Logbook",
+        "type": "todo",
+        "uuid": "6gM3LexGhMGawEjGmKm3Z4"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:14-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Today",
+        "type": "todo",
+        "uuid": "56dtXSk3A373M6n4eqGyr3",
+        "when": "2021-03-28"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:39-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Someday",
+        "type": "todo",
+        "uuid": "WQ8p2mhuHWd7g9tMJfed2W"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:21-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "LE2WEGxANmtHWD3c9g5iWA",
+        "when": "2026-09-17"
+      },
+      {
+        "completed_at": "2021-03-28T15:15:32-04:00",
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Project",
+        "type": "todo",
+        "uuid": "5u2yGhP4rMQUmPQYEpGYDd"
+      },
+      {
+        "completed_at": "2024-06-17T19:59:59-04:00",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do before midnight UTC+0",
+        "type": "todo",
+        "uuid": "LnGwkFDZw78ydwp98jqo3z"
+      },
+      {
+        "completed_at": "2024-06-17T20:00:00-04:00",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do after midnight UTC+0",
+        "type": "todo",
+        "uuid": "JM91cry5BMFP7R3vXDns9z"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:15:32-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Area 1",
+        "type": "todo",
+        "uuid": "UwNEL2WdQTd92ZLa2HkHnc"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:15:32-04:00",
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Cancelled Project in Area",
+          "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in cancelled Project in Area",
+        "type": "todo",
+        "uuid": "S8QU6gEvQec7XRMkN5Vjwg"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "heading": {
+          "title": "Heading",
+          "uuid": "6QpDLSHZMRAUSAeZ9mNvgt"
+        },
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Heading",
+        "type": "todo",
+        "uuid": "2qBNNhNuDUBEGcB2tVRH9W"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 12
+  },
+  "urls": []
+}

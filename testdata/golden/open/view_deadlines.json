@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "deadlines"
+  },
+  "result": {
+    "message": "deadlines",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=deadlines"
+  ]
+}

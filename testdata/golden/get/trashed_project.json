@@ -1,0 +1,43 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "Tc7DABDNNMZvV4ZGB8tLDh"
+  },
+  "result": {
+    "item": {
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "Deleted Project",
+      "trashed": true,
+      "type": "project",
+      "uuid": "Tc7DABDNNMZvV4ZGB8tLDh"
+    },
+    "success": true,
+    "todos": [
+      {
+        "project": {
+          "title": "Deleted Project",
+          "uuid": "Tc7DABDNNMZvV4ZGB8tLDh"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Task in Deleted Project",
+        "type": "todo",
+        "uuid": "NoQLFamrMMooAELuBznao8"
+      },
+      {
+        "project": {
+          "title": "Deleted Project",
+          "uuid": "Tc7DABDNNMZvV4ZGB8tLDh"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Deleted Task in Deleted Project",
+        "trashed": true,
+        "type": "todo",
+        "uuid": "LeMGbV4SZyMgSRTCWq72Yg"
+      }
+    ]
+  },
+  "urls": []
+}

@@ -1,0 +1,40 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "days": 1465,
+    "view": "logbook"
+  },
+  "result": {
+    "items": [
+      {
+        "completed_at": "2024-06-17T20:00:00-04:00",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do after midnight UTC+0",
+        "type": "todo",
+        "uuid": "JM91cry5BMFP7R3vXDns9z"
+      },
+      {
+        "completed_at": "2024-06-17T19:59:59-04:00",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do before midnight UTC+0",
+        "type": "todo",
+        "uuid": "LnGwkFDZw78ydwp98jqo3z"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 2
+  },
+  "urls": []
+}

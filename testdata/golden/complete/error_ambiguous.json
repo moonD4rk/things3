@@ -1,0 +1,34 @@
+{
+  "tool": "complete",
+  "arguments": {
+    "status": "completed",
+    "target": "Project in"
+  },
+  "result": {
+    "error": {
+      "candidates": [
+        {
+          "title": "Project in Today",
+          "type": "project",
+          "uuid": "PgsWnDkzXRz6zvofTqtHqn"
+        },
+        {
+          "title": "Project in Someday",
+          "type": "project",
+          "uuid": "SmdyProjTestFixture001"
+        },
+        {
+          "title": "Project in Area 1",
+          "type": "project",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        }
+      ],
+      "code": "ambiguous",
+      "hint": "retry with one of the candidate UUIDs, or a 4+ character prefix",
+      "message": "\"Project in\" matches 3 items"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

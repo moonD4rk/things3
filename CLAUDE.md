@@ -92,6 +92,7 @@ House rules for every artifact: English only, no emoji, no local machine paths. 
 - Table-driven throughout; integration tests run against the fixture in `testdata/` via `thingstest.DatabasePath(t)` with `t.Setenv("THINGSDB", ...)` or `--db`.
 - **Every fixture client is pinned to `thingstest.Now`** (`WithClock`; the CLI tests set the package-level `clock` in `TestMain`). The fixture holds absolute dates, so a test on the system clock breaks the day one of them passes. Never compare fixture data against `time.Now()`.
 - **Action-command tests never execute osascript**: they assert `--dry-run` URLs and error paths only. No test requires Things to be installed; resolve/verify are covered directly against the fixture. MCP write-tool tests do the same through an injected `Execute` recorder; protocol concerns (schema/enum enforcement, structured content, read-only tool listing) and the verified-write path run over an in-memory MCP transport, the latter by bumping fixture timestamps.
+- **Golden files**: `TestGolden` (`internal/mcpserver`) records every tool's answer over a fixed call matrix into `testdata/golden/`, the record the TypeScript rewrite replays, and fails when one drifts; after an intended change rerun it with `-update`. Its `TestMain` pins the whole package to `America/New_York`, so those tests read the same on every machine.
 - Every exported identifier gets a doc comment starting with its name. Real end-to-end write verification is manual, against a live Things app.
 
 ## Reference

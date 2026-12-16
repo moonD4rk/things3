@@ -1,0 +1,15 @@
+{
+  "tool": "search",
+  "arguments": {
+    "query": "Project in Today",
+    "type": "todo"
+  },
+  "result": {
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 0
+  },
+  "urls": []
+}

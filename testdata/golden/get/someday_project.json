@@ -1,0 +1,17 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "SmdyProjTestFixture001"
+  },
+  "result": {
+    "item": {
+      "start": "someday",
+      "status": "incomplete",
+      "title": "Project in Someday",
+      "type": "project",
+      "uuid": "SmdyProjTestFixture001"
+    },
+    "success": true
+  },
+  "urls": []
+}

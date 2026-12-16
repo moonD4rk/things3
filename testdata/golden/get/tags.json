@@ -1,0 +1,29 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "W5JYfjY2xtLdmedQKU6caM"
+  },
+  "result": {
+    "item": {
+      "area": {
+        "title": "Area 1",
+        "uuid": "DciSFacytdrNG1nRaMJPgY"
+      },
+      "project": {
+        "title": "Project in Area 1",
+        "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+      },
+      "start": "anytime",
+      "status": "incomplete",
+      "tags": [
+        "Errand",
+        "Home"
+      ],
+      "title": "Todo in Area 1",
+      "type": "todo",
+      "uuid": "W5JYfjY2xtLdmedQKU6caM"
+    },
+    "success": true
+  },
+  "urls": []
+}

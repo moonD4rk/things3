@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "query": "R&D 50% done?"
+  },
+  "result": {
+    "message": "search: R\u0026D 50% done?",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///search?query=R%26D%2050%25%20done%3F"
+  ]
+}

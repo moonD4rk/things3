@@ -1,0 +1,15 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "clear_deadline": true,
+    "target": "To-Do in Heading"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&deadline=&id=HbKGAeZKFDkWH5osSBNHvz"
+  ]
+}

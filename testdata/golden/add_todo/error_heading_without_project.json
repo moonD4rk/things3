@@ -1,0 +1,16 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "heading": "Heading",
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "heading requires project"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

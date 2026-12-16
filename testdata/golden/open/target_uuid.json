@@ -1,0 +1,26 @@
+{
+  "tool": "open",
+  "arguments": {
+    "target": "5pUx6PESj3ctFYbgth1PXY"
+  },
+  "result": {
+    "item": {
+      "notes": "With\nNotes",
+      "start": "anytime",
+      "status": "incomplete",
+      "tags": [
+        "Office"
+      ],
+      "title": "To-Do in Today",
+      "type": "todo",
+      "uuid": "5pUx6PESj3ctFYbgth1PXY",
+      "when": "2021-03-28"
+    },
+    "message": "To-Do in Today",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=5pUx6PESj3ctFYbgth1PXY"
+  ]
+}

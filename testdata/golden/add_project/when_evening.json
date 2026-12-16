@@ -1,0 +1,15 @@
+{
+  "tool": "add_project",
+  "arguments": {
+    "title": "Garden",
+    "when": "evening"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add-project?title=Garden&when=evening"
+  ]
+}

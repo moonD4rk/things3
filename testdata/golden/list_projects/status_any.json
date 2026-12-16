@@ -1,0 +1,72 @@
+{
+  "tool": "list_projects",
+  "arguments": {
+    "status": "any"
+  },
+  "result": {
+    "items": [
+      {
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project in Today",
+        "type": "project",
+        "uuid": "PgsWnDkzXRz6zvofTqtHqn",
+        "when": "2021-04-17"
+      },
+      {
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project without Area",
+        "type": "project",
+        "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+      },
+      {
+        "start": "someday",
+        "status": "incomplete",
+        "title": "Project in Someday",
+        "type": "project",
+        "uuid": "SmdyProjTestFixture001"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:32:52-04:00",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled Project in Area",
+        "type": "project",
+        "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project in Area 1",
+        "type": "project",
+        "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:25:00-04:00",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed Project",
+        "type": "project",
+        "uuid": "CmpltdProjTestFixture01"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 6
+  },
+  "urls": []
+}

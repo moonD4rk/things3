@@ -1,0 +1,16 @@
+{
+  "tool": "move",
+  "arguments": {
+    "target": "Project in Area 1",
+    "to": "Project in Today"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "a project can only move to an area, not another project"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

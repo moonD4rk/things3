@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "upcoming"
+  },
+  "result": {
+    "message": "upcoming",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=upcoming"
+  ]
+}

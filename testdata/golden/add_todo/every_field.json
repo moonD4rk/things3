@@ -1,0 +1,28 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "checklist": [
+      "Passport",
+      "Tickets"
+    ],
+    "deadline": "2025-05-15",
+    "heading": "Heading",
+    "notes": "Book flights\nPack",
+    "project": "Project in Area 1",
+    "reminder": "09:30",
+    "tags": [
+      "Errand",
+      "Home"
+    ],
+    "title": "Plan trip",
+    "when": "2025-05-01"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?checklist-items=Passport%0ATickets&deadline=2025-05-15&heading-id=6QpDLSHZMRAUSAeZ9mNvgt&list-id=3x1QqJqfvZyhtw8NSdnZqG&notes=Book%20flights%0APack&tags=Errand%2CHome&title=Plan%20trip&when=2025-05-01%4009%3A30"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "complete",
+  "arguments": {
+    "status": "completed",
+    "target": "Project in Today"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update-project?auth-token=vKkylosuSuGwxrz7qcklOw&completed=true&id=PgsWnDkzXRz6zvofTqtHqn"
+  ]
+}

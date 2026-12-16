@@ -1,0 +1,17 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "prepend_checklist": [
+      "Keys"
+    ],
+    "target": "3Eva4XFof6zWb9iSfYy4ej"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=3Eva4XFof6zWb9iSfYy4ej&prepend-checklist-items=Keys"
+  ]
+}

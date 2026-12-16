@@ -1,0 +1,27 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "tag": "pending",
+    "view": "anytime"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Pending"
+        ],
+        "title": "To-Do in Anytime",
+        "type": "todo",
+        "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 1
+  },
+  "urls": []
+}

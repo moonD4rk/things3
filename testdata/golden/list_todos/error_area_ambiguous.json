@@ -1,0 +1,37 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "area": "Area",
+    "view": "anytime"
+  },
+  "result": {
+    "error": {
+      "candidates": [
+        {
+          "title": "Area 3",
+          "type": "area",
+          "uuid": "Y3JC4XeyGWxzDocQL4aobo"
+        },
+        {
+          "title": "Area 2",
+          "type": "area",
+          "uuid": "3UXZmXt9qNMTWL5iZNyrxj"
+        },
+        {
+          "title": "Area 1",
+          "type": "area",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        }
+      ],
+      "code": "ambiguous",
+      "hint": "retry with one of the candidate UUIDs, or a 4+ character prefix",
+      "message": "\"Area\" matches 3 items"
+    },
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": false,
+    "total": 0
+  },
+  "urls": []
+}

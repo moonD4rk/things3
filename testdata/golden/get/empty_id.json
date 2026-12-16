@@ -1,0 +1,67 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": ""
+  },
+  "result": {
+    "error": {
+      "candidates": [
+        {
+          "title": "Upcoming To-Do in Today (yellow)",
+          "type": "todo",
+          "uuid": "6Hf2qWBjWhq7B1xszwdo34"
+        },
+        {
+          "title": "To-Do in Inbox with Checklist Items",
+          "type": "todo",
+          "uuid": "3Eva4XFof6zWb9iSfYy4ej"
+        },
+        {
+          "title": "To-Do in Today",
+          "type": "todo",
+          "uuid": "5pUx6PESj3ctFYbgth1PXY"
+        },
+        {
+          "title": "To-Do in Inbox",
+          "type": "todo",
+          "uuid": "DfYoiXcNLQssk9DkSoJV3Y"
+        },
+        {
+          "title": "To-Do in Upcoming",
+          "type": "todo",
+          "uuid": "7F4vqUNiTvGKaCUfv5pqYG"
+        },
+        {
+          "title": "To-Do in Anytime",
+          "type": "todo",
+          "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+        },
+        {
+          "title": "To-Do in Someday",
+          "type": "todo",
+          "uuid": "JLYSEPFkLfBC5rhGJRa5S1"
+        },
+        {
+          "title": "Repeating To-Do",
+          "type": "todo",
+          "uuid": "K9bx7h1xCJdevvyWardZDq"
+        },
+        {
+          "title": "To-Do in Project",
+          "type": "todo",
+          "uuid": "E18tg5qepzrQk9J6jQtb5C"
+        },
+        {
+          "title": "Todo in Area 3",
+          "type": "todo",
+          "uuid": "EJxkdyCLyjJx6wucDPUcvu"
+        }
+      ],
+      "code": "ambiguous",
+      "hint": "retry with one of the candidate UUIDs, or a 4+ character prefix",
+      "message": "\"\" matches 19 items"
+    },
+    "success": false
+  },
+  "urls": []
+}

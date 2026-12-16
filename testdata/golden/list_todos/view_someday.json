@@ -1,0 +1,30 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "view": "someday"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Someday",
+        "type": "todo",
+        "uuid": "JLYSEPFkLfBC5rhGJRa5S1"
+      },
+      {
+        "start": "someday",
+        "status": "incomplete",
+        "title": "Project in Someday",
+        "type": "project",
+        "uuid": "SmdyProjTestFixture001"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 2
+  },
+  "urls": []
+}

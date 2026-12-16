@@ -87,12 +87,12 @@ describe("recorded Things Cloud responses", () => {
         appTables.map((table) => [table, db.exec(`SELECT COUNT(*) AS n FROM ${table}`)[0]?.["n"]]),
       );
       expect(rows).toEqual({
-        TMTask: 53,
+        TMTask: 59,
         TMChecklistItem: 13,
-        TMArea: 0,
-        TMTag: 5,
-        TMTaskTag: 4,
-        TMAreaTag: 0,
+        TMArea: 1,
+        TMTag: 7,
+        TMTaskTag: 6,
+        TMAreaTag: 1,
       });
     } finally {
       db.close();

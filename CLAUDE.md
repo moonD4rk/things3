@@ -36,6 +36,7 @@ Facts that are easy to get wrong:
 - Status 0/2/3 = incomplete/canceled/completed; start 0/1/2 = inbox/anytime/someday; `startBucket` 1 is This Evening. A todo scheduled for a later day has start 2 and a start date.
 - Notes arrive as full text (`t: 1`) or as patches at UTF-8 byte offsets (`t: 2`), each checked with CRC-32. A patch that does not apply keeps the stored text and records a `sync_issues` row. The app stores an empty note as `''`, not NULL.
 - The app stores a repeat rule as an XML property list; the replica stores the wire's JSON. Decoders take the parsed object.
+- No wire key carries a series' next start day: the app keeps it in the template's `tir`, and the replica derives `rt1_nextInstanceStartDate` from it as a generated column.
 - Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
 - A modify of a row the replica does not have is recorded, never turned into a create.
 - Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.

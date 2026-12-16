@@ -253,7 +253,7 @@ function compare(replicaPath: string, appPath: string, showText: boolean): void 
     const result: Record<string, unknown> = {};
     for (const table of appTables) {
       const columns = replica
-        .exec(`SELECT name FROM pragma_table_info('${table}')`)
+        .exec(`SELECT name FROM pragma_table_xinfo('${table}')`)
         .map((row) => String(row["name"]));
       if (!columns.includes("uuid")) {
         const pairs = (db: NodeSqlDatabase): Set<string> =>

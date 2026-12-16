@@ -9,7 +9,7 @@ import { appTables, ensureReplicaSchema } from "./schema.ts";
 function columns(db: SqlDatabase, table: string): Map<string, string> {
   return new Map(
     db
-      .exec(`SELECT name, type FROM pragma_table_info('${table}')`)
+      .exec(`SELECT name, type FROM pragma_table_xinfo('${table}')`)
       .map((row) => [textColumn(row, "name") ?? "", textColumn(row, "type") ?? ""]),
   );
 }

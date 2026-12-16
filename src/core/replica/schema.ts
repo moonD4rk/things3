@@ -1,7 +1,7 @@
 import type { SqlDatabase } from "../sql.ts";
 
 /** replicaVersion changes whenever folding or the app tables change; a mismatch refolds the raw pages. */
-export const replicaVersion = 1;
+export const replicaVersion = 2;
 
 /** appTables are the replicated tables, named and typed as in the Things app's own database. */
 export const appTables = [
@@ -45,7 +45,9 @@ const appSchema = [
     "rt1_instanceCreationPaused" INTEGER,
     "rt1_instanceCreationCount" INTEGER,
     "rt1_afterCompletionReferenceDate" INTEGER,
-    "rt1_nextInstanceStartDate" INTEGER,
+    -- The wire has no key for it: the app keeps a series' next start day in the template's tir.
+    "rt1_nextInstanceStartDate" INTEGER GENERATED ALWAYS AS
+      (CASE WHEN "rt1_recurrenceRule" IS NOT NULL THEN "todayIndexReferenceDate" END) VIRTUAL,
     "repeater" BLOB
   )`,
   `CREATE INDEX IF NOT EXISTS index_TMTask_stopDate ON TMTask(stopDate)`,

@@ -226,6 +226,30 @@ describe("foldPage", () => {
     expect(task("T1")).toMatchObject({ title: "legacy" });
   });
 
+  it("gives a repeating template the next start day the app derives from tir", () => {
+    const rule = {
+      fu: 256,
+      fa: 1,
+      tp: 0,
+      of: [{ wd: 3 }],
+      sr: day(2026, 12, 16),
+      ia: day(2026, 12, 16),
+    };
+    fold({
+      S1: create("Task7", {
+        tt: "series",
+        rr: rule,
+        tir: day(2026, 12, 23),
+        icsd: day(2026, 12, 23),
+      }),
+      T1: create("Task7", { tt: "plain", tir: day(2026, 12, 23) }),
+    });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: packDay(day(2026, 12, 23)) });
+    expect(task("T1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+    fold({ S1: modify("Task7", { tir: null }) });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+  });
+
   it("accepts the UUID-shaped identifiers of old histories", () => {
     const heading = "ACTIONGROUP-11111111-2222-4333-8444-555555555555";
     const todo = "3C6BBD49-8D11-4FFF-8B0E-B8F33FA9C00A";

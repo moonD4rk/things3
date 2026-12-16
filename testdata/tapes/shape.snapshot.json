@@ -1,4 +1,10 @@
 {
+  "Area3 t=0": {
+    "ix": "number",
+    "tg": "array",
+    "tt": "string",
+    "xx": "object"
+  },
   "ChecklistItem3 t=0": {
     "cd": "number",
     "ix": "number",
@@ -36,7 +42,7 @@
     "do": "number",
     "icc": "number",
     "icp": "boolean",
-    "icsd": "null",
+    "icsd": "null | number",
     "ix": "number",
     "lai": "null",
     "lt": "boolean",
@@ -45,7 +51,7 @@
     "pr": "array",
     "rmd": "null",
     "rp": "null",
-    "rr": "null",
+    "rr": "null | object",
     "rt": "array",
     "sb": "number",
     "sp": "null | number",
@@ -59,5 +65,26 @@
     "tr": "boolean",
     "tt": "string",
     "xx": "object"
-  }
+  },
+  "Task7 t=1": {
+    "acrd": "number",
+    "ar": "array",
+    "ato": "number",
+    "dd": "number",
+    "icsd": "number",
+    "ix": "number",
+    "md": "number",
+    "nt": "object",
+    "rt": "array",
+    "sp": "number",
+    "sr": "number",
+    "ss": "number",
+    "st": "number",
+    "tg": "array",
+    "ti": "number",
+    "tir": "number",
+    "tr": "boolean",
+    "tt": "string"
+  },
+  "Task7 t=2": {}
 }

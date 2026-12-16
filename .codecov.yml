@@ -3,46 +3,46 @@
 
 coverage:
   # Coverage display precision
-  precision: 2      # Show 2 decimal places, e.g., 85.42%
-  round: down       # Round down, e.g., 85.99% → 85.99%
-  range: 70..100    # Color range: 70% (red) → 100% (green)
+  precision: 2 # Show 2 decimal places, e.g., 85.42%
+  round: down # Round down, e.g., 85.99% → 85.99%
+  range: 70..100 # Color range: 70% (red) → 100% (green)
 
   # Coverage status configuration (informational only, won't block CI)
   status:
     project:
       default:
-        target: auto          # Auto target: compare with previous commit
-        informational: true   # Informational only: won't fail CI
+        target: auto # Auto target: compare with previous commit
+        informational: true # Informational only: won't fail CI
 
     patch:
       default:
-        target: auto          # Auto target: compare new code with project average
-        informational: true   # Informational only: won't fail CI
+        target: auto # Auto target: compare new code with project average
+        informational: true # Informational only: won't fail CI
 
 # Paths excluded from coverage calculation
 ignore:
-  - "cmd/*/main.go"       # Main entry points (minimal code, hard to test)
-  - "testdata/**/*"       # Test fixtures
+  - "scripts/**/*" # Spike and maintenance scripts, run by hand
+  - "testdata/**/*" # Test fixtures
 
 # PR comment configuration - Show detailed coverage information in PRs
 comment:
-  require_changes: false        # Show comment even if coverage hasn't changed
-  layout: "reach,diff,flags,files,footer"  # Full layout:
-                                           #   - reach: Overall coverage
-                                           #   - diff: Coverage changes
-                                           #   - flags: Flag classifications
-                                           #   - files: File list
-                                           #   - footer: Codecov link
-  behavior: default             # Update existing comment
-  require_base: false           # Don't require base branch data
-  require_head: true            # Require current branch data
+  require_changes: false # Show comment even if coverage hasn't changed
+  layout: "reach,diff,flags,files,footer" # Full layout:
+    #   - reach: Overall coverage
+    #   - diff: Coverage changes
+    #   - flags: Flag classifications
+    #   - files: File list
+    #   - footer: Codecov link
+  behavior: default # Update existing comment
+  require_base: false # Don't require base branch data
+  require_head: true # Require current branch data
 
 # Flags configuration - one flag per Go module, so library and CLI coverage
 # trends stay separable. Each upload in ci.yml carries only its own module's
 # profile, so no path filter is needed here.
 flags:
   library:
-    carryforward: false         # Don't use previous coverage data
+    carryforward: false # Don't use previous coverage data
   cli:
     carryforward: false
 

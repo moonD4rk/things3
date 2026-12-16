@@ -1,0 +1,63 @@
+{
+  "ChecklistItem3 t=0": {
+    "cd": "number",
+    "ix": "number",
+    "lt": "boolean",
+    "md": "number",
+    "sp": "null | number",
+    "ss": "number",
+    "ts": "array",
+    "tt": "string",
+    "xx": "object"
+  },
+  "Settings5 t=0": {
+    "grpt": "boolean",
+    "ld": "null",
+    "li": "number",
+    "usat": "null",
+    "xx": "object"
+  },
+  "Tag4 t=0": {
+    "ix": "number",
+    "pn": "array",
+    "sh": "null",
+    "tt": "string",
+    "xx": "object"
+  },
+  "Task7 t=0": {
+    "acrd": "null",
+    "agr": "array",
+    "ar": "array",
+    "ato": "null | number",
+    "cd": "number",
+    "dd": "null | number",
+    "dds": "null",
+    "dl": "array",
+    "do": "number",
+    "icc": "number",
+    "icp": "boolean",
+    "icsd": "null",
+    "ix": "number",
+    "lai": "null",
+    "lt": "boolean",
+    "md": "number",
+    "nt": "object",
+    "pr": "array",
+    "rmd": "null",
+    "rp": "null",
+    "rr": "null",
+    "rt": "array",
+    "sb": "number",
+    "sp": "null | number",
+    "sr": "null | number",
+    "ss": "number",
+    "st": "number",
+    "tg": "array",
+    "ti": "number",
+    "tir": "null | number",
+    "tp": "number",
+    "tr": "boolean",
+    "tt": "string",
+    "xx": "object"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "things3",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Things 3 for AI assistants: MCP tools over the Mac app's database or a Things Cloud replica",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
+    "typecheck": "tsc -p tsconfig.json && tsc -p src/runtime/cloudflare/tsconfig.json",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "test": "vitest run",
+    "coverage": "vitest run --project node --coverage",
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run",
+    "spike": "node scripts/spike.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "^1.11.3",
+    "@cloudflare/workers-types": "^5.20261214.1",
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "fast-check": "^4.11.0",
+    "oxfmt": "^0.83.0",
+    "oxlint": "^1.98.0",
+    "oxlint-tsgolint": "^7.0.2009",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.173.1"
+  },
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.29.0"
+}

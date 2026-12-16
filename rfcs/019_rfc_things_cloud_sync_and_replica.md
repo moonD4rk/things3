@@ -142,3 +142,43 @@ A real history is private data. It is never committed. Fixtures in the repositor
 - The protocol client records the shape of every response it parses in tests ("tapes"), so a change in Things Cloud fails a test with a readable diff.
 - A fault-injection test interrupts a sync at random page boundaries and asserts that the cursor sits at the last committed page, that no row is applied twice, and that the final replica equals a clean single-pass sync.
 - The spike's results are appended to this RFC as an amendment, and the "to confirm" rows of section 3 are resolved there before RFC 020 starts.
+
+## Amendment 1: Spike Results on the Test Account (2026-12-16)
+
+The spike ran against a disposable account, populated through the URL scheme by the Things app (3.25, history schema 301) in a macOS virtual machine. The history holds 2 commits and 72 items: 53 tasks (3 projects, 6 headings, 44 to-dos), 13 checklist items, 5 tags, and the account settings.
+
+| Question | Result |
+| --- | --- |
+| How large is a real history? | Not yet measured on a real account. The test history is 36 KB in one page. From Node, its first commit synced in 1.3 s of wall time and 134 ms of CPU; in a Durable Object under local workerd, the whole history synced in 1.4 s and wrote 433 rows, because the five indexes on `TMTask` make one task cost about eight row writes. |
+| Is the mapping complete? | Yes, for everything the test account holds: every replicated column of every row equals the app's database, and the comparison reports a planted difference in any column. |
+| What is unmapped? | Nothing. Every key is mapped or deliberately ignored (`xx`, `dl`, `rmd`, and the `Settings` and `Command` entities). |
+| Where does the next occurrence come from? | Open: the test account has no repeating series yet. |
+| What does freshness cost? | A no-change sync is one request: 225 to 280 ms of wall time from Node and from local workerd, with 3 rows read and 2 written in the Durable Object. Not yet measured from Cloudflare's network. |
+
+Resolved rows of section 3:
+
+- `sb` is `startBucket`, and 1 is This Evening.
+- `ato` is `reminderTime`, sent as seconds after midnight: 09:30 arrives as 34200 and is stored as 635437056.
+- `dds`, `icsd`, `icp`, `icc`, `acrd`, `do`, and `lai` match the app, but only at their defaults; they stay open until the account holds repeating series and suppressed deadlines.
+
+Protocol observations:
+
+- A start index beyond the head and an unknown history key both return HTTP 400, not 500. The client treats 400, 404, 410, and 500 alike: it re-reads the head and compares the cursor before rebuilding.
+- History requests carry no `Authorization` header: the history key alone reads the history.
+- A page's cursor advances by the number of commits it holds, and the sync is at the head when the cursor reaches `current-item-index`.
+- The app turns one URL-scheme `json` command of 20 items into a single commit.
+- Every note in this history arrives in the full-text form, and an empty note is `''` on both sides. The patch form has not been observed yet.
+- Every identifier in this history is canonical Base58.
+
+One decision differs from section 4: a note patch that does not apply keeps the previous text and records a `sync_issues` row instead of marking the note unreadable. The raw page keeps the original, so a corrected codec applies it on the next refold.
+
+What remains open, and what closes it:
+
+| Open question | Needs |
+| --- | --- |
+| The next occurrence of a repeating series, and the keys of a series | Repeating series in the test account, which only the app's interface creates |
+| `TMArea.visible` and area tags | An area |
+| Deletes, tombstones, and modifications on the wire | Edits, trashing, and emptying the Trash in the app |
+| The patch form of notes | Edits of an existing note |
+| The size and cost of a real history | A GET-only run of the spike on a real account, by its owner |
+| Latency from Cloudflare's network | A deployment, deferred to the end of the rewrite |

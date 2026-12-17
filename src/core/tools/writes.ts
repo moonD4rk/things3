@@ -10,7 +10,7 @@ import {
   parseWhen,
 } from "../change/change.ts";
 import type { Destination, Edit } from "../change/change.ts";
-import type { Item, Status } from "../readmodel/model.ts";
+import type { Item } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import {
   findArea,
@@ -24,73 +24,16 @@ import {
 } from "../resolve/resolve.ts";
 import { equalsIgnoringCase, nonEmpty } from "../text.ts";
 import { itemOutput } from "./convert.ts";
-import type { WriteResult } from "./result.ts";
 import type { ToolContext } from "./handlers.ts";
-
-/** The input of add_todo. */
-export interface AddTodoInput {
-  readonly title: string;
-  readonly notes?: string | undefined;
-  readonly when?: string | undefined;
-  readonly deadline?: string | undefined;
-  readonly reminder?: string | undefined;
-  readonly tags?: readonly string[] | null | undefined;
-  readonly checklist?: readonly string[] | null | undefined;
-  readonly project?: string | undefined;
-  readonly area?: string | undefined;
-  readonly heading?: string | undefined;
-}
-
-/** The input of add_project. */
-export interface AddProjectInput {
-  readonly title: string;
-  readonly notes?: string | undefined;
-  readonly when?: string | undefined;
-  readonly deadline?: string | undefined;
-  readonly reminder?: string | undefined;
-  readonly tags?: readonly string[] | null | undefined;
-  readonly area?: string | undefined;
-  readonly todos?: readonly string[] | null | undefined;
-}
-
-/** The input of complete. */
-export interface CompleteInput {
-  readonly target: string;
-  readonly status: Status;
-}
-
-/** The input of schedule. */
-export interface ScheduleInput {
-  readonly target: string;
-  readonly when: string;
-  readonly reminder?: string | undefined;
-}
-
-/** The input of move. */
-export interface MoveInput {
-  readonly target: string;
-  readonly to: string;
-}
-
-/** The input of edit. */
-export interface EditInput {
-  readonly target: string;
-  readonly title?: string | undefined;
-  readonly notes?: string | undefined;
-  readonly prepend_notes?: string | undefined;
-  readonly append_notes?: string | undefined;
-  readonly clear_notes?: boolean | undefined;
-  readonly deadline?: string | undefined;
-  readonly clear_deadline?: boolean | undefined;
-  readonly reminder?: string | undefined;
-  readonly tags?: readonly string[] | null | undefined;
-  readonly add_tags?: readonly string[] | null | undefined;
-  readonly clear_tags?: boolean | undefined;
-  readonly checklist?: readonly string[] | null | undefined;
-  readonly prepend_checklist?: readonly string[] | null | undefined;
-  readonly append_checklist?: readonly string[] | null | undefined;
-  readonly clear_checklist?: boolean | undefined;
-}
+import type { WriteResult } from "./result.ts";
+import type {
+  AddProjectInput,
+  AddTodoInput,
+  CompleteInput,
+  EditInput,
+  MoveInput,
+  ScheduleInput,
+} from "./schemas.ts";
 
 /** One write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */
 export type WriteAction = (writer: Writer, backend: Backend) => Promise<WriteOutcome>;

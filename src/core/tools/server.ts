@@ -1,27 +1,10 @@
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
-import type { CallToolResult, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
+import type { CallToolResult } from "@modelcontextprotocol/server";
 import type { Backend, BackendKind } from "../backend.ts";
 import { get, listAreas, listProjects, listTags, listTodos, open, search } from "./handlers.ts";
+import type { ToolContext } from "./handlers.ts";
 import { executionFailed, toolError } from "./result.ts";
 import type { PageResult, ToolError, WriteResult } from "./result.ts";
-import { addProject, addTodo, complete, edit, move, schedule } from "./writes.ts";
-import type {
-  AddProjectInput,
-  AddTodoInput,
-  CompleteInput,
-  EditInput,
-  MoveInput,
-  ScheduleInput,
-} from "./writes.ts";
-import type {
-  GetInput,
-  ListProjectsInput,
-  ListTodosInput,
-  OpenInput,
-  PageInput,
-  SearchInput,
-  ToolContext,
-} from "./handlers.ts";
 import {
   addProjectInput,
   addTodoInput,
@@ -42,7 +25,8 @@ import {
   tagPageOutput,
   writeOutput,
 } from "./schemas.ts";
-import type { JsonSchema, PageLimits } from "./schemas.ts";
+import type { PageLimits, Schema } from "./schemas.ts";
+import { addProject, addTodo, complete, edit, move, schedule } from "./writes.ts";
 
 /** Configures a things3 MCP server. */
 export interface ServerOptions {
@@ -79,21 +63,21 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
     { name: "things3", version: options.version },
     { instructions: instructions(backend.kind, { open: !readOnly, writes }) },
   );
-  const tool = <In>(spec: {
+  const tool = <In, Out extends object>(spec: {
     readonly name: string;
     readonly description: string;
-    readonly input: StandardSchemaWithJSON<In, In>;
-    readonly output: JsonSchema;
-    readonly run: (input: In) => object | Promise<object>;
-    readonly fail: (error: ToolError) => object;
+    readonly input: Schema<In>;
+    readonly output: Schema<Out>;
+    readonly run: (input: In) => NoInfer<Out> | Promise<NoInfer<Out>>;
+    readonly fail: (error: ToolError) => NoInfer<Out>;
     readonly hint?: string | undefined;
   }): void => {
     server.registerTool(
       spec.name,
       {
         description: spec.description,
-        inputSchema: spec.input,
-        outputSchema: fromJsonSchema(spec.output),
+        inputSchema: fromJsonSchema<In>(spec.input),
+        outputSchema: fromJsonSchema<Out>(spec.output),
       },
       async (args: In): Promise<CallToolResult> => {
         try {
@@ -113,7 +97,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "list_todos",
     description: descriptions.listTodos,
-    input: fromJsonSchema<ListTodosInput>(listTodosInput(limits)),
+    input: listTodosInput(limits),
     output: itemPageOutput,
     run: (input) => listTodos(context, input),
     fail: pageError,
@@ -121,7 +105,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "list_projects",
     description: descriptions.listProjects,
-    input: fromJsonSchema<ListProjectsInput>(listProjectsInput(limits)),
+    input: listProjectsInput(limits),
     output: itemPageOutput,
     run: (input) => listProjects(context, input),
     fail: pageError,
@@ -129,7 +113,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "list_areas",
     description: descriptions.listAreas,
-    input: fromJsonSchema<PageInput>(pageOnlyInput(limits)),
+    input: pageOnlyInput(limits),
     output: areaPageOutput,
     run: (input) => listAreas(context, input),
     fail: pageError,
@@ -137,7 +121,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "list_tags",
     description: descriptions.listTags,
-    input: fromJsonSchema<PageInput>(pageOnlyInput(limits)),
+    input: pageOnlyInput(limits),
     output: tagPageOutput,
     run: (input) => listTags(context, input),
     fail: pageError,
@@ -145,7 +129,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "search",
     description: descriptions.search,
-    input: fromJsonSchema<SearchInput>(searchInput(limits)),
+    input: searchInput(limits),
     output: itemPageOutput,
     run: (input) => search(context, input),
     fail: pageError,
@@ -153,7 +137,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   tool({
     name: "get",
     description: descriptions.get,
-    input: fromJsonSchema<GetInput>(getInput),
+    input: getInput,
     output: getOutput,
     run: (input) => get(context, input),
     fail: (error) => ({ success: false, error }),
@@ -162,7 +146,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
     const write = <In>(
       name: string,
       description: string,
-      input: StandardSchemaWithJSON<In, In>,
+      input: Schema<In>,
       run: (input: In) => Promise<WriteResult>,
     ): void => {
       tool({
@@ -176,42 +160,26 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
       });
     };
     const about = (text: string): string => (backend.kind === "local" ? text : cloudWrite(text));
-    write(
-      "add_todo",
-      about(descriptions.addTodo),
-      fromJsonSchema<AddTodoInput>(addTodoInput(backend.kind)),
-      (input) => addTodo(context, input),
+    write("add_todo", about(descriptions.addTodo), addTodoInput(backend.kind), (input) =>
+      addTodo(context, input),
     );
-    write(
-      "add_project",
-      about(descriptions.addProject),
-      fromJsonSchema<AddProjectInput>(addProjectInput(backend.kind)),
-      (input) => addProject(context, input),
+    write("add_project", about(descriptions.addProject), addProjectInput(backend.kind), (input) =>
+      addProject(context, input),
     );
-    write(
-      "complete",
-      about(descriptions.complete),
-      fromJsonSchema<CompleteInput>(completeInput),
-      (input) => complete(context, input),
+    write("complete", about(descriptions.complete), completeInput, (input) =>
+      complete(context, input),
     );
-    write(
-      "schedule",
-      about(descriptions.schedule),
-      fromJsonSchema<ScheduleInput>(scheduleInput),
-      (input) => schedule(context, input),
+    write("schedule", about(descriptions.schedule), scheduleInput, (input) =>
+      schedule(context, input),
     );
-    write("move", about(descriptions.move), fromJsonSchema<MoveInput>(moveInput), (input) =>
-      move(context, input),
-    );
-    write("edit", about(descriptions.edit), fromJsonSchema<EditInput>(editInput), (input) =>
-      edit(context, input),
-    );
+    write("move", about(descriptions.move), moveInput, (input) => move(context, input));
+    write("edit", about(descriptions.edit), editInput, (input) => edit(context, input));
   }
   if (!readOnly) {
     tool({
       name: "open",
       description: backend.kind === "local" ? descriptions.openLocal : descriptions.openCloud,
-      input: fromJsonSchema<OpenInput>(openInput),
+      input: openInput,
       output: openOutput(backend.kind),
       run: (input) => open(context, input),
       fail: writeFailure,
@@ -229,7 +197,7 @@ function cloudWrite(description: string): string {
     .replace(/verified in the database\.$/u, "verified by reading it back from Things Cloud.");
 }
 
-function pageError<T>(error: ToolError): PageResult<T> {
+function pageError(error: ToolError): PageResult<never> {
   return { success: false, error, items: [], total: 0, page: 1, pages: 1 };
 }
 

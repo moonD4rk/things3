@@ -27,7 +27,8 @@ import {
   resolveArea,
   resolveOne,
 } from "../../../core/resolve/resolve.ts";
-import { listIds, searchUrl, showUrl } from "../../../core/scheme/url.ts";
+import { listIds, listNames, searchUrl, showUrl } from "../../../core/scheme/url.ts";
+import type { ListName } from "../../../core/scheme/url.ts";
 import { equalsIgnoringCase, nonEmpty } from "../../../core/text.ts";
 import { areaOutput, itemOutput, tagOutput } from "../../../core/tools/convert.ts";
 import {
@@ -932,15 +933,7 @@ const actionCommands: readonly Command<Call>[] = [
   },
 ];
 
-const openViews = new Set([
-  "inbox",
-  "today",
-  "upcoming",
-  "anytime",
-  "someday",
-  "logbook",
-  "deadlines",
-]);
+const openViews: readonly ListName[] = listNames.filter((list) => list !== "projects");
 
 async function openCommand(call: Call): Promise<void> {
   const search = call.flags.string("search") ?? "";
@@ -954,12 +947,13 @@ async function openCommand(call: Call): Promise<void> {
   let message: string;
   let item: Item | undefined;
   const name = query?.toLowerCase() ?? "today";
+  const list = openViews.find((candidate) => candidate === name);
   if (search !== "") {
     url = searchUrl(search);
     message = `search: ${search}`;
-  } else if (openViews.has(name)) {
-    url = showUrl(listIds[viewList(name)]);
-    message = name;
+  } else if (list !== undefined) {
+    url = showUrl(listIds[list]);
+    message = list;
   } else {
     const { model } = await call.backend();
     item = resolveOne(model, query ?? "", "open");
@@ -981,19 +975,6 @@ async function openCommand(call: Call): Promise<void> {
     return;
   }
   call.env.stdout(opened ? `opened: ${message}\n` : `${url}\n`);
-}
-
-function viewList(name: string): keyof typeof listIds {
-  const lists: readonly (keyof typeof listIds)[] = [
-    "inbox",
-    "today",
-    "upcoming",
-    "anytime",
-    "someday",
-    "logbook",
-    "deadlines",
-  ];
-  return lists.find((list) => list === name) ?? "today";
 }
 
 const mcpCommand: Command<Call> = {

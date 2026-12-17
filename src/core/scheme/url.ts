@@ -13,6 +13,14 @@ export const listIds = {
 /** A list open can show. */
 export type ListName = keyof typeof listIds;
 
+/** Whether a name is a list open can show. */
+export function isListName(name: string): name is ListName {
+  return Object.hasOwn(listIds, name);
+}
+
+/** The lists open can show. */
+export const listNames: readonly ListName[] = Object.keys(listIds).filter(isListName);
+
 /** Builds a things:///show URL for an item identifier or a built-in list identifier. */
 export function showUrl(id: string): string {
   return `things:///show?${encodeQuery({ id })}`;

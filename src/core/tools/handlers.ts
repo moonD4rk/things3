@@ -1,12 +1,9 @@
 import type { Backend } from "../backend.ts";
 import { InputError } from "../change/change.ts";
-import { isStatus } from "../readmodel/model.ts";
 import type { Item, Project, Status, Todo } from "../readmodel/model.ts";
 import { view } from "../readmodel/views.ts";
-import type { ViewName } from "../readmodel/views.ts";
 import { NotFoundError, resolveArea, resolveOne, resolveProject } from "../resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../scheme/url.ts";
-import type { ListName } from "../scheme/url.ts";
 import { equalsIgnoringCase, nonEmpty } from "../text.ts";
 import { areaOutput, headingRef, itemOutput, shortenNotes, tagOutput } from "./convert.ts";
 import type {
@@ -17,54 +14,20 @@ import type {
   PageResult,
   TagOutput,
 } from "./result.ts";
-import type { PageLimits } from "./schemas.ts";
+import type {
+  GetInput,
+  ListProjectsInput,
+  ListTodosInput,
+  OpenInput,
+  PageInput,
+  PageLimits,
+  SearchInput,
+} from "./schemas.ts";
 
 /** What every handler runs against. */
 export interface ToolContext {
   readonly backend: Backend;
   readonly limits: PageLimits;
-}
-
-/** The paging every list accepts. */
-export interface PageInput {
-  readonly limit?: number;
-  readonly page?: number;
-}
-
-/** The input of list_todos. */
-export interface ListTodosInput extends PageInput {
-  readonly view: ViewName;
-  readonly project?: string;
-  readonly area?: string;
-  readonly tag?: string;
-  readonly days?: number | null;
-}
-
-/** The input of list_projects. */
-export interface ListProjectsInput extends PageInput {
-  readonly area?: string;
-  readonly tag?: string;
-  readonly status?: string;
-}
-
-/** The input of search. */
-export interface SearchInput extends PageInput {
-  readonly query: string;
-  readonly type?: string;
-  readonly status?: string;
-  readonly tag?: string;
-}
-
-/** The input of get. */
-export interface GetInput {
-  readonly id: string;
-}
-
-/** The input of open; exactly one field must be set. */
-export interface OpenInput {
-  readonly target?: string;
-  readonly view?: ListName;
-  readonly query?: string;
 }
 
 /** Lists a sidebar view, narrowed to a project, an area, or a tag. */
@@ -203,8 +166,8 @@ function linkOf(
   return { url: showUrl(item.uuid), message: item.title, item: itemOutput(item, model.calendar) };
 }
 
-function statusFilter(status: string): Status | undefined {
-  return isStatus(status) ? status : undefined;
+function statusFilter(status: Status | "any"): Status | undefined {
+  return status === "any" ? undefined : status;
 }
 
 function tagged<T extends { readonly tags: readonly string[] }>(

@@ -88,7 +88,7 @@ Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, 
 
 ### On Cloudflare
 
-The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on; a write becomes part of the account's history and cannot be undone. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
+The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on; a write becomes part of the account's history and cannot be undone. The optional secret `THINGS_MCP_READ_TOKEN` is a second token that gets only the read tools. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
 
 ```bash
 pnpm exec cf auth login
@@ -97,7 +97,7 @@ pnpm exec cf deploy --secrets-file <file>
 
 One account fits the Workers free plan (RFC 019 amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks. A changed secret can take a few minutes after a deploy to reach the Durable Object.
 
-Every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>` (RFC 024), and the Worker serves nothing without the secret. In a Claude custom connector, add the `Authorization` request header with the token as its value, and Claude adds the `Bearer` prefix; in Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key; they leave the Worker before the switch.
+Every request must carry `Authorization: Bearer <token>` with `THINGS_MCP_TOKEN`, or `THINGS_MCP_READ_TOKEN` for a client that should only read (RFC 024), and the Worker serves nothing while neither is set. In a Claude custom connector, add the `Authorization` request header with the token as its value, and Claude adds the `Bearer` prefix; in Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`.
 
 ## Development
 

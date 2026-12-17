@@ -40,7 +40,6 @@ describe("the replica in a Durable Object", () => {
       expect(db.exec("SELECT tasks, tags FROM TMTaskTag")).toEqual([{ tasks: "T1", tags: "G1" }]);
       expect(db.exec("SELECT task FROM TMChecklistItem")).toEqual([{ task: "T1" }]);
       expect(readSyncState(db)).toMatchObject({ nextIndex: 3, foldedIndex: 3, headIndex: 3 });
-      expect(db.rowsWritten).toBeGreaterThan(0);
     });
   });
 
@@ -74,39 +73,5 @@ describe("the replica in a Durable Object", () => {
       await syncReplica(deps);
       expect(db.exec("SELECT notes FROM TMTask")).toEqual([{ notes: "naïve ✓" }]);
     });
-  });
-
-  it("reports row counts without item content", async () => {
-    const stub = exports.ThingsAccount.getByName("stats");
-    const stats = await stub.stats();
-    expect(stats.rows).toMatchObject({ TMTask: 0, TMTag: 0 });
-    expect(stats.state).toBeNull();
-  });
-
-  it("serves nothing unless the spike routes are switched on", async () => {
-    const response = await exports.default.fetch("https://example.com/spike/stats", {
-      headers: { Authorization: "Bearer test-token" },
-    });
-    expect(response.status).toBe(404);
-  });
-
-  it("keeps the history key inside the object", async () => {
-    const stub = exports.ThingsAccount.getByName("history-key");
-    await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
-      const cloud = cloudWithHistory();
-      await syncReplica({
-        db: new DurableObjectSqlDatabase(state.storage),
-        client: new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" }),
-        credentials: () => ({ email: cloud.email, password: cloud.password }),
-        clock: { now: () => 0 },
-      });
-    });
-    const stats = await stub.stats();
-    expect(stats.state).toMatchObject({ nextIndex: 3, headIndex: 3 });
-    expect(JSON.stringify(stats)).not.toContain("historyKey");
-    expect(JSON.stringify(stats)).not.toContain("accountDigest");
-    expect(JSON.stringify(stats)).not.toContain("history-key-1");
-    const again = await stub.stats();
-    expect(again.rowsRead).toBeGreaterThan(stats.rowsRead);
   });
 });

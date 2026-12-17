@@ -1,41 +1,53 @@
 import { nonEmpty } from "../../core/text.ts";
+import { accessHeader } from "./account.ts";
+import type { Access } from "./account.ts";
 
 export { ThingsAccount } from "./account.ts";
 
 const accountName = "account";
 
+interface Grant {
+  readonly token: string;
+  readonly access: Access;
+}
+
 export default {
   async fetch(request, env, ctx): Promise<Response> {
-    const { pathname } = new URL(request.url);
-    const spike = pathname.startsWith("/spike/") && env.THINGS_SPIKE === "1";
-    if (pathname !== "/mcp" && !spike) return notFound();
-    const refusal = await refuse(request, env);
-    if (refusal !== undefined) return refusal;
+    if (new URL(request.url).pathname !== "/mcp") return notFound();
+    const grants = grantsOf(env);
+    if (grants.length === 0) return notFound();
+    const access = await accessOf(request, grants);
+    if (access === undefined) {
+      return new Response("Unauthorized\n", {
+        status: 401,
+        headers: { "WWW-Authenticate": 'Bearer realm="things3"' },
+      });
+    }
+    const headers = new Headers(request.headers);
+    headers.set(accessHeader, access);
     const account = ctx.exports.ThingsAccount.getByName(accountName);
-    if (pathname === "/mcp") return account.fetch(request);
-    if (pathname === "/spike/sync") return Response.json(await account.sync());
-    if (pathname === "/spike/stats") return Response.json(await account.stats());
-    return notFound();
+    return account.fetch(new Request(request, { headers }));
   },
 } satisfies ExportedHandler<Cloudflare.Env>;
 
-// A shared bearer token guards every route until the deployment RFC settles how users sign in.
-async function refuse(request: Request, env: Cloudflare.Env): Promise<Response | undefined> {
-  const token = env.THINGS_MCP_TOKEN;
-  if (!nonEmpty(token)) return notFound();
-  if (await bearerMatches(request, token)) return undefined;
-  return new Response("Unauthorized\n", {
-    status: 401,
-    headers: { "WWW-Authenticate": 'Bearer realm="things3"' },
-  });
+function grantsOf(env: Cloudflare.Env): Grant[] {
+  const grants: Grant[] = [];
+  // The read token comes first, so one equal to the full token grants only the reads.
+  if (nonEmpty(env.THINGS_MCP_READ_TOKEN)) {
+    grants.push({ token: env.THINGS_MCP_READ_TOKEN, access: "read" });
+  }
+  if (nonEmpty(env.THINGS_MCP_TOKEN)) grants.push({ token: env.THINGS_MCP_TOKEN, access: "full" });
+  return grants;
 }
 
-async function bearerMatches(request: Request, token: string): Promise<boolean> {
+async function accessOf(request: Request, grants: readonly Grant[]): Promise<Access | undefined> {
   const header = request.headers.get("Authorization") ?? "";
-  const given = header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "";
-  // Digests have equal lengths, so the comparison leaks neither the token nor its length.
-  const [givenDigest, tokenDigest] = await Promise.all([digest(given), digest(token)]);
-  return crypto.subtle.timingSafeEqual(givenDigest, tokenDigest);
+  const given = await digest(header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "");
+  for (const grant of grants) {
+    // Digests have equal lengths, so the comparison leaks neither the token nor its length.
+    if (crypto.subtle.timingSafeEqual(given, await digest(grant.token))) return grant.access;
+  }
+  return undefined;
 }
 
 function digest(text: string): Promise<ArrayBuffer> {

@@ -31,6 +31,7 @@ export default defineConfig({
                 THINGS_PASSWORD: "correct horse",
                 THINGS_TIMEZONE: "America/New_York",
                 THINGS_MCP_TOKEN: "test-token",
+                THINGS_MCP_READ_TOKEN: "read-token",
                 THINGS_WRITES: "1",
               },
               // Tests never reach the network: a request that escapes the fakes fails here.

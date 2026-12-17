@@ -7,10 +7,7 @@ import { ThingsCloudClient } from "../../core/cloud/client.ts";
 import type { Credentials } from "../../core/cloud/client.ts";
 import { CloudAuthError } from "../../core/cloud/errors.ts";
 import { Calendar } from "../../core/readmodel/calendar.ts";
-import { appTables, ensureReplicaSchema } from "../../core/replica/schema.ts";
-import { requiredNumber } from "../../core/sql.ts";
-import { readSyncState } from "../../core/sync/store.ts";
-import type { SyncState } from "../../core/sync/store.ts";
+import { ensureReplicaSchema } from "../../core/replica/schema.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
 import type { SyncReport } from "../../core/sync/sync.ts";
 import { nonEmpty } from "../../core/text.ts";
@@ -21,30 +18,18 @@ import { DurableObjectSqlDatabase } from "./sql.ts";
 /** Keeps one invocation well inside the free plan's 50 subrequests. */
 const pagesPerInvocation = 25;
 
-/** A sync report with what the invocation cost the platform. */
-export interface AccountSyncReport extends SyncReport {
-  readonly wallMs: number;
-  readonly rowsRead: number;
-  readonly rowsWritten: number;
-}
+/** What the caller's bearer token grants: every tool, or the read tools alone. */
+export type Access = "full" | "read";
 
-/**
- * Counts the rows of each replicated table, with the cursor but not the history key or account, and the rows
- * the object has read and written since it started, taken before the count.
- */
-export interface ReplicaStats {
-  readonly rows: Readonly<Record<string, number>>;
-  readonly state: Cursor | null;
-  readonly issues: number;
-  readonly rowsRead: number;
-  readonly rowsWritten: number;
-}
+/** Carries the caller's access from the Worker, which overwrites any value the caller sent. */
+export const accessHeader = "things3-access";
 
 /** One Things Cloud account: it owns the replica and its sync cursor, and serves the tools. */
 export class ThingsAccount extends DurableObject {
   readonly #db: DurableObjectSqlDatabase;
   readonly #sync: () => Promise<SyncReport>;
-  #mcp: McpHttpHandler | undefined;
+  readonly #handlers = new Map<Access, McpHttpHandler>();
+  #backend: CloudBackend | undefined;
 
   constructor(ctx: DurableObjectState, env: Cloudflare.Env) {
     super(ctx, env);
@@ -54,11 +39,14 @@ export class ThingsAccount extends DurableObject {
     this.#sync = coalesceRuns(() => this.#syncStep());
   }
 
-  /** Serves the MCP tools over the replica, syncing it before every call. */
+  /** Serves the MCP tools over the replica, syncing it before every call; read access gets no writes and no `open`. */
   override async fetch(request: Request): Promise<Response> {
-    if (this.#mcp === undefined) {
-      const calendar = calendarIn(this.env.THINGS_TIMEZONE);
-      if (calendar === undefined) {
+    // Anything but an explicit grant of everything gets the reads, the smaller surface.
+    const access: Access = request.headers.get(accessHeader) === "full" ? "full" : "read";
+    let handler = this.#handlers.get(access);
+    if (handler === undefined) {
+      const backend = this.#cloudBackend();
+      if (backend === undefined) {
         return new Response(
           "THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin\n",
           {
@@ -66,30 +54,26 @@ export class ThingsAccount extends DurableObject {
           },
         );
       }
-      const backend = new CloudBackend({
+      const readOnly = access === "read";
+      handler = createMcpHandler(() => createServer(backend, { version, readOnly }));
+      this.#handlers.set(access, handler);
+    }
+    return handler.fetch(request);
+  }
+
+  #cloudBackend(): CloudBackend | undefined {
+    if (this.#backend === undefined) {
+      const calendar = calendarIn(this.env.THINGS_TIMEZONE);
+      if (calendar === undefined) return undefined;
+      this.#backend = new CloudBackend({
         db: this.#db,
         clock: systemClock,
         calendar,
         sync: this.#sync,
         writes: this.env.THINGS_WRITES === "1" ? this.#client() : undefined,
       });
-      this.#mcp = createMcpHandler(() => createServer(backend, { version }));
     }
-    return this.#mcp.fetch(request);
-  }
-
-  /** Advances the replica by one bounded step and schedules the next step until the head is reached. */
-  async sync(): Promise<AccountSyncReport> {
-    const started = Date.now();
-    const read = this.#db.rowsRead;
-    const written = this.#db.rowsWritten;
-    const report = await this.#sync();
-    return {
-      ...report,
-      wallMs: Date.now() - started,
-      rowsRead: this.#db.rowsRead - read,
-      rowsWritten: this.#db.rowsWritten - written,
-    };
+    return this.#backend;
   }
 
   #client(): ThingsCloudClient {
@@ -121,39 +105,6 @@ export class ThingsAccount extends DurableObject {
       throw error;
     }
   }
-
-  /** Reports row counts and the cursor; it never returns item content. */
-  stats(): ReplicaStats {
-    const { rowsRead, rowsWritten } = this.#db;
-    const rows: Record<string, number> = {};
-    for (const table of appTables) {
-      const [row] = this.#db.exec(`SELECT COUNT(*) AS count FROM ${table}`);
-      rows[table] = requiredNumber(row, "count");
-    }
-    const [issues] = this.#db.exec("SELECT COUNT(*) AS count FROM sync_issues");
-    const state = readSyncState(this.#db);
-    return {
-      rows,
-      state: state === undefined ? null : cursorOf(state),
-      issues: requiredNumber(issues, "count"),
-      rowsRead,
-      rowsWritten,
-    };
-  }
-}
-
-/** The sync state without the history key, which reads the account without a password, or the account. */
-export type Cursor = Omit<SyncState, "historyKey" | "accountDigest">;
-
-function cursorOf(state: SyncState): Cursor {
-  return {
-    nextIndex: state.nextIndex,
-    foldedIndex: state.foldedIndex,
-    headIndex: state.headIndex,
-    schemaVersion: state.schemaVersion,
-    replicaVersion: state.replicaVersion,
-    syncedAt: state.syncedAt,
-  };
 }
 
 // A secret the deployer never set arrives as undefined, whatever type the config declares.

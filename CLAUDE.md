@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are in progress: the bearer token and the Worker are built and measured on the free plan, while the read token, the release build, and the switch to `main` remain. The tool surface review (RFC 025) is a draft.
+Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are in progress: the Worker and its full and read-only bearer tokens are built and measured on the free plan, while the release build and the switch to `main` remain. The tool surface review (RFC 025) is a draft.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -50,6 +50,7 @@ Facts that are easy to get wrong:
 - Notes arrive as full text (`t: 1`) or as patches at UTF-8 byte offsets (`t: 2`), each checked with CRC-32. A patch that does not apply keeps the stored text and records a `sync_issues` row. The app stores an empty note as `''`, not NULL.
 - The app stores a repeat rule as an XML property list; the replica stores the wire's JSON. Decoders take the parsed object.
 - No wire key carries a series' next start day: the app keeps it in the template's `tir`, and the replica derives `rt1_nextInstanceStartDate` from it as a generated column, NULL while the series is paused (`icp`), as the app clears it.
+- The Worker tells the Durable Object what a token grants in the `things3-access` header, overwriting the caller's; the object serves only the reads unless it says `full`.
 - A deploy can reach the Durable Object minutes after the Worker in front of it: until then the object runs the previous version with its secrets.
 - Durable Object SQL bills every row a statement scans, `COUNT(*)` included, against the free plan's 5 million rows read a day: most views scan `TMTask` once.
 - A secret that `cloudflare.config.ts` declares is typed `string` but arrives undefined when the deployer never set it: check it with `nonEmpty`.

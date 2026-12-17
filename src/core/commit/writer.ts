@@ -1,5 +1,5 @@
-import type { WriteOutcome, Writer } from "../backend.ts";
-import { unchangedMessage, WriteRefusedError } from "../backend.ts";
+import type { WriteMode, WriteOutcome, Writer } from "../backend.ts";
+import { skippedMessage, unchangedMessage, WriteRefusedError } from "../backend.ts";
 import {
   editUnchanged,
   moveUnchanged,
@@ -51,6 +51,7 @@ export interface CloudWriterOptions {
   readonly clock: Clock;
   readonly newIdentifier?: () => string;
   readonly logger?: Logger;
+  readonly mode?: WriteMode;
 }
 
 type Render = (context: RenderContext, item: Item | undefined) => Plan | undefined;
@@ -134,6 +135,7 @@ export class CloudWriter implements Writer {
       const plan: Plan = { ...rendered, body };
       this.#facts.checkReferences(plan.body);
       checkIdentifiers(plan.body);
+      if (this.#options.mode === "preview") return { verified: false, commit: plan.body };
       try {
         await client.commit(state.historyKey, state.nextIndex, plan.body);
       } catch (error) {
@@ -160,6 +162,7 @@ export class CloudWriter implements Writer {
           "the change may still have been made: look for it with get or a list before trying again",
         );
       }
+      if (this.#options.mode === "send") return { verified: false, message: skippedMessage };
       try {
         await this.#options.sync();
       } catch (error) {

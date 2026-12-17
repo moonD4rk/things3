@@ -1,4 +1,4 @@
-import type { Backend, Writer } from "../backend.ts";
+import type { Backend, WriteMode, Writer } from "../backend.ts";
 import type { Clock } from "../clock.ts";
 import { CloudWriter } from "../commit/writer.ts";
 import type { CommitClient } from "../commit/writer.ts";
@@ -21,6 +21,8 @@ export interface CloudBackendOptions {
   /** newIdentifier makes the identifiers of created objects; random canonical ones by default. */
   readonly newIdentifier?: (() => string) | undefined;
   readonly logger?: Logger | undefined;
+  /** writeMode says how far the writer carries a change; verify by default. */
+  readonly writeMode?: WriteMode | undefined;
 }
 
 /** ReplicaNotReadyError says the replica has not been built up to the head of the history yet. */
@@ -52,6 +54,7 @@ export class CloudBackend implements Backend {
         clock: options.clock,
         ...(options.logger === undefined ? {} : { logger: options.logger }),
         ...(options.newIdentifier === undefined ? {} : { newIdentifier: options.newIdentifier }),
+        ...(options.writeMode === undefined ? {} : { mode: options.writeMode }),
       });
     }
   }

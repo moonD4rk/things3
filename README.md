@@ -4,7 +4,7 @@
 
 [Things 3](https://culturedcode.com/things/) for AI agents, on any platform: a TypeScript service that reads and writes a Things account through Things Cloud, with a local backend for Macs that run the app.
 
-> **This branch is a rewrite in progress.** The released Go library, CLI, and MCP server (v0.6.0 and earlier) live on `main`. RFC 018 describes the rewrite; RFC 019 to RFC 022 describe its phases.
+> **This branch is a rewrite in progress.** The released Go library, CLI, and MCP server (v0.6.0 and earlier) live on `main`. RFC 018 describes the rewrite; RFC 019 to RFC 023 describe its phases.
 
 ## Status
 
@@ -14,7 +14,7 @@
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
 | Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak on a test account is next |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
-| CLI on both backends | 018 | Planned |
+| CLI on both backends | 023 | Implemented: the Go CLI's commands, flags, and output |
 
 ## How it works
 
@@ -61,6 +61,29 @@ THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin \
 
 `THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
 
+### On the command line
+
+`things3` is also the command line of the Go version (RFC 012 and RFC 013), with the same commands, flags, text output, and exit codes, on either backend. From a checkout, `pnpm things3 <command>` runs it.
+
+```bash
+things3 today                                   # the Today list, This Evening last
+things3 upcoming --days 7 --json                # the next week as JSON
+things3 show "Plan trip"                        # an item by UUID, prefix, or title
+things3 add "Buy milk" --when today --tags Errand
+things3 schedule "Buy milk" tomorrow --dry-run  # print what would be sent, send nothing
+things3 --backend cloud inbox                   # the same commands through Things Cloud
+```
+
+| Group | Commands |
+| --- | --- |
+| Views | `today`, `inbox`, `upcoming`, `anytime`, `someday`, `logbook`, `deadlines`, `trash` |
+| Collections | `projects`, `areas`, `tags` |
+| Lookup | `show`, `search` |
+| Actions | `add`, `add project`, `done`, `cancel`, `schedule`, `move`, `edit`, `open` |
+| Other | `mcp`, `completion bash\|zsh\|fish`, `version`, `help` |
+
+Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, items shaped as the MCP tools report them), `--limit`/`-n` (10 by default), `--page`, `--all`, `--sort`, `--desc`, and `--tag`. Writes take `--dry-run`, which prints the `things:///` link or the Things Cloud commit without sending it and needs no `THINGS_WRITES`, and `--no-verify`, which sends without reading the change back. Every command takes `--backend`, `--db`, and `--replica`, and reads the same environment, as `mcp` does. An ambiguous query exits 2 and lists its candidates; any other failure exits 1.
+
 ### On Cloudflare
 
 The Worker serves the tools at `/mcp` from the account's Durable Object. It needs the secrets `THINGS_EMAIL`, `THINGS_PASSWORD`, and `THINGS_MCP_TOKEN`, and the variable `THINGS_TIMEZONE`; the variable `THINGS_WRITES=1` turns the write tools on. Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
@@ -83,7 +106,7 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vitest 5 with 
 | Path | Contents |
 | --- | --- |
 | `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the two write renderers (URL scheme and Things Cloud commits), and the MCP tools |
-| `src/runtime/node/` | The `things3` command, database discovery, URL execution, and the `node:sqlite` adapter |
+| `src/runtime/node/` | The `things3` command and its command line (`cli/`), database discovery, URL execution, and the `node:sqlite` adapter |
 | `src/runtime/cloudflare/` | The Durable Object and the Worker |
 | `scripts/spike.ts` | The feasibility spike of RFC 019 |
 | `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |

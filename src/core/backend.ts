@@ -1,4 +1,5 @@
 import type { Destination, Edit, NewProject, NewTodo, Schedule, Status } from "./change/change.ts";
+import type { CommitBody } from "./cloud/wire.ts";
 import type { Item } from "./readmodel/model.ts";
 import type { ReadModel } from "./readmodel/store.ts";
 
@@ -17,6 +18,12 @@ export interface Backend {
   readonly writer?: Writer;
 }
 
+/**
+ * WriteMode says how far a writer carries a change: preview renders it without sending it, send sends it without
+ * reading it back, and verify, the default, sends it and confirms it.
+ */
+export type WriteMode = "preview" | "send" | "verify";
+
 /** WriteOutcome is what a backend reports once it has carried out a change. */
 export interface WriteOutcome {
   /** verified is true once the change is seen in the database, or when nothing needed to change. */
@@ -24,7 +31,14 @@ export interface WriteOutcome {
   /** item is the item as it stands after a confirmed write. */
   readonly item?: Item;
   readonly message?: string;
+  /** url is the things:/// link a preview of the local backend would send. */
+  readonly url?: string;
+  /** commit is the commit a preview of the cloud backend would send. */
+  readonly commit?: CommitBody;
 }
+
+/** skippedMessage is the message of a write that was sent but, as asked, not read back. */
+export const skippedMessage = "verification skipped";
 
 /**
  * Writer carries out the changes of the write tools, each backend in its own way. Targets arrive resolved and

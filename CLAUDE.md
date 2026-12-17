@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, awaiting the soak), and local backend (RFC 022) are implemented; the CLI (phase 4) is next.
+Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, awaiting the soak), local backend (RFC 022), and the CLI (RFC 023) are implemented; the switch to `main`, authentication, and deployment come next.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -22,6 +22,7 @@ pnpm run build        # bundle the Worker (wrangler deploy --dry-run)
 pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
 pnpm soak             # the RFC 021 write soak; writes, so a disposable account only
 pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
+pnpm things3 today    # the command line; --backend cloud reaches Things Cloud instead
 ```
 
 ## Architecture
@@ -37,6 +38,7 @@ pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
 - `src/core/commit/`: the cloud renderer (RFC 021). `shapes.ts` builds the only payloads ever sent, each tested against the app's own commits in `testdata/tapes/`; `render.ts` turns a change into one commit; `CloudWriter` commits on top of the replica's head, retries a conflict once after a sync, and verifies by syncing back and comparing each property (`compare.ts`). `CloudBackend` gets a writer only with `THINGS_WRITES=1`.
 - `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with Go's JSON Schemas, and generates the instructions from the backend.
 - `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
+- `src/runtime/node/cli/`: the command line of RFC 023 over `node:util` `parseArgs`. Reads call the read model's views, writes run the write tools' actions (`addTodoAction`, ...), and `--dry-run` and `--no-verify` set the writer's mode (`preview`, `send`, or `verify`).
 
 Facts that are easy to get wrong:
 

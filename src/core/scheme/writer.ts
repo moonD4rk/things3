@@ -1,5 +1,5 @@
-import type { WriteOutcome, Writer } from "../backend.ts";
-import { unchangedMessage } from "../backend.ts";
+import type { WriteMode, WriteOutcome, Writer } from "../backend.ts";
+import { skippedMessage, unchangedMessage } from "../backend.ts";
 import {
   editUnchanged,
   moveUnchanged,
@@ -24,6 +24,7 @@ export interface SchemeWriterOptions {
   /** run hands a things:/// URL to the app, in the background. */
   readonly run: (url: string) => Promise<void>;
   readonly confirm: ConfirmOptions;
+  readonly mode?: WriteMode;
 }
 
 // Creation dates are compared with a margin, so a clock step between this process and the app cannot hide one.
@@ -55,6 +56,7 @@ export class SchemeWriter implements Writer {
   async complete(target: Item, status: Status): Promise<WriteOutcome> {
     const { model, confirm, token } = this.#options;
     const url = completeUrl(target, status, token);
+    if (this.#previewing()) return { verified: false, url };
     if (statusUnchanged(target, status)) return unchanged(target);
     return this.#send(url, () => confirmStatus(model, target, statusCode(status), confirm));
   }
@@ -62,20 +64,27 @@ export class SchemeWriter implements Writer {
   async schedule(target: Item, schedule: Schedule): Promise<WriteOutcome> {
     const { model, token } = this.#options;
     const url = scheduleUrl(target, schedule, token);
+    if (this.#previewing()) return { verified: false, url };
     if (scheduleUnchanged(target, schedule, model.today())) return unchanged(target);
     return this.#modify(url, target);
   }
 
   async move(target: Item, destination: Destination): Promise<WriteOutcome> {
     const url = moveUrl(target, destination, this.#options.token);
+    if (this.#previewing()) return { verified: false, url };
     if (moveUnchanged(target, destination)) return unchanged(target);
     return this.#modify(url, target);
   }
 
   async edit(target: Item, edit: Edit): Promise<WriteOutcome> {
     const url = editUrl(target, edit, this.#options.token);
+    if (this.#previewing()) return { verified: false, url };
     if (editUnchanged(target, edit)) return unchanged(target);
     return this.#modify(url, target);
+  }
+
+  #previewing(): boolean {
+    return this.#options.mode === "preview";
   }
 
   #modify(url: string, target: Item): Promise<WriteOutcome> {
@@ -85,9 +94,13 @@ export class SchemeWriter implements Writer {
 
   // One write at a time, sent and confirmed, so two creates of one title cannot confirm each other.
   #send(url: string, confirm: () => Promise<Confirmation>): Promise<WriteOutcome> {
+    const { mode, run } = this.#options;
+    if (mode === "preview") return Promise.resolve({ verified: false, url });
     const step = this.#last.then(async () => {
-      await this.#options.run(url);
-      return outcome(await confirm());
+      await run(url);
+      return mode === "send"
+        ? { verified: false, message: skippedMessage }
+        : outcome(await confirm());
     });
     this.#last = step.catch(() => undefined);
     return step;
@@ -120,8 +133,11 @@ function outcome(confirmation: Confirmation): WriteOutcome {
     };
   }
   const reason = confirmation.error === undefined ? "" : `: ${errorMessage(confirmation.error)}`;
-  return { verified: false, message: `sent to Things, not yet confirmed${reason}` };
+  return { verified: false, message: `${unconfirmedMessage}${reason}` };
 }
+
+/** unconfirmedMessage says a URL was sent and the app's database did not show the change in time. */
+export const unconfirmedMessage = "sent to Things, not yet confirmed";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

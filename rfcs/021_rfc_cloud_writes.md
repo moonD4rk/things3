@@ -1,6 +1,6 @@
 # RFC 021: Writes as Things Cloud Commits
 
-Status: Draft Author: @moonD4rk Date: 2026-12-16
+Status: Implemented Author: @moonD4rk Date: 2026-12-16
 
 ## Summary
 

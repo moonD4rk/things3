@@ -1,6 +1,6 @@
 # RFC 020: The Read Model and Read Tools on the Replica
 
-Status: Draft Author: @moonD4rk Date: 2026-12-16
+Status: Implemented Author: @moonD4rk Date: 2026-12-16
 
 ## Summary
 

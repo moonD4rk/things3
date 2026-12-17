@@ -1,6 +1,6 @@
 # RFC 023: The CLI on Both Backends
 
-Status: Draft Author: @moonD4rk Date: 2026-12-17
+Status: Implemented Author: @moonD4rk Date: 2026-12-17
 
 ## Summary
 

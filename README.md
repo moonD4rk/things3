@@ -88,7 +88,7 @@ Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, 
 
 ### On Cloudflare
 
-The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
+The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on; a write becomes part of the account's history and cannot be undone. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
 
 ```bash
 pnpm exec cf auth login
@@ -97,7 +97,7 @@ pnpm exec cf deploy --secrets-file <file>
 
 One account fits the Workers free plan (RFC 019 amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks. A changed secret can take a few minutes after a deploy to reach the Durable Object.
 
-Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
+Every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>` (RFC 024), and the Worker serves nothing without the secret. In a Claude custom connector, add the `Authorization` request header with the token as its value, and Claude adds the `Bearer` prefix; in Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key; they leave the Worker before the switch.
 
 ## Development
 
@@ -120,21 +120,22 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with th
 | `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the two write renderers (URL scheme and Things Cloud commits), and the MCP tools |
 | `src/runtime/node/` | The `things3` command and its command line (`cli/`), database discovery, URL execution, and the `node:sqlite` adapter |
 | `src/runtime/cloudflare/` | The Durable Object and the Worker |
-| `scripts/spike.ts` | The feasibility spike of RFC 019 |
+| `scripts/spike.ts` | Protocol tooling from the RFC 019 spike: a GET-only sync into a replica, key counts, a comparison with the app's database, and the scrubbed tapes the tests replay |
 | `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |
 | `testdata/main.sqlite` | A Things app database, the reference for the replica schema |
 | `testdata/tapes/` | Recorded Things Cloud responses from a disposable account, with secrets scrubbed |
 | `testdata/golden/` | Answers of the Go server over the fixture, less its `things3: ` error prefix, which the TypeScript tools must reproduce exactly |
 
-### Feasibility spike
+### Protocol tooling
 
 ```bash
 THINGS_EMAIL=... THINGS_PASSWORD=... pnpm spike sync /tmp/replica.sqlite --latency 5
 pnpm spike histogram /tmp/replica.sqlite
 pnpm spike compare /tmp/replica.sqlite /tmp/things-copy.sqlite
+pnpm spike tapes /tmp/replica.sqlite testdata/tapes
 ```
 
-`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, and `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account. The spike sends only GET requests. Its replica holds the account's data: keep it outside the repository.
+`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account, and `tapes` writes the scrubbed responses the tests replay, from a disposable account only. A new cloud write needs a capture made this way (RFC 021). The spike sends only GET requests. Its replica holds the account's data: keep it outside the repository.
 
 ### Write soak
 

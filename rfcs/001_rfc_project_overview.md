@@ -1,6 +1,6 @@
 # RFC 001: Project Overview
 
-Status: Reference Author: @moond4rk Revised: 2026-12-16 (TypeScript rewrite, RFC 018)
+Status: Reference Author: @moond4rk Revised: 2026-12-17 (statuses of the rewrite, RFC 023 to 025)
 
 ## Summary
 
@@ -37,7 +37,7 @@ The single most important architectural fact has not changed since the first ver
 
 ## RFC Index
 
-Status labels: **Draft** is a design not yet built. **Specification** is behavior implemented in Go through v0.6.0 that the rewrite must reproduce; its TypeScript port is tracked in RFC 018. **Reference** is descriptive material. **Superseded** and **Retired** are short historical records; their original text is in the repository history.
+Status labels: **Draft** is a design not yet built. **In progress** is a design partly built; its Implementation Notes say which parts. **Implemented** is a design of the rewrite that is built. **Specification** is behavior implemented in Go through v0.6.0 that the rewrite must reproduce; its TypeScript port is tracked in RFC 018. **Reference** is descriptive material. **Superseded** and **Retired** are short historical records; their original text is in the repository history.
 
 | RFC | Title | Status | What it covers |
 | --- | --- | --- | --- |
@@ -58,11 +58,14 @@ Status labels: **Draft** is a design not yet built. **Specification** is behavio
 | 015 | Read Model and Target Resolution Corrections | Specification | Effective containers, scopes, target resolution |
 | 016 | App-Faithful Views | Specification | Membership and order of the eight views |
 | 017 | Repeating Rules and the Complete Edit Surface | Specification | Repeat rule decoding and everything an edit can change |
-| 018 | TypeScript Rewrite with a Local and a Cloud Backend | Draft | The rewrite: backends, layers, phases, repository transition |
-| 019 | Things Cloud Sync and the Replica | Draft | The cloud protocol, folding history, the feasibility spike |
-| 020 | The Read Model and Read Tools on the Replica | Draft | Porting the read model, parity by golden files |
-| 021 | Writes as Things Cloud Commits | Draft | Cloud writes and the regime that guards them |
-| 022 | The Local Backend | Draft | The Mac database, the URL scheme, `open` on both backends |
+| 018 | TypeScript Rewrite with a Local and a Cloud Backend | In progress | The rewrite: backends, layers, phases, repository transition |
+| 019 | Things Cloud Sync and the Replica | Implemented | The cloud protocol, folding history, the feasibility spike |
+| 020 | The Read Model and Read Tools on the Replica | Implemented | Porting the read model, parity by golden files |
+| 021 | Writes as Things Cloud Commits | Implemented | Cloud writes and the regime that guards them |
+| 022 | The Local Backend | Implemented | The Mac database, the URL scheme, `open` on both backends |
+| 023 | The CLI on Both Backends | Implemented | The commands of RFC 012 and 013 over the shared core, on either backend |
+| 024 | Authentication and Deployment | In progress | The bearer token, OAuth for clients that need it, deploying the Worker, shipping the command line |
+| 025 | Tool Surface Review | Draft | Tool annotations and titles, and the cloud-only operations that may become tools |
 
 ### Reading Order
 
@@ -74,6 +77,9 @@ Status labels: **Draft** is a design not yet built. **Specification** is behavio
  |    +-- 020 read model and read tools
  |    +-- 021 cloud writes
  |    +-- 022 local backend
+ |    +-- 023 command line
+ |    +-- 024 authentication and deployment
+ |    +-- 025 tool surface review
  |
  +-- behavior both backends must reproduce
  |    +-- 009 domain model      015 corrections      016 views      017 repeat rules, edits

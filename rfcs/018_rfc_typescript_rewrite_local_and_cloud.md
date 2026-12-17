@@ -1,6 +1,6 @@
 # RFC 018: TypeScript Rewrite with a Local and a Cloud Backend
 
-Status: Draft Author: @moonD4rk Date: 2026-12-16
+Status: In progress Author: @moonD4rk Date: 2026-12-16
 
 ## Summary
 
@@ -136,9 +136,11 @@ The project is not affiliated with Cultured Code, and the documentation says so 
 
 ## Implementation Notes
 
-- Toolchain: Node and pnpm, TypeScript in strict mode, `wrangler` as a development dependency. Local development of the cloud backend runs entirely in `workerd`; no Cloudflare account is needed until deployment.
+- Toolchain: Node and pnpm, TypeScript in strict mode, and `cf`, Cloudflare's command line, with Vite and the Cloudflare Vite plugin; they replaced `wrangler` on 2026-12-17 (RFC 024). Local development of the cloud backend runs entirely in `workerd`; no Cloudflare account is needed until deployment.
 - Tests: plain Vitest for `core`, Cloudflare's Vitest integration for the Durable Object. Core tests never touch the network or the Things app; protocol tests replay recorded responses and URL-scheme tests record the command instead of running it.
-- Runtime dependencies stay minimal: the Agents SDK for the Worker's MCP handler, the MCP TypeScript SDK, and a schema library for tool input.
-- Configuration: `THINGS_BACKEND` (`local` or `cloud`); for the cloud backend `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_TIMEZONE`, and `THINGS_WRITES` (off by default). Credentials are read from the runtime's secret store and never written to the replica or to logs.
+- Runtime dependencies stay minimal. As built there is one, the MCP TypeScript SDK (`@modelcontextprotocol/server`): its `createMcpHandler` serves the Durable Object's endpoint, so the Agents SDK was not needed, and the tools write their JSON Schemas with typed builders of their own, so no schema library was needed either.
+- Configuration: `THINGS_BACKEND` (`local` or `cloud`); for the cloud backend `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_TIMEZONE`, and `THINGS_WRITES` (off by default). Credentials are read from the runtime's secret store and never written to the replica or to logs. As built, Node also reads `THINGS_REPLICA`, the replica's path, and the Worker requires `THINGS_MCP_TOKEN` (RFC 024).
+- As built: the Worker checks the bearer token and forwards `/mcp` to the account's Durable Object, reached through `ctx.exports`, which builds the server and serves the tools itself (RFC 020, 024). URL-scheme confirmation lives in `scheme/`, so there is no `verify/`, and `commit/` renders cloud writes (RFC 021); `CLAUDE.md` keeps the current map of the code.
+- Progress (2026-12-17): phases 1 to 4 are built (RFC 019 to 023), the cloud writes passed every gate of RFC 021, and a deployment serves a real account on the Workers free plan (RFC 019 amendment 3). The switch waits for the rest of RFC 024, chiefly the command line's release build, and for the final Go release; the tool surface review (RFC 025) is designed but not built.
 - `CLAUDE.md` and `README.md` on `ts` are rewritten for the TypeScript project in the first pull request. House rules are unchanged: English only, no emoji, no local machine paths.
 - Reference implementations for the cloud protocol, all MIT licensed and credited where code or findings are reused: `arthursoares/things-cloud-sdk` (Go), `mattydsmith/things-cloud-mcp` (Go), `evanpurkhiser/things3-cloud` (Rust).

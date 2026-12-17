@@ -1,6 +1,6 @@
 # RFC 019: Things Cloud Sync and the Replica
 
-Status: Draft Author: @moonD4rk Date: 2026-12-16
+Status: Implemented Author: @moonD4rk Date: 2026-12-16
 
 ## Summary
 
@@ -119,7 +119,7 @@ Failures:
 - A schema version above the highest validated one does not stop reads. It disables writes (RFC 021) and is logged.
 - An authentication failure is surfaced as it is; the service never retries a rejected password.
 
-Platform limits that shape this design, to be measured rather than assumed: on the Workers free plan a request may make 50 subrequests and a Durable Object may write 100,000 rows a day; the free-plan CPU allowance for a Durable Object is not stated clearly in the documentation.
+Platform limits that shape this design, to be measured rather than assumed: on the Workers free plan a request may make 50 subrequests and a Durable Object may write 100,000 rows a day; the free-plan CPU allowance for a Durable Object is not stated clearly in the documentation. Amendment 3 measures them on a deployment.
 
 ### 7. The feasibility spike
 
@@ -197,7 +197,7 @@ Once every gate of RFC 021 had passed, the replica was run against a real accoun
 
 The two patches that fail were computed by the app against a text the history never held: the app's own note matches the patch's checksum, but no earlier change yields the text the patch expects. The replica keeps the earlier text, records the issue, and refuses writes to those two items, as Amendment 1 decided.
 
-Still open: latency from Cloudflare's network and the cost of a first sync of a real history inside a Durable Object, both waiting for a deployment.
+Still open: latency from Cloudflare's network and the cost of a first sync of a real history inside a Durable Object, both waiting for a deployment. Amendment 3 answers both.
 
 ## Amendment 3: A Real Account on Cloudflare (2026-12-17)
 

@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, awaiting the soak), local backend (RFC 022), and the CLI (RFC 023) are implemented; the switch to `main`, authentication, and deployment come next.
+Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, soaked on a test account; the real account is next), local backend (RFC 022), and the CLI (RFC 023) are implemented; the switch to `main`, authentication, and deployment come next.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 

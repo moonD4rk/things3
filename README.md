@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Things Cloud sync and replica | 019 | Implemented; spike done on a test account |
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
-| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak on a test account is next |
+| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak passed on a test account, the real account is next |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
 | CLI on both backends | 023 | Implemented: the Go CLI's commands, flags, and output |
 | Authentication and deployment | 024 | Draft |

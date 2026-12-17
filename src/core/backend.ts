@@ -90,8 +90,8 @@ export class WriteRefusedError extends Error {
   override name = "WriteRefusedError";
   readonly hint: string;
 
-  constructor(message: string, hint: string) {
-    super(message);
+  constructor(message: string, hint: string, options?: ErrorOptions) {
+    super(message, options);
     this.hint = hint;
   }
 }

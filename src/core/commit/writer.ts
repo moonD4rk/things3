@@ -155,6 +155,7 @@ export class CloudWriter implements Writer {
               : "the replica could not be synced to look for it"
           }`,
           "the change may still have been made: look for it with get or a list before trying again",
+          { cause: error },
         );
       }
       if (this.#options.mode === "send") return { status: "sent" };

@@ -1,7 +1,10 @@
+import { WriteRefusedError } from "../../../core/backend.ts";
 import type { Calendar } from "../../../core/readmodel/calendar.ts";
 import { stoppedAt } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { repeatText } from "../../../core/readmodel/repeat.ts";
+import { AmbiguousError } from "../../../core/resolve/resolve.ts";
+import { maxCandidates } from "../../../core/tools/result.ts";
 
 /** The output format the --text, --json, and --yaml switches select. */
 export type Format = "text" | "json" | "yaml";
@@ -187,50 +190,20 @@ function quoted(text: string): string {
   );
 }
 
-/** One row of an ambiguity report. */
-export interface Candidate {
-  readonly uuid: string;
-  readonly type: string;
-  readonly title: string;
+/** Exits 2 for an ambiguous query, which a rerun with one of its candidates fixes, and 1 otherwise. */
+export function exitCodeOf(error: unknown): number {
+  return error instanceof AmbiguousError ? 2 : 1;
 }
 
-/** A failure with its exit code: 2 for an ambiguous query, which carries the candidates; 1 otherwise. */
-export class CliError extends Error {
-  override name = "CliError";
-  readonly exitCode: number;
-  readonly candidates: readonly Candidate[];
-
-  constructor(message: string, exitCode = 1, candidates: readonly Candidate[] = []) {
-    super(message);
-    this.exitCode = exitCode;
-    this.candidates = candidates;
-  }
-}
-
-/** The failure of a query that names nothing. */
-export function notFoundError(query: string): CliError {
-  return new CliError(`no item matches ${JSON.stringify(query)}`);
-}
-
-/** The failure of a query that names several items. */
-export function ambiguousError(query: string, candidates: readonly Candidate[]): CliError {
-  return new CliError(
-    `query ${JSON.stringify(query)} matches ${candidates.length} items`,
-    2,
-    candidates,
-  );
-}
-
-const maxCandidates = 10;
-
-/** Renders a failure for standard error in the selected format. */
-export function errorText(error: CliError | Error, format: Format): string {
-  const candidates = error instanceof CliError ? error.candidates : [];
+/** Renders a failure for standard error in the selected format; an ambiguous query lists its candidates. */
+export function errorText(error: unknown, format: Format): string {
+  const message = errorMessage(error);
+  const candidates = error instanceof AmbiguousError ? candidatesOf(error) : [];
   if (format !== "text") {
-    const payload = { error: error.message, ...(candidates.length > 0 ? { candidates } : {}) };
+    const payload = { error: message, ...(candidates.length > 0 ? { candidates } : {}) };
     return format === "json" ? `${JSON.stringify(payload)}\n` : toYaml(payload);
   }
-  const lines = [`Error: ${error.message}`];
+  const lines = [`Error: ${message}`];
   if (candidates.length > 0) {
     for (const candidate of candidates.slice(0, maxCandidates)) {
       lines.push(`  ${candidate.uuid.padEnd(8)}  ${candidate.type.padEnd(8)}  ${candidate.title}`);
@@ -243,4 +216,17 @@ export function errorText(error: CliError | Error, format: Format): string {
     );
   }
   return `${lines.join("\n")}\n`;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof WriteRefusedError) return `${error.message}; ${error.hint}`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+function candidatesOf(error: AmbiguousError): { uuid: string; type: string; title: string }[] {
+  return error.matches.map((match) => ({
+    uuid: shortUuid(match.uuid),
+    type: match.type,
+    title: match.title,
+  }));
 }

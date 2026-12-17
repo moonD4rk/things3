@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { InputError, maxChecklistItems, maxNotesLength, maxTitleLength } from "../change/change.ts";
 import type { Item, Project, TaskFields, Todo } from "../readmodel/model.ts";
-import { addProjectUrl, addTodoUrl, editUrl, scheduleUrl } from "./write.ts";
+import { addProjectUrl, addTodoUrl, editUrl, MissingTokenError, scheduleUrl } from "./write.ts";
 
 const token = (): string => "token";
 const missing = (): string => "";
@@ -68,15 +68,15 @@ describe("URL limits", () => {
     expect(() => editUrl(todo, { appendChecklist: many }, token)).not.toThrow();
   });
 
-  it("reports the last unusable value", () => {
+  it("reports the first unusable value", () => {
     expect(() =>
       addTodoUrl({ title: "x".repeat(maxTitleLength + 1), tags: ["a,b"], checklist: ["c\nd"] }),
-    ).toThrow("checklist item must not contain a newline");
+    ).toThrow(`title exceeds ${maxTitleLength} character limit`);
   });
 
   it("raises input errors, but a missing token is the app's failure", () => {
     expect(() => addTodoUrl({ title: "x", tags: ["a,b"] })).toThrow(InputError);
-    expect(() => editUrl(todo, { title: "y" }, missing)).toThrow("auth token is empty");
+    expect(() => editUrl(todo, { title: "y" }, missing)).toThrow(MissingTokenError);
     expect(() => editUrl(todo, { title: "y" }, missing)).not.toThrow(InputError);
   });
 });

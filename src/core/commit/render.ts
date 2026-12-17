@@ -1,16 +1,11 @@
 import {
-  characters,
-  checklistItemWithNewline,
+  checkChecklistSize,
+  checkNotes,
+  checkOneLine,
+  checkReminderDay,
+  checkReminderWhen,
+  checkTitle,
   InputError,
-  maxChecklistItems,
-  maxNotesLength,
-  maxTitleLength,
-  notesTooLong,
-  reminderNeedsDate,
-  reminderNeedsScheduledDay,
-  titleTooLong,
-  titleWithNewline,
-  tooManyChecklistItems,
 } from "../change/change.ts";
 import type {
   Destination,
@@ -62,7 +57,7 @@ interface Start {
 
 /** Renders a new to-do, and its checklist, as one commit. */
 export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
-  checkTitle(todo.title);
+  checkTitleLine(todo.title);
   if (todo.notes !== undefined) checkNotes(todo.notes);
   if (todo.checklist !== undefined) checkChecklist(todo.checklist, true);
   const when = reminderWhen(todo.when, todo.reminder, context.today);
@@ -105,9 +100,9 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
 
 /** Renders a new project, and its initial to-dos, as one commit. */
 export function renderAddProject(context: RenderContext, project: NewProject): Plan {
-  checkTitle(project.title);
+  checkTitleLine(project.title);
   if (project.notes !== undefined) checkNotes(project.notes);
-  for (const title of project.todos ?? []) checkTitle(title);
+  for (const title of project.todos ?? []) checkTitleLine(title);
   const when = reminderWhen(project.when, project.reminder, context.today);
   const tags = project.tags === undefined ? [] : context.facts.tagIds(project.tags);
   const body = new CommitBuilder();
@@ -174,7 +169,8 @@ export function renderComplete(context: RenderContext, item: Item, status: Statu
 
 /** Renders a schedule: the start bucket, day, and evening flag, and the reminder or its absence. */
 export function renderSchedule(context: RenderContext, item: Item, schedule: Schedule): Plan {
-  const start = startOf(checkReminderDay(schedule.when, schedule.reminder), context.today);
+  checkReminderWhen(schedule.when, schedule.reminder);
+  const start = startOf(schedule.when, context.today);
   return modifying(context, item, {
     st: start.start,
     sr: start.startDay,
@@ -209,11 +205,9 @@ export function renderMove(context: RenderContext, item: Item, destination: Dest
  * identifiers; a checklist replacement deletes the old lines and creates the new ones in the same commit.
  */
 export function renderEdit(context: RenderContext, item: Item, edit: Edit): Plan {
-  if (edit.title !== undefined) checkTitle(edit.title);
+  if (edit.title !== undefined) checkTitleLine(edit.title);
   if (edit.notes !== undefined) checkNotes(edit.notes);
-  if (edit.reminder !== undefined && item.startDate === undefined) {
-    throw new InputError(reminderNeedsScheduledDay);
-  }
+  if (edit.reminder !== undefined) checkReminderDay(item);
   const notes = editedNotes(item.notes, edit);
   const deadlineChanged = edit.clearDeadline === true || edit.deadline !== undefined;
   const deadline = edit.clearDeadline === true ? null : dayOrNull(edit.deadline);
@@ -315,14 +309,9 @@ function reminderWhen(
   today: CalendarDay,
 ): When | undefined {
   if (reminder === undefined) return when;
-  return checkReminderDay(when ?? { kind: "day", day: today }, reminder);
-}
-
-function checkReminderDay(when: When, reminder: TimeOfDay | undefined): When {
-  if (reminder !== undefined && (when.kind === "anytime" || when.kind === "someday")) {
-    throw new InputError(reminderNeedsDate);
-  }
-  return when;
+  const day = when ?? { kind: "day", day: today };
+  checkReminderWhen(day, reminder);
+  return day;
 }
 
 // A later day waits in Someday until it comes, as the app files it; today or an earlier day is in Today.
@@ -343,18 +332,14 @@ function dayOrNull(day: CalendarDay | undefined): number | null {
   return day === undefined ? null : wireDay(day);
 }
 
-function checkTitle(title: string): void {
-  if (characters(title) > maxTitleLength) throw new InputError(titleTooLong);
-  if (/[\r\n]/u.test(title)) throw new InputError(titleWithNewline);
-}
-
-function checkNotes(notes: string): void {
-  if (characters(notes) > maxNotesLength) throw new InputError(notesTooLong);
+function checkTitleLine(title: string): void {
+  checkTitle(title);
+  checkOneLine([title], "title");
 }
 
 function checkChecklist(items: readonly string[], limited: boolean): void {
-  if (limited && items.length > maxChecklistItems) throw new InputError(tooManyChecklistItems);
-  if (items.some((item) => /[\r\n]/u.test(item))) throw new InputError(checklistItemWithNewline);
+  if (limited) checkChecklistSize(items);
+  checkOneLine(items, "checklist item");
 }
 
 // A commit body is a map, so a second change to one identifier would silently replace the first.

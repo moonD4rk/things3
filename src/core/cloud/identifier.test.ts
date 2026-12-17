@@ -1,7 +1,7 @@
 import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
-import { textColumn } from "../sql.ts";
+import { requiredText } from "../sql.ts";
 import { fixturePath } from "../../runtime/node/fixture.ts";
 import { decodeBase58, encodeBase58, isCanonicalIdentifier, newIdentifier } from "./identifier.ts";
 
@@ -53,7 +53,7 @@ describe("identifiers", () => {
         .exec(
           "SELECT uuid FROM TMTask UNION ALL SELECT uuid FROM TMArea UNION ALL SELECT uuid FROM TMTag",
         )
-        .map((row) => textColumn(row, "uuid") ?? "")
+        .map((row) => requiredText(row, "uuid"))
         .filter((id) => !id.includes("TestFixture"));
       expect(ids.length).toBeGreaterThan(50);
       for (const id of ids) expect(isCanonicalIdentifier(id), id).toBe(true);

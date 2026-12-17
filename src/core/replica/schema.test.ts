@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
-import { textColumn } from "../sql.ts";
+import { requiredText } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 import { fixtureCopy, fixturePath } from "../../runtime/node/fixture.ts";
 import { entityMappings } from "./mapping.ts";
@@ -10,7 +10,7 @@ function columns(db: SqlDatabase, table: string): Map<string, string> {
   return new Map(
     db
       .exec(`SELECT name, type FROM pragma_table_xinfo('${table}')`)
-      .map((row) => [textColumn(row, "name") ?? "", textColumn(row, "type") ?? ""]),
+      .map((row) => [requiredText(row, "name"), requiredText(row, "type")]),
   );
 }
 

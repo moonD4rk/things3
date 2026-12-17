@@ -158,8 +158,10 @@ function accountCalendar(): Calendar {
   if (zone === undefined) return new Calendar(systemTimeZone());
   try {
     return new Calendar(zone);
-  } catch {
-    throw new UsageError("THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin");
+  } catch (error) {
+    throw new UsageError("THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin", {
+      cause: error,
+    });
   }
 }
 

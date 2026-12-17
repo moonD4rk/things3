@@ -1,18 +1,9 @@
 import { fromJsonSchema, McpServer } from "@modelcontextprotocol/server";
 import type { CallToolResult, StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import type { Backend, BackendKind } from "../backend.ts";
-import {
-  get,
-  listAreas,
-  listProjects,
-  listTags,
-  listTodos,
-  open,
-  pageError,
-  search,
-} from "./handlers.ts";
-import { executionFailed } from "./result.ts";
-import type { ToolError, WriteResult } from "./result.ts";
+import { get, listAreas, listProjects, listTags, listTodos, open, search } from "./handlers.ts";
+import { executionFailed, toolError } from "./result.ts";
+import type { PageResult, ToolError, WriteResult } from "./result.ts";
 import { addProject, addTodo, complete, edit, move, schedule } from "./writes.ts";
 import type {
   AddProjectInput,
@@ -63,6 +54,10 @@ export interface ServerOptions {
 }
 
 const syncFailureHint = "reads wait for the replica to catch up with Things Cloud; retry shortly";
+const writeFailureHints: Readonly<Record<BackendKind, string>> = {
+  local: "write tools require macOS with Things 3 installed and running",
+  cloud: "the change did not reach Things Cloud; retry shortly",
+};
 const defaultLimit = 20;
 const maxLimit = 100;
 
@@ -91,6 +86,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
     readonly output: JsonSchema;
     readonly run: (input: In) => object | Promise<object>;
     readonly fail: (error: ToolError) => object;
+    readonly hint?: string | undefined;
   }): void => {
     server.registerTool(
       spec.name,
@@ -105,7 +101,11 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
         } catch (error) {
           return answer(spec.fail(executionFailed(error, syncFailureHint)));
         }
-        return answer(await spec.run(args));
+        try {
+          return answer(await spec.run(args));
+        } catch (error) {
+          return answer(spec.fail(toolError(error, spec.hint)));
+        }
       },
     );
   };
@@ -172,6 +172,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
         output: writeOutput(backend.kind),
         run,
         fail: writeFailure,
+        hint: writeFailureHints[backend.kind],
       });
     };
     const about = (text: string): string => (backend.kind === "local" ? text : cloudWrite(text));
@@ -214,6 +215,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
       output: openOutput(backend.kind),
       run: (input) => open(context, input),
       fail: writeFailure,
+      hint: backend.kind === "local" ? writeFailureHints.local : undefined,
     });
   }
   return server;
@@ -225,6 +227,10 @@ function cloudWrite(description: string): string {
     .replace("Unknown tags are ignored by Things.", "Tags must already exist in Things.")
     .replace("The URL scheme cannot move items to the Inbox", "Items cannot move to the Inbox")
     .replace(/verified in the database\.$/u, "verified by reading it back from Things Cloud.");
+}
+
+function pageError<T>(error: ToolError): PageResult<T> {
+  return { success: false, error, items: [], total: 0, page: 1, pages: 1 };
 }
 
 function writeFailure(error: ToolError): WriteResult {

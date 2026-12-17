@@ -14,26 +14,60 @@ export const maxNotesLength = 10_000;
 /** The most checklist items one write takes, a limit of the URL scheme. */
 export const maxChecklistItems = 100;
 
-/** The error of a title over maxTitleLength. */
-export const titleTooLong = `title exceeds ${maxTitleLength} character limit`;
-/** The error of notes over maxNotesLength. */
-export const notesTooLong = `notes exceed ${maxNotesLength} character limit`;
-/** The error of a checklist over maxChecklistItems. */
-export const tooManyChecklistItems = `checklist exceeds ${maxChecklistItems} item limit`;
-/** The error of a title with a line break: the app's titles are one line. */
-export const titleWithNewline = "title must not contain a newline";
-/** The error of a checklist item with a line break. */
-export const checklistItemWithNewline = "checklist item must not contain a newline";
-/** The error of a reminder on an item scheduled for no particular day. */
-export const reminderNeedsDate =
-  "reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)";
-/** The error of an edit that sets a reminder on an item with no day. */
-export const reminderNeedsScheduledDay =
-  "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today";
-
-/** Counts code points, not UTF-16 units or graphemes. */
-export function characters(text: string): number {
+function codePoints(text: string): number {
   return Array.from(text).length;
+}
+
+/** Refuses a title longer than maxTitleLength characters. */
+export function checkTitle(title: string): void {
+  if (codePoints(title) > maxTitleLength) {
+    throw new InputError(`title exceeds ${maxTitleLength} character limit`);
+  }
+}
+
+/** Refuses notes longer than maxNotesLength characters. */
+export function checkNotes(notes: string): void {
+  if (codePoints(notes) > maxNotesLength) {
+    throw new InputError(`notes exceed ${maxNotesLength} character limit`);
+  }
+}
+
+/** Refuses more checklist items than one write takes. */
+export function checkChecklistSize(items: readonly string[]): void {
+  if (items.length > maxChecklistItems) {
+    throw new InputError(`checklist exceeds ${maxChecklistItems} item limit`);
+  }
+}
+
+/** Refuses a title or checklist item holding a line break, since the app keeps each on one line. */
+export function checkOneLine(
+  values: readonly string[],
+  noun: "title" | "checklist item",
+  lineBreak = /[\r\n]/u,
+): void {
+  if (values.some((value) => lineBreak.test(value))) {
+    throw new InputError(`${noun} must not contain a newline`);
+  }
+}
+
+/** Refuses a reminder on a schedule that names no day: Anytime or Someday. */
+export function checkReminderWhen(when: When, reminder: TimeOfDay | undefined): void {
+  if (reminder !== undefined && (when.kind === "anytime" || when.kind === "someday")) {
+    throw new InputError(
+      "reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)",
+    );
+  }
+}
+
+/** Refuses a reminder for an item scheduled for no day, which setting the reminder would move to today. */
+export function checkReminderDay(
+  item: Item,
+): asserts item is Item & { readonly startDate: CalendarDay } {
+  if (item.startDate === undefined) {
+    throw new InputError(
+      "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today",
+    );
+  }
 }
 
 /** A reminder's time, on the day the item is scheduled for. */

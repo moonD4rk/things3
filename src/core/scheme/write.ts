@@ -1,17 +1,12 @@
 import {
-  characters,
-  checklistItemWithNewline,
+  checkChecklistSize,
+  checkNotes,
+  checkOneLine,
+  checkReminderDay,
+  checkReminderWhen,
+  checkTitle,
   formatTimeOfDay,
   InputError,
-  maxChecklistItems,
-  maxNotesLength,
-  maxTitleLength,
-  notesTooLong,
-  reminderNeedsDate,
-  reminderNeedsScheduledDay,
-  titleTooLong,
-  titleWithNewline,
-  tooManyChecklistItems,
 } from "../change/change.ts";
 import type {
   Destination,
@@ -28,18 +23,24 @@ import { encodeQuery } from "./url.ts";
 /** Returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
 export type AuthToken = () => string;
 
-const tagWithComma = "tag must not contain a comma";
+/** Thrown when the app has no URL-scheme token, without which it refuses every update. */
+export class MissingTokenError extends Error {
+  override name = "MissingTokenError";
+
+  constructor() {
+    super("auth token is empty");
+  }
+}
 
 type Command = "add" | "add-project" | "update" | "update-project";
 
-// A value the scheme cannot carry is remembered, the last one wins, and it is reported only when the URL is
-// built, after every lookup of the call has succeeded.
+// The URL is built after every lookup of a call, so a value the scheme cannot carry is refused right away.
 class SchemeUrl {
   readonly #command: Command;
   readonly #id: string | undefined;
   readonly #params: Record<string, string> = {};
+  #when: When | undefined;
   #reminder: TimeOfDay | undefined;
-  #error: string | undefined;
 
   constructor(command: Command, id?: string) {
     this.#command = command;
@@ -52,30 +53,33 @@ class SchemeUrl {
   }
 
   title(value: string): this {
-    return this.#limited("title", value, maxTitleLength, titleTooLong);
+    checkTitle(value);
+    return this.set("title", value);
   }
 
   notes(value: string): this {
-    return this.#limited("notes", value, maxNotesLength, notesTooLong);
+    checkNotes(value);
+    return this.set("notes", value);
   }
 
   tags(key: string, tags: readonly string[]): this {
-    return this.#list(key, tags, ",", tagWithComma);
+    if (tags.some((tag) => tag.includes(","))) throw new InputError("tag must not contain a comma");
+    return this.set(key, tags.join(","));
   }
 
-  checklist(key: string, items: readonly string[], limit?: number): this {
-    if (limit !== undefined && items.length > limit) {
-      this.#error = tooManyChecklistItems;
-      return this;
-    }
-    return this.#list(key, items, "\n", checklistItemWithNewline);
+  checklist(key: string, items: readonly string[], limited: boolean): this {
+    if (limited) checkChecklistSize(items);
+    checkOneLine(items, "checklist item", /\n/u);
+    return this.set(key, items.join("\n"));
   }
 
   todos(titles: readonly string[]): this {
-    return this.#list("to-dos", titles, "\n", titleWithNewline);
+    checkOneLine(titles, "title", /\n/u);
+    return this.set("to-dos", titles.join("\n"));
   }
 
   when(when: When): this {
+    this.#when = when;
     return this.set("when", when.kind === "day" ? when.day : when.kind);
   }
 
@@ -85,36 +89,18 @@ class SchemeUrl {
   }
 
   build(token?: AuthToken): string {
-    if (this.#error !== undefined) throw new InputError(this.#error);
     const params = { ...this.#params };
     if (this.#id !== undefined) {
       const auth = token?.() ?? "";
-      if (auth === "") throw new Error("auth token is empty");
+      if (auth === "") throw new MissingTokenError();
       params["id"] = this.#id;
       params["auth-token"] = auth;
     }
     if (this.#reminder !== undefined) {
-      const when = params["when"] ?? "today";
-      if (when === "someday" || when === "anytime") throw new InputError(reminderNeedsDate);
-      params["when"] = `${when}@${formatTimeOfDay(this.#reminder)}`;
+      if (this.#when !== undefined) checkReminderWhen(this.#when, this.#reminder);
+      params["when"] = `${params["when"] ?? "today"}@${formatTimeOfDay(this.#reminder)}`;
     }
     return `things:///${this.#command}?${encodeQuery(params)}`;
-  }
-
-  #limited(key: string, value: string, limit: number, tooLong: string): this {
-    if (characters(value) > limit) {
-      this.#error = tooLong;
-      return this;
-    }
-    return this.set(key, value);
-  }
-
-  #list(key: string, values: readonly string[], separator: string, invalid: string): this {
-    if (values.some((value) => value.includes(separator))) {
-      this.#error = invalid;
-      return this;
-    }
-    return this.set(key, values.join(separator));
   }
 }
 
@@ -127,7 +113,7 @@ export function addTodoUrl(todo: NewTodo): string {
   if (todo.reminder !== undefined) url.reminder(todo.reminder);
   if (todo.tags !== undefined) url.tags("tags", todo.tags);
   if (todo.checklist !== undefined) {
-    url.checklist("checklist-items", todo.checklist, maxChecklistItems);
+    url.checklist("checklist-items", todo.checklist, true);
   }
   if (todo.list !== undefined) url.set("list-id", todo.list.uuid);
   if (todo.headingId !== undefined) url.set("heading-id", todo.headingId);
@@ -186,19 +172,21 @@ export function editUrl(item: Item, edit: Edit, token: AuthToken): string {
   if (edit.clearTags === true || hasItems(edit.tags)) url.tags("tags", edit.tags ?? []);
   if (hasItems(edit.addTags)) url.tags("add-tags", edit.addTags);
   if (edit.reminder !== undefined) {
-    if (item.startDate === undefined) throw new InputError(reminderNeedsScheduledDay);
+    checkReminderDay(item);
     const evening = item.type === "todo" && item.evening;
     url.when(evening ? { kind: "evening" } : { kind: "day", day: item.startDate });
     url.reminder(edit.reminder);
   }
   if (item.type === "todo") {
     if (edit.clearChecklist === true || hasItems(edit.checklist)) {
-      url.checklist("checklist-items", edit.checklist ?? [], maxChecklistItems);
+      url.checklist("checklist-items", edit.checklist ?? [], true);
     }
-    if (hasItems(edit.prependChecklist))
-      url.checklist("prepend-checklist-items", edit.prependChecklist);
-    if (hasItems(edit.appendChecklist))
-      url.checklist("append-checklist-items", edit.appendChecklist);
+    if (hasItems(edit.prependChecklist)) {
+      url.checklist("prepend-checklist-items", edit.prependChecklist, false);
+    }
+    if (hasItems(edit.appendChecklist)) {
+      url.checklist("append-checklist-items", edit.appendChecklist, false);
+    }
   }
   return url.build(token);
 }

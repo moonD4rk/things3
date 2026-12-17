@@ -13,6 +13,7 @@ import type { SqlDatabase } from "../sql.ts";
 import { confirmAdded, confirmModified, confirmStatus } from "./confirm.ts";
 import type { Confirmation, ConfirmOptions } from "./confirm.ts";
 import { addProjectUrl, addTodoUrl, completeUrl, editUrl, moveUrl, scheduleUrl } from "./write.ts";
+import { MissingTokenError } from "./write.ts";
 import type { AuthToken } from "./write.ts";
 
 /** What writing through the URL scheme needs. */
@@ -110,7 +111,7 @@ export function readAuthToken(db: SqlDatabase): string {
     settingsUuid,
   );
   const token = row === undefined ? null : textColumn(row, "token");
-  if (token === null || token === "") throw new Error("auth token is empty");
+  if (token === null || token === "") throw new MissingTokenError();
   return token;
 }
 

@@ -7,7 +7,7 @@ import type { Credentials } from "../../core/cloud/client.ts";
 import { CloudAuthError } from "../../core/cloud/errors.ts";
 import { Calendar } from "../../core/readmodel/calendar.ts";
 import { appTables, ensureReplicaSchema } from "../../core/replica/schema.ts";
-import { numberColumn } from "../../core/sql.ts";
+import { requiredNumber } from "../../core/sql.ts";
 import { readSyncState } from "../../core/sync/store.ts";
 import type { SyncState } from "../../core/sync/store.ts";
 import { CloudBackend, singleFlight } from "../../core/sync/backend.ts";
@@ -124,14 +124,14 @@ export class ThingsAccount extends DurableObject {
     const rows: Record<string, number> = {};
     for (const table of appTables) {
       const [row] = this.#db.exec(`SELECT COUNT(*) AS count FROM ${table}`);
-      rows[table] = row === undefined ? 0 : (numberColumn(row, "count") ?? 0);
+      rows[table] = requiredNumber(row, "count");
     }
     const [issues] = this.#db.exec("SELECT COUNT(*) AS count FROM sync_issues");
     const state = readSyncState(this.#db);
     return {
       rows,
       state: state === undefined ? null : cursorOf(state),
-      issues: issues === undefined ? 0 : (numberColumn(issues, "count") ?? 0),
+      issues: requiredNumber(issues, "count"),
     };
   }
 }

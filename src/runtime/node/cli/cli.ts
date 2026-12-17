@@ -1,11 +1,11 @@
 import type { Backend, WriteMode } from "../../../core/backend.ts";
 import { version } from "../../../core/version.ts";
-import { checkGlobals, commands, globalFlags, toCliError } from "./commands.ts";
+import { checkGlobals, commands, globalFlags } from "./commands.ts";
 import type { Call, Environment, Opened, Selection } from "./commands.ts";
 import { completionScript, shells } from "./completion.ts";
 import { helpText, parse, switchesOf, unknownCommand, UsageError } from "./parse.ts";
 import type { Command, FlagValues } from "./parse.ts";
-import { errorText } from "./render.ts";
+import { errorText, exitCodeOf } from "./render.ts";
 import type { Format } from "./render.ts";
 
 const program = "things3";
@@ -94,9 +94,8 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
     await command.run(call);
     return 0;
   } catch (error) {
-    const failure = toCliError(error);
-    env.stderr(errorText(failure, format));
-    return failure.exitCode;
+    env.stderr(errorText(error, format));
+    return exitCodeOf(error);
   } finally {
     opened?.close();
   }

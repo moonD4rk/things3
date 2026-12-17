@@ -1,4 +1,4 @@
-import type { Backend, BackendKind, WriteMode, WriteOutcome } from "../../../core/backend.ts";
+import type { Backend, WriteMode, WriteOutcome } from "../../../core/backend.ts";
 import {
   isVerified,
   outcomeItem,
@@ -53,17 +53,7 @@ import {
 import type { Accessors, ItemGroup, ListOptions, SortKey } from "./list.ts";
 import type { Command, Flag, FlagValues } from "./parse.ts";
 import { conflictError, UsageError } from "./parse.ts";
-import {
-  ambiguousError,
-  CliError,
-  encode,
-  itemLine,
-  listHeader,
-  notFoundError,
-  projectDetail,
-  shortUuid,
-  todoDetail,
-} from "./render.ts";
+import { encode, itemLine, listHeader, projectDetail, todoDetail } from "./render.ts";
 import type { Format } from "./render.ts";
 
 /** The backend the global flags select, and how far its writer carries a change. */
@@ -445,7 +435,7 @@ async function show(call: Call): Promise<void> {
   const { model } = await call.backend();
   const items = resolve(model, query);
   const [only] = items;
-  if (only === undefined) throw notFoundError(query);
+  if (only === undefined) throw new NotFoundError(query);
   if (items.length > 1) {
     outputItems(call, model, items);
     return;
@@ -477,7 +467,7 @@ async function show(call: Call): Promise<void> {
     { uuid: only.uuid, trash: "any", templates: "any", limit: 1 },
     { checklist: true },
   );
-  if (todo === undefined) throw notFoundError(query);
+  if (todo === undefined) throw new NotFoundError(query);
   call.env.stdout(
     call.format === "text"
       ? todoDetail(todo, calendar)
@@ -556,34 +546,35 @@ export function splitTags(text: string | undefined): string[] {
 
 const localHint = "write commands require macOS with Things installed";
 
-function writeFailure(error: unknown, kind: BackendKind): unknown {
-  if (
-    error instanceof InputError ||
-    error instanceof ReadOnlyError ||
-    error instanceof NotFoundError ||
-    error instanceof AmbiguousError ||
-    error instanceof UsageError
-  ) {
-    return error;
-  }
-  if (error instanceof WriteRefusedError) return new CliError(`${error.message}; ${error.hint}`);
-  if (kind === "local" && error instanceof Error) {
-    return new CliError(`${error.message} (${localHint})`);
-  }
-  return error;
+// A failure of the request itself says what to change; any other failure of a local write is the app's.
+function isAppFailure(error: unknown): error is Error {
+  return (
+    error instanceof Error &&
+    !(
+      error instanceof InputError ||
+      error instanceof ReadOnlyError ||
+      error instanceof NotFoundError ||
+      error instanceof AmbiguousError ||
+      error instanceof UsageError ||
+      error instanceof WriteRefusedError
+    )
+  );
 }
 
 async function write(call: Call, action: string, run: WriteAction): Promise<void> {
   const backend = await call.backend();
   const writer = backend.writer;
   if (writer === undefined) {
-    throw new CliError("writes through Things Cloud are off; set THINGS_WRITES=1 to turn them on");
+    throw new Error("writes through Things Cloud are off; set THINGS_WRITES=1 to turn them on");
   }
   let outcome: WriteOutcome;
   try {
     outcome = await run(writer, backend);
   } catch (error) {
-    throw writeFailure(error, backend.kind);
+    if (backend.kind === "local" && isAppFailure(error)) {
+      throw new Error(`${error.message} (${localHint})`, { cause: error });
+    }
+    throw error;
   }
   report(call, action, outcome, backend);
 }
@@ -1077,22 +1068,3 @@ export const commands: readonly Command<Call>[] = [
   ...actionCommands,
   mcpCommand,
 ];
-
-/** Lists the matches of an ambiguous query as the error report shows them. */
-export function candidatesOf(
-  error: AmbiguousError,
-): { uuid: string; type: string; title: string }[] {
-  return error.matches.map((match) => ({
-    uuid: shortUuid(match.uuid),
-    type: match.type,
-    title: match.title,
-  }));
-}
-
-/** Gives any failure its message and exit code. */
-export function toCliError(error: unknown): CliError {
-  if (error instanceof CliError) return error;
-  if (error instanceof NotFoundError) return notFoundError(error.query);
-  if (error instanceof AmbiguousError) return ambiguousError(error.query, candidatesOf(error));
-  return new CliError(error instanceof Error ? error.message : String(error));
-}

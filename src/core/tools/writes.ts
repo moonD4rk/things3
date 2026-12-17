@@ -1,5 +1,5 @@
-import { isVerified, outcomeItem, outcomeMessage, WriteRefusedError } from "../backend.ts";
-import type { Backend, BackendKind, WriteOutcome, Writer } from "../backend.ts";
+import { isVerified, outcomeItem, outcomeMessage } from "../backend.ts";
+import type { Backend, WriteOutcome, Writer } from "../backend.ts";
 import {
   checkEdit,
   checkWellFormed,
@@ -13,18 +13,18 @@ import type { Destination, Edit } from "../change/change.ts";
 import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import {
-  AmbiguousError,
   equalFold,
+  findArea,
+  findProject,
   NotFoundError,
-  ReadOnlyError,
+  projectMatches,
   resolveArea,
   resolveHeading,
   resolveProject,
   resolveTarget,
 } from "../resolve/resolve.ts";
 import { itemOutput } from "./convert.ts";
-import { executionFailed, invalidInput, localFailureHint, resolutionError } from "./result.ts";
-import type { ToolError, WriteResult } from "./result.ts";
+import type { WriteResult } from "./result.ts";
 import type { ToolContext } from "./handlers.ts";
 
 /** The input of add_todo. */
@@ -95,7 +95,6 @@ export interface EditInput {
 /** One write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */
 export type WriteAction = (writer: Writer, backend: Backend) => Promise<WriteOutcome>;
 
-const cloudFailureHint = "the change did not reach Things Cloud; retry shortly";
 const whenKeywords = new Set(["today", "tomorrow", "evening", "anytime", "someday"]);
 
 /** Creates a to-do, placed in a project, under one of its headings, or in an area. */
@@ -269,41 +268,22 @@ function placeTodo(
 // A to-do moves into a project before an area of the same name; a project moves only into an area.
 function destinationOf(model: ReadModel, target: Item, query: string): Destination {
   if (target.type === "project") {
-    try {
-      return { kind: "area", uuid: resolveArea(model, query).uuid };
-    } catch (error) {
-      if (error instanceof NotFoundError && namesProject(model, query)) {
-        throw new InputError("a project can only move to an area, not another project");
-      }
-      throw error;
+    const area = findArea(model, query);
+    if (area !== undefined) return { kind: "area", uuid: area.uuid };
+    if (projectMatches(model, query).length > 0) {
+      throw new InputError("a project can only move to an area, not another project");
     }
+    throw new NotFoundError(query);
   }
-  try {
-    return { kind: "project", uuid: resolveProject(model, query).uuid };
-  } catch (error) {
-    if (!(error instanceof NotFoundError)) throw error;
-  }
+  const project = findProject(model, query);
+  if (project !== undefined) return { kind: "project", uuid: project.uuid };
   return { kind: "area", uuid: resolveArea(model, query).uuid };
-}
-
-function namesProject(model: ReadModel, query: string): boolean {
-  try {
-    resolveProject(model, query);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function writing(context: ToolContext, run: WriteAction): Promise<WriteResult> {
   const { writer, model, kind } = context.backend;
-  if (writer === undefined) return failed(invalidInput("this server is read-only"));
-  let outcome: WriteOutcome;
-  try {
-    outcome = await run(writer, context.backend);
-  } catch (error) {
-    return failed(writeError(error, kind));
-  }
+  if (writer === undefined) throw new InputError("this server is read-only");
+  const outcome = await run(writer, context.backend);
   const message = outcomeMessage(outcome, kind);
   const item = outcomeItem(outcome);
   return {
@@ -312,21 +292,6 @@ async function writing(context: ToolContext, run: WriteAction): Promise<WriteRes
     ...(message === undefined ? {} : { message }),
     ...(item === undefined ? {} : { item: itemOutput(item, model.calendar) }),
   };
-}
-
-function writeError(error: unknown, kind: BackendKind): ToolError {
-  if (error instanceof InputError || error instanceof ReadOnlyError) {
-    return invalidInput(error.message);
-  }
-  if (error instanceof NotFoundError || error instanceof AmbiguousError) {
-    return resolutionError(error.query, error);
-  }
-  if (error instanceof WriteRefusedError) return executionFailed(error, error.hint);
-  return executionFailed(error, kind === "local" ? localFailureHint : cloudFailureHint);
-}
-
-function failed(error: ToolError): WriteResult {
-  return { success: false, verified: false, error };
 }
 
 function listed(values: readonly string[] | null | undefined): readonly string[] | undefined {

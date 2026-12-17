@@ -1,4 +1,4 @@
-import { numberColumn, textColumn } from "../sql.ts";
+import { numberColumn, requiredNumber, requiredText } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 import type { FoldIssue } from "./fold.ts";
 
@@ -29,13 +29,13 @@ export function readSyncState(db: SqlDatabase): SyncState | undefined {
   const [row] = db.exec("SELECT * FROM sync_state WHERE id = 1");
   if (row === undefined) return undefined;
   return {
-    historyKey: textColumn(row, "history_key") ?? "",
-    accountDigest: textColumn(row, "account_digest") ?? "",
-    nextIndex: numberColumn(row, "next_index") ?? 0,
-    foldedIndex: numberColumn(row, "folded_index") ?? 0,
-    headIndex: numberColumn(row, "head_index") ?? 0,
+    historyKey: requiredText(row, "history_key"),
+    accountDigest: requiredText(row, "account_digest"),
+    nextIndex: requiredNumber(row, "next_index"),
+    foldedIndex: requiredNumber(row, "folded_index"),
+    headIndex: requiredNumber(row, "head_index"),
     schemaVersion: numberColumn(row, "schema_version"),
-    replicaVersion: numberColumn(row, "replica_version") ?? 0,
+    replicaVersion: requiredNumber(row, "replica_version"),
     syncedAt: numberColumn(row, "synced_at"),
   };
 }
@@ -94,8 +94,8 @@ export function readRawPage(db: SqlDatabase, startIndex: number): RawPage | unde
   const [first] = rows;
   if (first === undefined) return undefined;
   return {
-    endIndex: numberColumn(first, "end_index") ?? startIndex,
-    text: rows.map((row) => textColumn(row, "text") ?? "").join(""),
+    endIndex: requiredNumber(first, "end_index"),
+    text: rows.map((row) => requiredText(row, "text")).join(""),
   };
 }
 

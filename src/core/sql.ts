@@ -24,6 +24,20 @@ export function numberColumn(row: SqlRow, column: string): number | null {
   return typeof value === "number" ? value : null;
 }
 
+/** Reads a text column the query always yields, such as a NOT NULL column; it throws when the value is missing. */
+export function requiredText(row: SqlRow | undefined, column: string): string {
+  const value = row?.[column];
+  if (typeof value !== "string") throw new TypeError(`expected text in column ${column}`);
+  return value;
+}
+
+/** Reads a numeric column the query always yields, such as a count; it throws when the value is missing. */
+export function requiredNumber(row: SqlRow | undefined, column: string): number {
+  const value = row?.[column];
+  if (typeof value !== "number") throw new TypeError(`expected a number in column ${column}`);
+  return value;
+}
+
 /** Quotes a table or column name, since the Things schema uses keywords like "index". */
 export function quoteIdentifier(name: string): string {
   return `"${name.replaceAll('"', '""')}"`;

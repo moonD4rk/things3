@@ -10,6 +10,7 @@ import { version } from "../../../core/version.ts";
 import type { Ref, TaskFields } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { ReadModel } from "../../../core/readmodel/store.ts";
+import { AmbiguousError } from "../../../core/resolve/resolve.ts";
 import * as views from "../../../core/readmodel/views.ts";
 import { defaultConfirmOptions } from "../../../core/scheme/confirm.ts";
 import { readAuthToken, SchemeWriter } from "../../../core/scheme/writer.ts";
@@ -21,7 +22,7 @@ import type { Call, Environment, Selection, ServeOptions } from "./commands.ts";
 import { defaultPageSize } from "./list.ts";
 import type { Command } from "./parse.ts";
 import { UsageError } from "./parse.ts";
-import { ambiguousError, containerOf, errorText } from "./render.ts";
+import { containerOf, errorText } from "./render.ts";
 
 const now = Date.parse("2025-04-01T12:00:00-04:00");
 const clock = { now: () => now };
@@ -611,14 +612,14 @@ describe("views, collections, and lookups", () => {
     expect(text.code).toBe(2);
     const candidates = candidateLines(
       text.stderr,
-      'query "Area" matches 3 items',
+      '"Area" matches 3 items',
       /^ {2}\S{8} {2}area {6}Area \d$/u,
     );
     expect(candidates).toHaveLength(3);
     const json = await cli("projects", "--area", "Area", "--json");
     expect(json.code).toBe(2);
     expect(record(json.stderr)).toMatchObject({
-      error: 'query "Area" matches 3 items',
+      error: '"Area" matches 3 items',
       candidates: [{ type: "area" }, { type: "area" }, { type: "area" }],
     });
   });
@@ -713,12 +714,12 @@ describe("views, collections, and lookups", () => {
   });
 
   it("lists ten candidates of an ambiguous query and counts the rest", () => {
-    const candidates = Array.from({ length: 15 }, () => ({
-      uuid: "abcd1234",
-      type: "todo",
+    const matches = Array.from({ length: 15 }, () => ({
+      ...todoIn({}),
+      uuid: "abcd1234Uuid",
       title: "item",
     }));
-    const text = lines(errorText(ambiguousError("x", candidates), "text"));
+    const text = lines(errorText(new AmbiguousError("x", matches), "text"));
     expect(text.filter((line) => line === "  abcd1234  todo      item")).toHaveLength(10);
     expect(text).toContain("  ... and 5 more");
   });
@@ -924,7 +925,7 @@ describe("writes", () => {
     expect(ran.stdout).toBe("");
     const candidates = candidateLines(
       ran.stderr,
-      'query "Project in" matches 3 items',
+      '"Project in" matches 3 items',
       /^ {2}\S{8} {2}project {3}Project in /u,
     );
     expect(candidates).toHaveLength(3);
@@ -1024,13 +1025,13 @@ describe("writes", () => {
     expect(text.code).toBe(2);
     expect(text.stdout).toBe("");
     expect(text.sent).toEqual([]);
-    expect(lines(text.stderr)[0]).toBe('Error: query "Project in" matches 3 items');
+    expect(lines(text.stderr)[0]).toBe('Error: "Project in" matches 3 items');
     expect(text.stderr).toContain("  project   ");
     expect(lines(text.stderr).at(-1)).toBe(hint);
     const json = await cli("done", "Project in", "--json");
     expect(json.code).toBe(2);
     expect(record(json.stderr)).toMatchObject({
-      error: 'query "Project in" matches 3 items',
+      error: '"Project in" matches 3 items',
       candidates: [{ type: "project" }, { type: "project" }, { type: "project" }],
     });
   });

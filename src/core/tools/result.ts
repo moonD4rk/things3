@@ -1,5 +1,7 @@
+import { WriteRefusedError } from "../backend.ts";
+import { InputError } from "../change/change.ts";
 import type { Ref } from "../readmodel/model.ts";
-import { AmbiguousError, NotFoundError } from "../resolve/resolve.ts";
+import { AmbiguousError, NotFoundError, ReadOnlyError } from "../resolve/resolve.ts";
 
 /** The machine-readable vocabulary a model corrects itself against. */
 export type ErrorCode = "invalid_input" | "not_found" | "ambiguous" | "execution_failed";
@@ -99,37 +101,22 @@ export interface OpenResult extends WriteResult {
   readonly opened?: boolean;
 }
 
-const maxCandidates = 10;
+/** The most candidates an ambiguity report lists. */
+export const maxCandidates = 10;
 
-/** The error result for a request the caller must fix. */
-export function invalidInput(message: string): ToolError {
-  return { code: "invalid_input", message };
-}
-
-/** The error result for a query that matched nothing. */
-export function notFound(query: string): ToolError {
-  return { code: "not_found", message: `no item matches "${query}"` };
-}
-
-/** The hint of a link or write that the Mac could not carry out. */
-export const localFailureHint = "write tools require macOS with Things 3 installed and running";
-
-/** The error result for what the backend could not carry out: a link, a write, or a sync. */
-export function executionFailed(error: unknown, hint = localFailureHint): ToolError {
-  return {
-    code: "execution_failed",
-    message: error instanceof Error ? error.message : String(error),
-    hint,
-  };
-}
-
-/** Turns a resolution failure into a ToolError, and rethrows anything else. */
-export function resolutionError(query: string, error: unknown): ToolError {
-  if (error instanceof NotFoundError) return notFound(query);
+/**
+ * Maps a failure to the error a tool reports: the request's own faults by their kind, and anything
+ * else as an execution failure, with the refusal's own hint or else `hint`.
+ */
+export function toolError(error: unknown, hint?: string): ToolError {
+  if (error instanceof InputError || error instanceof ReadOnlyError) {
+    return { code: "invalid_input", message: error.message };
+  }
+  if (error instanceof NotFoundError) return { code: "not_found", message: error.message };
   if (error instanceof AmbiguousError) {
     return {
       code: "ambiguous",
-      message: `${JSON.stringify(query)} matches ${error.matches.length} items`,
+      message: error.message,
       hint: "retry with one of the candidate UUIDs, or a 4+ character prefix",
       candidates: error.matches.slice(0, maxCandidates).map((match) => ({
         uuid: match.uuid,
@@ -138,5 +125,14 @@ export function resolutionError(query: string, error: unknown): ToolError {
       })),
     };
   }
-  throw error;
+  return executionFailed(error, error instanceof WriteRefusedError ? error.hint : hint);
+}
+
+/** The error of a backend that could not carry out a link, a write, or a sync. */
+export function executionFailed(error: unknown, hint?: string): ToolError {
+  return {
+    code: "execution_failed",
+    message: error instanceof Error ? error.message : String(error),
+    ...(hint === undefined ? {} : { hint }),
+  };
 }

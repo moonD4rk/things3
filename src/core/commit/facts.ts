@@ -4,7 +4,7 @@ import type { CommitBody } from "../cloud/wire.ts";
 import { statusCodes, typeCodes } from "../readmodel/codes.ts";
 import { readIdList } from "../replica/codecs.ts";
 import { equalFold } from "../resolve/resolve.ts";
-import { numberColumn, textColumn } from "../sql.ts";
+import { numberColumn, requiredNumber, requiredText, textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 
 /** Where a to-do sits: under a heading, in a project, in an area, or loose in a start bucket. */
@@ -34,7 +34,7 @@ export class ReplicaFacts {
   /** Resolves tag titles to identifiers, an exact title before one that differs only in case. */
   tagIds(titles: readonly string[]): string[] {
     const tags = this.#db.exec(`SELECT uuid, title FROM TMTag ORDER BY "index"`).map((row) => ({
-      uuid: textColumn(row, "uuid") ?? "",
+      uuid: requiredText(row, "uuid"),
       title: textColumn(row, "title") ?? "",
     }));
     const ids: string[] = [];
@@ -56,7 +56,7 @@ export class ReplicaFacts {
   taskTagIds(uuid: string): string[] {
     return this.#db
       .exec("SELECT tags FROM TMTaskTag WHERE tasks = ? ORDER BY rowid", uuid)
-      .map((row) => textColumn(row, "tags") ?? "");
+      .map((row) => requiredText(row, "tags"));
   }
 
   /** Returns a to-do's checklist lines in order. */
@@ -64,7 +64,7 @@ export class ReplicaFacts {
     return this.#db
       .exec(`SELECT uuid, "index" FROM TMChecklistItem WHERE task = ? ORDER BY "index"`, uuid)
       .map((row) => ({
-        uuid: textColumn(row, "uuid") ?? "",
+        uuid: requiredText(row, "uuid"),
         index: numberColumn(row, "index") ?? 0,
       }));
   }
@@ -109,7 +109,7 @@ WHERE type = ? AND status = ? AND trashed = 0
       project,
       typeCodes.heading,
     );
-    return row === undefined ? 0 : (numberColumn(row, "count") ?? 0);
+    return requiredNumber(row, "count");
   }
 
   /** Returns a project's headings that are not archived. */
@@ -121,7 +121,7 @@ WHERE type = ? AND status = ? AND trashed = 0
         typeCodes.heading,
         statusCodes.incomplete,
       )
-      .map((row) => textColumn(row, "uuid") ?? "");
+      .map((row) => requiredText(row, "uuid"));
   }
 
   /** Reports whether a sync could not apply a change the history holds for an object or its checklist. */

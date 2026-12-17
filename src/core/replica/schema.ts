@@ -4,14 +4,14 @@ import type { SqlDatabase } from "../sql.ts";
 export const replicaVersion = 2;
 
 /** appTables are the replicated tables, named and typed as in the Things app's own database. */
-export const appTables = [
+export const appTables: readonly string[] = [
   "TMTask",
   "TMChecklistItem",
   "TMArea",
   "TMTag",
   "TMTaskTag",
   "TMAreaTag",
-] as const;
+];
 
 const appSchema = [
   `CREATE TABLE IF NOT EXISTS TMTask (

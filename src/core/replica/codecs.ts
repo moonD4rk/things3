@@ -99,8 +99,9 @@ export function decodeJson(value: unknown): Decoded {
 /** readIdList reads a list of identifiers, or returns undefined when value is not one. */
 export function readIdList(value: unknown): string[] | undefined {
   if (!Array.isArray(value)) return undefined;
+  const entries: readonly unknown[] = value;
   const ids: string[] = [];
-  for (const id of value as unknown[]) {
+  for (const id of entries) {
     if (typeof id !== "string") return undefined;
     ids.push(id);
   }

@@ -101,7 +101,7 @@ export async function syncReplica(
       break;
     }
     const startIndex = state.foldedIndex;
-    const page = parseItemsPage(JSON.parse(raw.text) as unknown);
+    const page = parseItemsPage(JSON.parse(raw.text));
     const next: SyncState = { ...state, foldedIndex: raw.endIndex };
     const folded = db.transaction(() => {
       const result = foldPage(db, page.commits, startIndex);

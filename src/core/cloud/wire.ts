@@ -2,7 +2,7 @@ import { isRecord } from "../json.ts";
 import { CloudProtocolError } from "./errors.ts";
 
 /** Operation is the `t` of a history item: what it does to the object it names. */
-export const Operation = { create: 0, modify: 1, delete: 2 } as const;
+export const Operation = Object.freeze({ create: 0, modify: 1, delete: 2 });
 
 /** WireItem is one change in a commit: `t`, `e` and `p` on the wire. */
 export interface WireItem {

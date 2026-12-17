@@ -49,7 +49,7 @@ const uuid = {
   projectCanceled: "SkLdfSe1MXR5vMV1gMYkHE",
   projectCompleted: "CmpltdProjTestFixture01",
   projectTrashed: "Tc7DABDNNMZvV4ZGB8tLDh",
-} as const;
+};
 
 const fixtureNow = Date.parse("2025-04-01T12:00:00-04:00");
 const calendar = new Calendar("America/New_York");

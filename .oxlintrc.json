@@ -24,6 +24,7 @@
     "typescript/await-thenable": "error",
     "typescript/ban-ts-comment": "error",
     "typescript/consistent-indexed-object-style": ["error", "record"],
+    "typescript/consistent-type-assertions": ["error", { "assertionStyle": "never" }],
     "typescript/consistent-type-definitions": ["error", "interface"],
     "typescript/consistent-type-exports": "error",
     "typescript/consistent-type-imports": "error",

@@ -73,7 +73,7 @@ Facts that are easy to get wrong:
 
 House rules for every artifact: English only, no emoji, no local machine paths. Backward compatibility is a non-goal - remove or redesign, never deprecate.
 
-Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, erasable syntax only, so Node runs the sources directly). No type assertions: narrow with guards such as `isRecord`. Every exported identifier gets a doc comment starting with its name.
+Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, erasable syntax only, so Node runs the sources directly). No type assertions, which the linter rejects, and no `as const`: narrow with guards such as `isRecord`, or annotate the binding. Every exported identifier gets a doc comment starting with its name.
 
 ## Testing
 

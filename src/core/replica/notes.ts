@@ -84,8 +84,9 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
 
 function readPatches(value: unknown): NotePatch[] | undefined {
   if (!Array.isArray(value)) return undefined;
+  const entries: readonly unknown[] = value;
   const patches: NotePatch[] = [];
-  for (const entry of value as unknown[]) {
+  for (const entry of entries) {
     if (!isRecord(entry)) return undefined;
     const position = entry["p"];
     const length = entry["l"];

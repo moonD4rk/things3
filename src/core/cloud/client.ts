@@ -137,7 +137,7 @@ async function json(response: FetchResponse, route: string): Promise<unknown> {
 
 function parse(text: string, route: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    return JSON.parse(text);
   } catch {
     throw new CloudProtocolError(`Things Cloud answered ${route} with text that is not JSON`);
   }

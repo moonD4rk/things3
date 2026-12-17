@@ -15,7 +15,7 @@ export const clientIdentity = {
     pl: "en-US",
     ul: "en-Latn-US",
   },
-} as const;
+};
 
 /** clientHeaders returns the headers every request carries; appInstanceId names this installation. */
 export function clientHeaders(appInstanceId: string): Record<string, string> {

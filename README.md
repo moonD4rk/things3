@@ -15,6 +15,8 @@
 | Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak on a test account is next |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
 | CLI on both backends | 023 | Implemented: the Go CLI's commands, flags, and output |
+| Authentication and deployment | 024 | Draft |
+| Tool surface review | 025 | Draft |
 
 ## How it works
 

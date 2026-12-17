@@ -62,7 +62,7 @@ const defaultLimit = 20;
 const maxLimit = 100;
 
 /** Resolves the page sizes of a session; the default never exceeds the cap. */
-export function pageLimits(cap?: number): PageLimits {
+function pageLimits(cap?: number): PageLimits {
   const limit = cap !== undefined && cap > 0 ? Math.min(cap, maxLimit) : maxLimit;
   return { defaultLimit: Math.min(defaultLimit, limit), maxLimit: limit };
 }
@@ -245,13 +245,13 @@ function answer(result: object): CallToolResult {
 }
 
 /** Which tools beyond the reads a session offers. */
-export interface InstructionOptions {
+interface InstructionOptions {
   readonly open: boolean;
   readonly writes: boolean;
 }
 
 /** Frames the tools for a model, stating the limits of the backend it talks to. */
-export function instructions(kind: BackendKind, offers: InstructionOptions): string {
+function instructions(kind: BackendKind, offers: InstructionOptions): string {
   const reads =
     kind === "local"
       ? "Reads (list_todos, list_projects, list_areas, list_tags, search, get) query the local database."

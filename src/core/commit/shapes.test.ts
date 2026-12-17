@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { isRecord } from "../json.ts";
 import {
   modifyTask,
-  newChecklistItem,
-  newTask,
-  removeChecklistItem,
+  createChecklistItem,
+  createTask,
+  deleteChecklistItem,
   validatedWrites,
   wireDay,
   wireNote,
@@ -64,7 +64,7 @@ const today = "2026-12-16";
 describe("create shapes", () => {
   it("write a task with the app's complete property set, in its order", () => {
     const native = created("Spike today");
-    const built = newTask({
+    const built = createTask({
       type: 0,
       title: "Spike today",
       notes: "Short",
@@ -89,7 +89,7 @@ describe("create shapes", () => {
       (change) => change.t === 0 && change.e === validatedWrites.task,
     );
     expect(tasks.length).toBeGreaterThan(10);
-    const built = newTask({
+    const built = createTask({
       type: 0,
       title: "x",
       notes: "",
@@ -114,7 +114,7 @@ describe("create shapes", () => {
 
   it("place a to-do under a heading by the heading alone, with its tags", () => {
     const native = created("Alpha under heading");
-    const built = newTask({
+    const built = createTask({
       type: 0,
       title: "Alpha under heading",
       notes: "",
@@ -135,7 +135,7 @@ describe("create shapes", () => {
     const evening = created("Spike evening");
     expect(
       without(
-        newTask({
+        createTask({
           type: 0,
           title: "Spike evening",
           notes: "",
@@ -156,7 +156,7 @@ describe("create shapes", () => {
     const reminder = created("Spike reminder");
     expect(
       without(
-        newTask({
+        createTask({
           type: 0,
           title: "Spike reminder",
           notes: "",
@@ -176,7 +176,7 @@ describe("create shapes", () => {
     const deadlineOnly = created("Spike deadline only");
     expect(
       without(
-        newTask({
+        createTask({
           type: 0,
           title: "Spike deadline only",
           notes: "",
@@ -197,7 +197,7 @@ describe("create shapes", () => {
 
   it("write a project with notes checksummed over their UTF-8 bytes", () => {
     const native = created("Spike Alpha");
-    const built = newTask({
+    const built = createTask({
       type: 1,
       title: "Spike Alpha",
       notes: "Project notes: café ☕ 日本語",
@@ -216,7 +216,7 @@ describe("create shapes", () => {
 
   it("write a checklist item as the app does", () => {
     const native = created("Step one");
-    const built = newChecklistItem({
+    const built = createChecklistItem({
       title: "Step one",
       task: "AedUMkybth5jwiLpsfsk4b",
       index: 0,
@@ -283,7 +283,7 @@ describe("modify shapes", () => {
 
   it("delete a checklist item with an empty property set, as the app deletes", () => {
     const native = captures().find((change) => change.t === 2);
-    expect(removeChecklistItem()).toEqual({ t: 2, e: validatedWrites.checklistItem, p: native?.p });
+    expect(deleteChecklistItem()).toEqual({ t: 2, e: validatedWrites.checklistItem, p: native?.p });
   });
 });
 

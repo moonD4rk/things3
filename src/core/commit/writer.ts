@@ -9,7 +9,7 @@ import {
 import type { Destination, Edit, NewProject, NewTodo, Schedule } from "../change/change.ts";
 import type { Clock } from "../clock.ts";
 import { CloudAuthError, CloudConflictError, CloudHttpError } from "../cloud/errors.ts";
-import { isCanonicalIdentifier, newIdentifier } from "../cloud/identifier.ts";
+import { isCanonicalIdentifier, randomIdentifier } from "../cloud/identifier.ts";
 import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
 import { silentLogger } from "../logger.ts";
@@ -48,7 +48,7 @@ export interface CloudWriterOptions {
   /** Brings the replica to the head of the history; the backend's single-flight sync. */
   readonly sync: () => Promise<unknown>;
   readonly clock: Clock;
-  readonly newIdentifier?: () => string;
+  readonly createIdentifier?: () => string;
   readonly logger?: Logger;
   readonly mode?: WriteMode;
 }
@@ -251,13 +251,13 @@ export class CloudWriter implements Writer {
       facts: this.#facts,
       now: wireInstant(clock.now()),
       today: model.today(),
-      newId: this.#options.newIdentifier ?? (() => newIdentifier()),
+      createIdentifier: this.#options.createIdentifier ?? (() => randomIdentifier()),
     };
   }
 }
 
 /** Reads a to-do, with its checklist, or a project by identifier, wherever it is. */
-export function readItem(model: ReadModel, uuid: string): Item | undefined {
+function readItem(model: ReadModel, uuid: string): Item | undefined {
   const filter: TaskFilter = { uuid, trash: "any", templates: "any", limit: 1 };
   return model.todos(filter, { checklist: true })[0] ?? model.projects(filter)[0];
 }

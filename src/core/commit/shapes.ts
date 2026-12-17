@@ -76,7 +76,7 @@ export interface NewTask {
  * Builds the create of a to-do or project: the complete property set the app writes, in its order. The
  * day it enters Today, `tir`, is its start day or else its deadline, the earlier when both are set.
  */
-export function newTask(task: NewTask): WireChange {
+export function createTask(task: NewTask): WireChange {
   return {
     t: Operation.create,
     e: validatedWrites.task,
@@ -128,7 +128,7 @@ export interface NewChecklistItem {
 }
 
 /** Builds the create of a checklist item with the complete property set the app writes. */
-export function newChecklistItem(item: NewChecklistItem): WireChange {
+export function createChecklistItem(item: NewChecklistItem): WireChange {
   return {
     t: Operation.create,
     e: validatedWrites.checklistItem,
@@ -171,7 +171,7 @@ export function modifyTask(patch: TaskPatch, now: number): WireChange {
 }
 
 /** Builds the delete of a checklist item. */
-export function removeChecklistItem(): WireChange {
+export function deleteChecklistItem(): WireChange {
   return { t: Operation.delete, e: validatedWrites.checklistItem, p: {} };
 }
 

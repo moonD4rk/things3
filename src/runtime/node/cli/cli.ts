@@ -1,4 +1,5 @@
 import type { Backend, WriteMode } from "../../../core/backend.ts";
+import { emptyToUndefined } from "../../../core/text.ts";
 import { version } from "../../../core/version.ts";
 import { checkGlobals, commands, globalFlags } from "./commands.ts";
 import type { Call, Environment, Opened, Selection } from "./commands.ts";
@@ -126,13 +127,9 @@ function selectionOf(flags: FlagValues): Selection {
   if (flags.boolean("dry-run")) writeMode = "preview";
   else if (flags.boolean("no-verify")) writeMode = "send";
   return {
-    backend: nonBlank(flags.string("backend")),
-    db: nonBlank(flags.string("db")),
-    replica: nonBlank(flags.string("replica")),
+    backend: emptyToUndefined(flags.string("backend")),
+    db: emptyToUndefined(flags.string("db")),
+    replica: emptyToUndefined(flags.string("replica")),
     writeMode,
   };
-}
-
-function nonBlank(value: string | undefined): string | undefined {
-  return value === "" ? undefined : value;
 }

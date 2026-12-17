@@ -93,7 +93,7 @@ const upcomingDate = `COALESCE((${startDate}), TASK.deadline)`;
 const hasChecklist = "EXISTS (SELECT 1 FROM TMChecklistItem ITEM WHERE ITEM.task = TASK.uuid)";
 
 /** An EXISTS test over a task's tags, narrowed by cond; a dangling link never passes. */
-export function taskTagsCondition(cond = ""): string {
+function taskTagsCondition(cond = ""): string {
   return tagLinkCondition("TMTaskTag", "tasks", "TASK.uuid", cond);
 }
 
@@ -152,12 +152,12 @@ export class Conditions {
 }
 
 /** Matches value as a substring, folding ASCII case as LIKE does, without a LIKE pattern. */
-export function containsCondition(column: string): string {
+function containsCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) > 0`;
 }
 
 /** Matches value as a prefix, folding ASCII case as LIKE does. */
-export function prefixCondition(column: string): string {
+function prefixCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) = 1`;
 }
 

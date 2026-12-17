@@ -45,8 +45,7 @@ export interface FetchedPage {
   readonly text: string;
 }
 
-/** The protocol's base URL. */
-export const thingsCloudUrl = "https://cloud.culturedcode.com/version/1";
+const thingsCloudUrl = "https://cloud.culturedcode.com/version/1";
 
 /** What the reference clients send with a commit, taken from captures of the Mac app. */
 const pushPriority = "5";

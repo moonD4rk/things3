@@ -17,7 +17,7 @@ import { readRawPage, readSyncState, recordIssues, storeRawPage, writeSyncState 
 import type { SyncState } from "./store.ts";
 
 /** The newest history schema this replica was checked against. */
-export const validatedSchemaVersion = 301;
+const validatedSchemaVersion = 301;
 
 /** What a sync is handed by its runtime. */
 export interface SyncDependencies {

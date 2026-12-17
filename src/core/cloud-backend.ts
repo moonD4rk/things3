@@ -1,13 +1,13 @@
-import type { Backend, WriteMode, Writer } from "../backend.ts";
-import type { Clock } from "../clock.ts";
-import { CloudWriter } from "../commit/writer.ts";
-import type { CommitClient } from "../commit/writer.ts";
-import type { Logger } from "../logger.ts";
-import type { Calendar } from "../readmodel/calendar.ts";
-import { ReadModel } from "../readmodel/store.ts";
-import { ensureReplicaSchema } from "../replica/schema.ts";
-import type { SqlDatabase } from "../sql.ts";
-import { readSyncState } from "./store.ts";
+import type { Backend, WriteMode, Writer } from "./backend.ts";
+import type { Clock } from "./clock.ts";
+import { CloudWriter } from "./commit/writer.ts";
+import type { CommitClient } from "./commit/writer.ts";
+import type { Logger } from "./logger.ts";
+import type { Calendar } from "./readmodel/calendar.ts";
+import { ReadModel } from "./readmodel/store.ts";
+import { ensureReplicaSchema } from "./replica/schema.ts";
+import type { SqlDatabase } from "./sql.ts";
+import { readSyncState } from "./sync/store.ts";
 
 /** Configures a CloudBackend. */
 export interface CloudBackendOptions {
@@ -19,7 +19,7 @@ export interface CloudBackendOptions {
   /** Commits the write tools' changes; without it the backend serves only reads and open. */
   readonly writes?: CommitClient | undefined;
   /** Makes the identifiers of created objects; random canonical ones by default. */
-  readonly newIdentifier?: (() => string) | undefined;
+  readonly createIdentifier?: (() => string) | undefined;
   readonly logger?: Logger | undefined;
   /** How far the writer carries a change; verify by default. */
   readonly writeMode?: WriteMode | undefined;
@@ -55,7 +55,9 @@ export class CloudBackend implements Backend {
         sync: options.sync,
         clock: options.clock,
         ...(options.logger === undefined ? {} : { logger: options.logger }),
-        ...(options.newIdentifier === undefined ? {} : { newIdentifier: options.newIdentifier }),
+        ...(options.createIdentifier === undefined
+          ? {}
+          : { createIdentifier: options.createIdentifier }),
         ...(options.writeMode === undefined ? {} : { mode: options.writeMode }),
       });
     }
@@ -82,7 +84,7 @@ export class CloudBackend implements Backend {
  * made, since a run already under way may have fetched too early to see what the caller expects; calls made
  * before that run starts share it.
  */
-export function singleFlight<T>(step: () => Promise<T>): () => Promise<T> {
+export function coalesceRuns<T>(step: () => Promise<T>): () => Promise<T> {
   let tail: Promise<unknown> = Promise.resolve();
   let pending: Promise<T> | undefined;
   return () => {

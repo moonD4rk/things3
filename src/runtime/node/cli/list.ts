@@ -1,7 +1,7 @@
 import type { Calendar } from "../../../core/readmodel/calendar.ts";
 import { stoppedAt } from "../../../core/readmodel/model.ts";
 import type { Area, Item, Tag } from "../../../core/readmodel/model.ts";
-import { equalFold } from "../../../core/resolve/resolve.ts";
+import { equalsIgnoringCase } from "../../../core/text.ts";
 import type { Format } from "./render.ts";
 
 /** What --sort orders a list by; undefined keeps the list's natural order. */
@@ -57,7 +57,7 @@ export function pipeline<T>(
   let kept =
     wanted === undefined
       ? [...rows]
-      : rows.filter((row) => accessors.tags(row).some((tag) => equalFold(tag, wanted)));
+      : rows.filter((row) => accessors.tags(row).some((tag) => equalsIgnoringCase(tag, wanted)));
   const key = options.sort;
   if (key !== undefined)
     kept = kept.toSorted((a, b) => compare(a, b, accessors, key, options.desc));

@@ -31,12 +31,13 @@ pnpm things3 today    # the command line; --backend cloud reaches Things Cloud i
 - `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
 - `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
 - `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
-- `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page. `CloudBackend` syncs before every tool call.
-- `src/core/readmodel/`: the port of the Go read model: filters to SQL, the eight views of RFC 016, and repeat rules. `src/core/resolve/` resolves ids and titles, and refuses trashed items and repeating series as write targets.
+- `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page.
+- `src/core/readmodel/`: the read model: filters to SQL, the eight views of RFC 016, and repeat rules. `src/core/resolve/` resolves ids and titles, and refuses trashed items and repeating series as write targets.
 - `src/core/change/`: a write in terms no backend owns (`NewTodo`, `Schedule`, `Edit`, ...), its parsers and rules, and the checks that a change would leave an item as it is. Each backend's `Writer` renders it.
-- `src/core/scheme/`: the local renderer. `write.ts` builds `things:///` URLs as the Go builders did, `confirm.ts` polls the database for the result, and `SchemeWriter` sends one write at a time.
-- `src/core/commit/`: the cloud renderer (RFC 021). `shapes.ts` builds the only payloads ever sent, each tested against the app's own commits in `testdata/tapes/`; `render.ts` turns a change into one commit; `CloudWriter` commits on top of the replica's head, retries a conflict once after a sync, and verifies by syncing back and comparing each property (`compare.ts`). `CloudBackend` gets a writer only with `THINGS_WRITES=1`.
-- `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with Go's JSON Schemas, and generates the instructions from the backend.
+- `src/core/scheme/`: the local renderer. `write.ts` builds `things:///` URLs, `confirm.ts` polls the database for the result, and `SchemeWriter` sends one write at a time.
+- `src/core/commit/`: the cloud renderer (RFC 021). `shapes.ts` builds the only payloads ever sent, each tested against the app's own commits in `testdata/tapes/`; `render.ts` turns a change into one commit; `CloudWriter` commits on top of the replica's head, retries a conflict once after a sync, and verifies by syncing back and comparing each property (`compare.ts`).
+- `src/core/cloud-backend.ts`: `CloudBackend` serves the tools from the replica, syncs before every tool call, and gets a writer only with `THINGS_WRITES=1`.
+- `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with the JSON Schemas the goldens pin, and generates the instructions from the backend. Handlers throw, and `toolError` gives each error its code in one place.
 - `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
 - `src/runtime/node/cli/`: the command line of RFC 023 over `node:util` `parseArgs`. Reads call the read model's views, writes run the write tools' actions (`addTodoAction`, ...), and `--dry-run` and `--no-verify` set the writer's mode (`preview`, `send`, or `verify`).
 
@@ -54,11 +55,11 @@ Facts that are easy to get wrong:
 - Durable Object SQL caps a `LIKE` pattern at 50 bytes and a statement at 100 bound parameters: the read model matches with `instr(lower(...))` and chunks tag lookups. Values are always bound.
 - An instant's day comes from `Calendar` in the account's zone, never from SQLite's `localtime`, which is UTC in a Worker.
 - A replica belongs to one account: `sync_state` keeps a digest of the email, never the email. A sync under another email first asks Things Cloud for that account's history key, even inside the freshness window, and rebuilds the replica when the key differs, since the history key alone reads and writes a history.
-- Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `singleFlight`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
+- Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `coalesceRuns`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
 - A cloud write never assembles properties freely: a new key or entity kind needs a native capture, a builder, a shape test, and a soak step. A new identifier is validated as canonical Base58 before it is sent, since a malformed one poisons the history for every client.
 - A cloud commit is checked again right before it is sent, after a conflict too: the target and every object it points at must still be live, and each modify keeps only the properties the replica does not already hold.
 - A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
-- The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` after the lookups of a call, as the Go builders did.
+- The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` when the URL is built, after the lookups of a call.
 
 ## Privacy and the Test Account
 

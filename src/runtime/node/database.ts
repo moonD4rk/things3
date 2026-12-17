@@ -2,6 +2,7 @@ import { existsSync, globSync } from "node:fs";
 import { join } from "node:path";
 import { textColumn } from "../../core/sql.ts";
 import type { SqlDatabase } from "../../core/sql.ts";
+import { emptyToUndefined } from "../../core/text.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
 const container = "Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac";
@@ -40,7 +41,7 @@ export interface DatabaseSearch {
 
 /** Locates the app's database: an explicit path, then THINGSDB, then the app's container. */
 export function findDatabase(search: DatabaseSearch): string {
-  const given = nonEmpty(search.path) ?? nonEmpty(search.environment);
+  const given = emptyToUndefined(search.path) ?? emptyToUndefined(search.environment);
   if (given !== undefined) {
     const path = expandHome(given, search.home);
     if (!existsSync(path)) throw new DatabaseNotFoundError(path);
@@ -78,8 +79,4 @@ function checkVersion(db: SqlDatabase): void {
 function expandHome(path: string, home: string): string {
   if (path === "~") return home;
   return path.startsWith("~/") ? join(home, path.slice(2)) : path;
-}
-
-function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
 }

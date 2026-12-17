@@ -1,6 +1,7 @@
 import type { TaskFilter } from "../readmodel/filter.ts";
 import type { Area, Heading, Item, Project } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
+import { equalsIgnoringCase } from "../text.ts";
 
 /** One object a query names: a to-do, a project, an area, or a heading. */
 export type Match = Item | Area | Heading;
@@ -105,7 +106,7 @@ function lookup(model: ReadModel, filter: TaskFilter): Item[] {
 }
 
 function exactTitle<T extends Match>(matches: readonly T[], title: string): T[] {
-  return matches.filter((match) => equalFold(match.title, title));
+  return matches.filter((match) => equalsIgnoringCase(match.title, title));
 }
 
 function isOpen(match: Match): boolean {
@@ -160,31 +161,11 @@ function tiered<T extends Match>(items: readonly T[], query: string): T[] {
   const lower = query.toLowerCase();
   for (const item of items) {
     if (item.uuid === query) byUuid.push(item);
-    else if (equalFold(item.title, query)) byExact.push(item);
+    else if (equalsIgnoringCase(item.title, query)) byExact.push(item);
     else if (item.title.toLowerCase().includes(lower)) bySubstring.push(item);
   }
   if (byUuid.length > 0) return byUuid;
   return byExact.length > 0 ? byExact : bySubstring;
-}
-
-/** Compares two strings ignoring case, one code point at a time. */
-export function equalFold(a: string, b: string): boolean {
-  const left = Array.from(a);
-  const right = Array.from(b);
-  return (
-    left.length === right.length && left.every((char, i) => fold(char) === fold(right[i] ?? ""))
-  );
-}
-
-function fold(char: string): string {
-  const lower = char.toLowerCase();
-  const upperLower = char.toUpperCase().toLowerCase();
-  // A code point whose case mapping expands, such as the sharp s, only equals itself.
-  return Array.from(upperLower).length === 1
-    ? upperLower
-    : Array.from(lower).length === 1
-      ? lower
-      : char;
 }
 
 /** Thrown for a write target that may not be changed: a trashed item or a repeating series. */

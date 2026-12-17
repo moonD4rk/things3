@@ -4,15 +4,10 @@ import { isStatus } from "../readmodel/model.ts";
 import type { Item, Project, Status, Todo } from "../readmodel/model.ts";
 import { view } from "../readmodel/views.ts";
 import type { ViewName } from "../readmodel/views.ts";
-import {
-  equalFold,
-  NotFoundError,
-  resolveArea,
-  resolveOne,
-  resolveProject,
-} from "../resolve/resolve.ts";
+import { NotFoundError, resolveArea, resolveOne, resolveProject } from "../resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../scheme/url.ts";
 import type { ListName } from "../scheme/url.ts";
+import { equalsIgnoringCase, nonEmpty } from "../text.ts";
 import { areaOutput, headingRef, itemOutput, shortenNotes, tagOutput } from "./convert.ts";
 import type {
   AreaOutput,
@@ -219,11 +214,7 @@ function tagged<T extends { readonly tags: readonly string[] }>(
   items: readonly T[],
   tag: string,
 ): T[] {
-  return items.filter((item) => item.tags.some((title) => equalFold(title, tag)));
-}
-
-function nonEmpty(value: string | undefined): value is string {
-  return value !== undefined && value !== "";
+  return items.filter((item) => item.tags.some((title) => equalsIgnoringCase(title, tag)));
 }
 
 function pageOf<T>(

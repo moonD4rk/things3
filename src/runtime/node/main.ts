@@ -4,14 +4,15 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { systemClock } from "../../core/clock.ts";
+import { CloudBackend, coalesceRuns } from "../../core/cloud-backend.ts";
 import { ThingsCloudClient } from "../../core/cloud/client.ts";
 import type { Logger } from "../../core/logger.ts";
 import { Calendar } from "../../core/readmodel/calendar.ts";
 import { ReadModel } from "../../core/readmodel/store.ts";
 import { defaultConfirmOptions } from "../../core/scheme/confirm.ts";
 import { readAuthToken, SchemeWriter } from "../../core/scheme/writer.ts";
-import { CloudBackend, singleFlight } from "../../core/sync/backend.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
+import { emptyToUndefined } from "../../core/text.ts";
 import { createServer } from "../../core/tools/server.ts";
 import { version } from "../../core/version.ts";
 import { findDatabase, openAppDatabase } from "./database.ts";
@@ -37,7 +38,7 @@ export function main(args: readonly string[]): Promise<number> {
 }
 
 function openBackend(selection: Selection, logger: Logger): Opened {
-  const kind = selection.backend ?? nonEmpty(process.env["THINGS_BACKEND"]) ?? "local";
+  const kind = selection.backend ?? emptyToUndefined(process.env["THINGS_BACKEND"]) ?? "local";
   if (kind === "local") return openLocal(selection);
   if (kind === "cloud") return openCloud(selection, logger);
   throw new UsageError(`invalid backend "${kind}": use local or cloud`);
@@ -100,8 +101,8 @@ function openLocal(selection: Selection): Opened {
 }
 
 function openCloud(selection: Selection, logger: Logger): Opened {
-  const email = nonEmpty(process.env["THINGS_EMAIL"]);
-  const password = nonEmpty(process.env["THINGS_PASSWORD"]);
+  const email = emptyToUndefined(process.env["THINGS_EMAIL"]);
+  const password = emptyToUndefined(process.env["THINGS_PASSWORD"]);
   if (email === undefined || password === undefined) {
     throw new Error("the cloud backend needs THINGS_EMAIL and THINGS_PASSWORD");
   }
@@ -111,7 +112,7 @@ function openCloud(selection: Selection, logger: Logger): Opened {
     fetch: (url, init) => fetch(url, init),
     appInstanceId: "things3-node",
   });
-  const sync = singleFlight(async () => {
+  const sync = coalesceRuns(async () => {
     const report = await syncReplica({
       db,
       client,
@@ -143,10 +144,11 @@ function openCloud(selection: Selection, logger: Logger): Opened {
 
 // The replica holds the account's tasks and its history key, so only the user may read it.
 function replicaPath(given: string | undefined): string {
-  const dataHome = nonEmpty(process.env["XDG_DATA_HOME"]) ?? join(homedir(), ".local", "share");
+  const dataHome =
+    emptyToUndefined(process.env["XDG_DATA_HOME"]) ?? join(homedir(), ".local", "share");
   const path =
-    nonEmpty(given) ??
-    nonEmpty(process.env["THINGS_REPLICA"]) ??
+    emptyToUndefined(given) ??
+    emptyToUndefined(process.env["THINGS_REPLICA"]) ??
     join(dataHome, "things3", "replica.sqlite");
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   closeSync(openSync(path, "a", 0o600));
@@ -154,7 +156,7 @@ function replicaPath(given: string | undefined): string {
 }
 
 function accountCalendar(): Calendar {
-  const zone = nonEmpty(process.env["THINGS_TIMEZONE"]);
+  const zone = emptyToUndefined(process.env["THINGS_TIMEZONE"]);
   if (zone === undefined) return new Calendar(systemTimeZone());
   try {
     return new Calendar(zone);
@@ -169,10 +171,6 @@ function accountCalendar(): Calendar {
 function systemTimeZone(): string {
   const zone: unknown = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return typeof zone === "string" && zone !== "Etc/Unknown" ? zone : "UTC";
-}
-
-function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
 }
 
 if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

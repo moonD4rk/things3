@@ -2,7 +2,7 @@ import type { Clock } from "../clock.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
 import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
-import { equalFold } from "../resolve/resolve.ts";
+import { equalsIgnoringCase } from "../text.ts";
 
 /** Tunes how long a write sent through the URL scheme is looked for in the database. */
 export interface ConfirmOptions {
@@ -64,7 +64,7 @@ export async function confirmAdded(
   const outcome = await poll(options, () => {
     const filter = { title, createdAfter: since };
     const items: readonly Item[] = type === "todo" ? model.todos(filter) : model.projects(filter);
-    const matches = items.filter((item) => equalFold(item.title, title));
+    const matches = items.filter((item) => equalsIgnoringCase(item.title, title));
     return matches.length === 0 ? undefined : matches;
   });
   if (!("found" in outcome)) return unconfirmed(outcome);

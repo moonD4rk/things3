@@ -161,7 +161,7 @@ export function parseTimeOfDay(text: string): TimeOfDay {
 /** The first day a write may set. */
 export const firstWritableDay = "1970-01-01";
 /** The last day a write may set: the app reads 4001-01-01 as a sentinel. */
-export const lastWritableDay = "4000-12-31";
+const lastWritableDay = "4000-12-31";
 
 /** Reads a YYYY-MM-DD date, naming the field in the error. */
 export function parseDate(field: string, text: string): CalendarDay {
@@ -207,12 +207,12 @@ export function parseWhen(text: string, today: CalendarDay): When {
 }
 
 /** Reports whether an edit changes the checklist, which only to-dos have. */
-export function touchesChecklist(edit: Edit): boolean {
+function touchesChecklist(edit: Edit): boolean {
   return (
-    nonEmpty(edit.checklist) ||
+    hasItems(edit.checklist) ||
     edit.clearChecklist === true ||
-    nonEmpty(edit.prependChecklist) ||
-    nonEmpty(edit.appendChecklist)
+    hasItems(edit.prependChecklist) ||
+    hasItems(edit.appendChecklist)
   );
 }
 
@@ -227,9 +227,9 @@ export function editIsEmpty(edit: Edit): boolean {
     edit.deadline === undefined &&
     edit.clearDeadline !== true &&
     edit.reminder === undefined &&
-    !nonEmpty(edit.tags) &&
+    !hasItems(edit.tags) &&
     edit.clearTags !== true &&
-    !nonEmpty(edit.addTags) &&
+    !hasItems(edit.addTags) &&
     !touchesChecklist(edit)
   );
 }
@@ -243,10 +243,10 @@ export function checkEdit(edit: Edit, target: Item): void {
   if (edit.deadline !== undefined && edit.clearDeadline === true) {
     throw new InputError("deadline and clear deadline are mutually exclusive");
   }
-  if (nonEmpty(edit.tags) && edit.clearTags === true) {
+  if (hasItems(edit.tags) && edit.clearTags === true) {
     throw new InputError("tags and clear tags are mutually exclusive");
   }
-  if (nonEmpty(edit.checklist) && edit.clearChecklist === true) {
+  if (hasItems(edit.checklist) && edit.clearChecklist === true) {
     throw new InputError("checklist and clear checklist are mutually exclusive");
   }
   if (touchesChecklist(edit) && target.type === "project") {
@@ -256,7 +256,7 @@ export function checkEdit(edit: Edit, target: Item): void {
   }
 }
 
-function nonEmpty(values: readonly string[] | undefined): boolean {
+function hasItems(values: readonly string[] | undefined): boolean {
   return values !== undefined && values.length > 0;
 }
 
@@ -313,12 +313,12 @@ export function editUnchanged(item: Item, edit: Edit): boolean {
     (edit.deadline === undefined || edit.deadline === item.deadline) &&
     (edit.clearDeadline !== true || item.deadline === undefined) &&
     (edit.reminder === undefined || formatTimeOfDay(edit.reminder) === item.reminder) &&
-    (!nonEmpty(edit.tags) || sameTitles(edit.tags ?? [], item.tags)) &&
+    (!hasItems(edit.tags) || sameTitles(edit.tags ?? [], item.tags)) &&
     (edit.clearTags !== true || item.tags.length === 0) &&
     (edit.addTags ?? []).every((tag) => item.tags.includes(tag)) &&
-    !nonEmpty(edit.checklist) &&
-    !nonEmpty(edit.prependChecklist) &&
-    !nonEmpty(edit.appendChecklist) &&
+    !hasItems(edit.checklist) &&
+    !hasItems(edit.prependChecklist) &&
+    !hasItems(edit.appendChecklist) &&
     (edit.clearChecklist !== true || checklist.length === 0)
   );
 }

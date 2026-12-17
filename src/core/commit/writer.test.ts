@@ -2,10 +2,10 @@ import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
+import { CloudBackend, coalesceRuns } from "../cloud-backend.ts";
 import { ThingsCloudClient } from "../cloud/client.ts";
 import { encodeBase58, isCanonicalIdentifier } from "../cloud/identifier.ts";
 import { Calendar } from "../readmodel/calendar.ts";
-import { CloudBackend, singleFlight } from "../sync/backend.ts";
 import { syncReplica } from "../sync/sync.ts";
 import { create, FakeThingsCloud, fullText, modify } from "../testing/fake-cloud.ts";
 import type { WireChange, WireCommit } from "../testing/fake-cloud.ts";
@@ -61,7 +61,7 @@ interface World {
 }
 
 function world(
-  options: { writes?: boolean; newIdentifier?: () => string; maxPages?: number } = {},
+  options: { writes?: boolean; createIdentifier?: () => string; maxPages?: number } = {},
 ): World {
   const cloud = new FakeThingsCloud();
   cloud.pageSize = 50;
@@ -69,7 +69,7 @@ function world(
   const db = new NodeSqlDatabase(":memory:");
   const client = new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" });
   const clock = { now: () => now };
-  const sync = singleFlight(() =>
+  const sync = coalesceRuns(() =>
     syncReplica(
       {
         db,
@@ -95,7 +95,7 @@ function world(
     calendar: new Calendar("UTC"),
     sync,
     writes: options.writes === false ? undefined : client,
-    newIdentifier: options.newIdentifier ?? counted,
+    createIdentifier: options.createIdentifier ?? counted,
   });
   const connected = async (): Promise<Client> => {
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -568,7 +568,7 @@ describe("cloud write commits", () => {
   });
 
   it("never send an identifier that is not canonical Base58", async () => {
-    const w = world({ newIdentifier: () => "1111111111111111111111" });
+    const w = world({ createIdentifier: () => "1111111111111111111111" });
     const result = await w.call("add_todo", { title: "Buy milk" });
     expect(result).toMatchObject({ success: false, error: { code: "execution_failed" } });
     expect(w.posted()).toEqual([]);

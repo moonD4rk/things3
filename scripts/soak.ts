@@ -5,11 +5,11 @@ import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { systemClock } from "../src/core/clock.ts";
+import { CloudBackend, coalesceRuns } from "../src/core/cloud-backend.ts";
 import { ThingsCloudClient } from "../src/core/cloud/client.ts";
-import { newIdentifier } from "../src/core/cloud/identifier.ts";
+import { randomIdentifier } from "../src/core/cloud/identifier.ts";
 import { isRecord } from "../src/core/json.ts";
 import { addDays, Calendar } from "../src/core/readmodel/calendar.ts";
-import { CloudBackend, singleFlight } from "../src/core/sync/backend.ts";
 import { syncReplica } from "../src/core/sync/sync.ts";
 import { createServer } from "../src/core/tools/server.ts";
 import { stderrLogger } from "../src/runtime/node/logger.ts";
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
     fetch: (url, init) => fetch(url, init),
     appInstanceId: "things3-soak",
   });
-  const sync = singleFlight(() =>
+  const sync = coalesceRuns(() =>
     syncReplica({
       db,
       client,
@@ -74,8 +74,8 @@ async function main(): Promise<void> {
     sync,
     writes: client,
     logger: stderrLogger,
-    newIdentifier: () =>
-      newIdentifier((bytes) => {
+    createIdentifier: () =>
+      randomIdentifier((bytes) => {
         crypto.getRandomValues(bytes);
         made += 1;
         if (made % 2 === 1) bytes[0] = 0;

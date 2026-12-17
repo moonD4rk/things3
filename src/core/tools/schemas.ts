@@ -13,11 +13,9 @@ export interface PageLimits {
   readonly maxLimit: number;
 }
 
-/** The statuses list_projects and search accept. */
-export const statusFilters = ["incomplete", "completed", "canceled", "any"];
+const statusFilters = ["incomplete", "completed", "canceled", "any"];
 
-/** The item types search accepts. */
-export const searchTypes = ["todo", "project", "any"];
+const searchTypes = ["todo", "project", "any"];
 
 function described(schema: JsonSchema, description: string | undefined): JsonSchema {
   return description === undefined ? schema : { ...schema, description };

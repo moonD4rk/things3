@@ -1,5 +1,5 @@
 /** How requests present themselves: the Mac app build this client was validated against. */
-export const clientIdentity = {
+const clientIdentity = {
   userAgent: "ThingsMac/32500508",
   appId: "com.culturedcode.ThingsMac",
   schema: 301,

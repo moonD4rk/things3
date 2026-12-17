@@ -3,7 +3,7 @@ import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
 import { statusCodes, typeCodes } from "../readmodel/codes.ts";
 import { readIdList } from "../replica/codecs.ts";
-import { equalFold } from "../resolve/resolve.ts";
+import { equalsIgnoringCase } from "../text.ts";
 import { numberColumn, requiredNumber, requiredText, textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 
@@ -41,7 +41,7 @@ export class ReplicaFacts {
     for (const title of titles) {
       const tag =
         tags.find((candidate) => candidate.title === title) ??
-        tags.find((candidate) => equalFold(candidate.title, title));
+        tags.find((candidate) => equalsIgnoringCase(candidate.title, title));
       if (tag === undefined) {
         throw new InputError(
           `tag ${JSON.stringify(title)} does not exist; Things Cloud writes use existing tags, so create it in Things first`,

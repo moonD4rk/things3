@@ -9,9 +9,8 @@ import { maxCandidates } from "../../../core/tools/result.ts";
 /** The output format the --text, --json, and --yaml switches select. */
 export type Format = "text" | "json" | "yaml";
 
-/** The first eight characters of an identifier, as rows show it. */
-export function shortUuid(uuid: string): string {
-  return uuid.length > 8 ? uuid.slice(0, 8) : uuid;
+function shortUuid(uuid: string): string {
+  return uuid.slice(0, 8);
 }
 
 /** Renders one row: STATUS UUID TITLE [| date] [| @container] [| #tags] [| repeats]. */
@@ -135,7 +134,7 @@ export function encode(value: unknown, format: "json" | "yaml"): string {
 }
 
 /** Writes JSON-shaped data as block YAML; a string that could read as anything else is quoted. */
-export function toYaml(value: unknown): string {
+function toYaml(value: unknown): string {
   return `${yamlLines(value, "").join("\n")}\n`;
 }
 

@@ -24,9 +24,9 @@ import { indexStep } from "./facts.ts";
 import type { Place, ReplicaFacts } from "./facts.ts";
 import {
   modifyTask,
-  newChecklistItem,
-  newTask,
-  removeChecklistItem,
+  createChecklistItem,
+  createTask,
+  deleteChecklistItem,
   todayReference,
   wireDay,
   wireNote,
@@ -40,7 +40,7 @@ export interface RenderContext {
   /** The wire time of the write, in fractional seconds. */
   readonly now: number;
   readonly today: CalendarDay;
-  readonly newId: () => string;
+  readonly createIdentifier: () => string;
 }
 
 /** One commit ready to send, and the item the tool reports once it has landed. */
@@ -73,8 +73,8 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
       : startOf(when, context.today);
   const body = new CommitBuilder();
   const id = body.add(
-    context.newId(),
-    newTask({
+    context.createIdentifier(),
+    createTask({
       type: typeCodes.todo,
       title: todo.title,
       notes: todo.notes ?? "",
@@ -91,8 +91,8 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   );
   for (const [position, title] of (todo.checklist ?? []).entries()) {
     body.add(
-      context.newId(),
-      newChecklistItem({ title, task: id, index: position * indexStep, now: context.now }),
+      context.createIdentifier(),
+      createChecklistItem({ title, task: id, index: position * indexStep, now: context.now }),
     );
   }
   return { body: body.build(), item: id };
@@ -107,8 +107,8 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
   const tags = project.tags === undefined ? [] : context.facts.tagIds(project.tags);
   const body = new CommitBuilder();
   const id = body.add(
-    context.newId(),
-    newTask({
+    context.createIdentifier(),
+    createTask({
       type: typeCodes.project,
       title: project.title,
       notes: project.notes ?? "",
@@ -125,8 +125,8 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
   );
   for (const [position, title] of (project.todos ?? []).entries()) {
     body.add(
-      context.newId(),
-      newTask({
+      context.createIdentifier(),
+      createTask({
         type: typeCodes.todo,
         title,
         notes: "",
@@ -271,7 +271,7 @@ function editChecklist(
   const replacing = replacement.length > 0 || edit.clearChecklist === true;
   if (!replacing && prepend.length === 0 && append.length === 0) return;
   const existing = context.facts.checklist(task);
-  if (replacing) for (const line of existing) body.add(line.uuid, removeChecklistItem());
+  if (replacing) for (const line of existing) body.add(line.uuid, deleteChecklistItem());
   const kept = replacing ? [] : existing;
   const first = kept[0];
   const last = kept.at(-1);
@@ -292,7 +292,7 @@ function editChecklist(
           })),
         ];
   for (const line of lines) {
-    body.add(context.newId(), newChecklistItem({ ...line, task, now: context.now }));
+    body.add(context.createIdentifier(), createChecklistItem({ ...line, task, now: context.now }));
   }
 }
 

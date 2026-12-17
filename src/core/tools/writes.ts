@@ -13,7 +13,6 @@ import type { Destination, Edit } from "../change/change.ts";
 import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import {
-  equalFold,
   findArea,
   findProject,
   NotFoundError,
@@ -23,6 +22,7 @@ import {
   resolveProject,
   resolveTarget,
 } from "../resolve/resolve.ts";
+import { equalsIgnoringCase, nonEmpty } from "../text.ts";
 import { itemOutput } from "./convert.ts";
 import type { WriteResult } from "./result.ts";
 import type { ToolContext } from "./handlers.ts";
@@ -192,7 +192,7 @@ export function moveAction(input: MoveInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
     checkWellFormed(input);
-    if (equalFold(input.to, "inbox")) {
+    if (equalsIgnoringCase(input.to, "inbox")) {
       throw new InputError(
         backend.kind === "local"
           ? "the Things URL scheme cannot move items to the Inbox"
@@ -296,8 +296,4 @@ async function writing(context: ToolContext, run: WriteAction): Promise<WriteRes
 
 function listed(values: readonly string[] | null | undefined): readonly string[] | undefined {
   return values === null || values === undefined || values.length === 0 ? undefined : values;
-}
-
-function nonEmpty(value: string | undefined): value is string {
-  return value !== undefined && value !== "";
 }

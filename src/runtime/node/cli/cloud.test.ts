@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { CloudBackend, coalesceRuns } from "../../../core/cloud-backend.ts";
 import { ThingsCloudClient } from "../../../core/cloud/client.ts";
 import { encodeBase58 } from "../../../core/cloud/identifier.ts";
 import { isRecord } from "../../../core/json.ts";
 import { Calendar } from "../../../core/readmodel/calendar.ts";
-import { CloudBackend, singleFlight } from "../../../core/sync/backend.ts";
 import { syncReplica } from "../../../core/sync/sync.ts";
 import { create, FakeThingsCloud, fullText } from "../../../core/testing/fake-cloud.ts";
 import type { WireChange } from "../../../core/testing/fake-cloud.ts";
@@ -46,7 +46,7 @@ function account(writes: boolean): Account {
   const db = new NodeSqlDatabase(":memory:");
   const client = new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" });
   const clock = { now: () => now };
-  const sync = singleFlight(() =>
+  const sync = coalesceRuns(() =>
     syncReplica({
       db,
       client,
@@ -55,7 +55,7 @@ function account(writes: boolean): Account {
     }),
   );
   let serial = 0;
-  const newIdentifier = (): string => {
+  const createIdentifier = (): string => {
     serial += 1;
     const bytes = new Uint8Array(16).fill(7);
     bytes[15] = serial;
@@ -81,7 +81,7 @@ function account(writes: boolean): Account {
             sync,
             writes: writes || selection.writeMode === "preview" ? client : undefined,
             writeMode: selection.writeMode,
-            newIdentifier,
+            createIdentifier,
           }),
           close: () => undefined,
         }),

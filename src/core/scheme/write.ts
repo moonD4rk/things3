@@ -18,6 +18,7 @@ import type {
   When,
 } from "../change/change.ts";
 import type { Item, Status } from "../readmodel/model.ts";
+import { nonEmpty } from "../text.ts";
 import { encodeQuery } from "./url.ts";
 
 /** Returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
@@ -193,10 +194,6 @@ export function editUrl(item: Item, edit: Edit, token: AuthToken): string {
 
 function update(item: Item): SchemeUrl {
   return new SchemeUrl(item.type === "project" ? "update-project" : "update", item.uuid);
-}
-
-function nonEmpty(value: string | undefined): value is string {
-  return value !== undefined && value !== "";
 }
 
 function hasItems(values: readonly string[] | undefined): values is readonly string[] {

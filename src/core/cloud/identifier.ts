@@ -45,7 +45,7 @@ export function isCanonicalIdentifier(id: string): boolean {
 }
 
 /** Returns a canonical identifier for 16 fresh random bytes. */
-export function newIdentifier(
+export function randomIdentifier(
   random: (bytes: Uint8Array<ArrayBuffer>) => void = fillRandom,
 ): string {
   const bytes = new Uint8Array(16);

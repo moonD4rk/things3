@@ -21,7 +21,6 @@ import { view } from "../../../core/readmodel/views.ts";
 import type { ViewName } from "../../../core/readmodel/views.ts";
 import {
   AmbiguousError,
-  equalFold,
   NotFoundError,
   ReadOnlyError,
   resolve,
@@ -29,6 +28,7 @@ import {
   resolveOne,
 } from "../../../core/resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../../../core/scheme/url.ts";
+import { equalsIgnoringCase } from "../../../core/text.ts";
 import { areaOutput, itemOutput, tagOutput } from "../../../core/tools/convert.ts";
 import {
   addProjectAction,
@@ -146,8 +146,7 @@ export const globalFlags: readonly Flag[] = [
   { name: "help", short: "h", kind: "boolean", usage: "show help" },
 ];
 
-/** Reads the list flags of a call. */
-export function listOptions(call: Call): ListOptions {
+function listOptions(call: Call): ListOptions {
   const tag = call.flags.string("tag");
   return {
     page: call.flags.integer("page") ?? 1,
@@ -536,8 +535,7 @@ const areaPlacement: Flag = {
   usage: "place in an area (name, prefix, or UUID)",
 };
 
-/** Splits a comma-separated tag list, trimming each tag and dropping empty ones. */
-export function splitTags(text: string | undefined): string[] {
+function splitTags(text: string | undefined): string[] {
   return (text ?? "")
     .split(",")
     .map((tag) => tag.trim())
@@ -857,7 +855,7 @@ const actionCommands: readonly Command<Call>[] = [
     required: ["to"],
     run: async (call) => {
       const to = call.flags.string("to") ?? "";
-      if (equalFold(to, "inbox")) {
+      if (equalsIgnoringCase(to, "inbox")) {
         const { kind } = await call.backend();
         throw new InputError(
           kind === "cloud"

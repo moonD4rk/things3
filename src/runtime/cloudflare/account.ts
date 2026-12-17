@@ -2,6 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { createMcpHandler } from "@modelcontextprotocol/server";
 import type { McpHttpHandler } from "@modelcontextprotocol/server";
 import { systemClock } from "../../core/clock.ts";
+import { CloudBackend, coalesceRuns } from "../../core/cloud-backend.ts";
 import { ThingsCloudClient } from "../../core/cloud/client.ts";
 import type { Credentials } from "../../core/cloud/client.ts";
 import { CloudAuthError } from "../../core/cloud/errors.ts";
@@ -10,7 +11,6 @@ import { appTables, ensureReplicaSchema } from "../../core/replica/schema.ts";
 import { requiredNumber } from "../../core/sql.ts";
 import { readSyncState } from "../../core/sync/store.ts";
 import type { SyncState } from "../../core/sync/store.ts";
-import { CloudBackend, singleFlight } from "../../core/sync/backend.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
 import type { SyncReport } from "../../core/sync/sync.ts";
 import { createServer } from "../../core/tools/server.ts";
@@ -45,7 +45,7 @@ export class ThingsAccount extends DurableObject {
     this.#db = new DurableObjectSqlDatabase(ctx.storage);
     ensureReplicaSchema(this.#db);
     // Overlapping syncs would fold the same page twice, so every caller shares the one that is running.
-    this.#sync = singleFlight(() => this.#syncStep());
+    this.#sync = coalesceRuns(() => this.#syncStep());
   }
 
   /** Serves the MCP tools over the replica, syncing it before every call. */

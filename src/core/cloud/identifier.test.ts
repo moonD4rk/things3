@@ -3,7 +3,12 @@ import { describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { requiredText } from "../sql.ts";
 import { fixturePath } from "../../runtime/node/fixture.ts";
-import { decodeBase58, encodeBase58, isCanonicalIdentifier, newIdentifier } from "./identifier.ts";
+import {
+  decodeBase58,
+  encodeBase58,
+  isCanonicalIdentifier,
+  randomIdentifier,
+} from "./identifier.ts";
 
 describe("identifiers", () => {
   it("round-trips every 16-byte value through Base58", () => {
@@ -38,12 +43,12 @@ describe("identifiers", () => {
 
   it("generates canonical identifiers of 21 or 22 characters", () => {
     for (let n = 0; n < 200; n += 1) {
-      const id = newIdentifier();
+      const id = randomIdentifier();
       expect(isCanonicalIdentifier(id)).toBe(true);
       expect(id.length).toBeGreaterThanOrEqual(21);
       expect(id.length).toBeLessThanOrEqual(22);
     }
-    expect(newIdentifier((bytes) => bytes.fill(0))).toBe("1".repeat(16));
+    expect(randomIdentifier((bytes) => bytes.fill(0))).toBe("1".repeat(16));
   });
 
   it("agrees with the identifiers the Things app wrote into the fixture", () => {

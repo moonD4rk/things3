@@ -15,7 +15,7 @@ import {
 const day = 86_400;
 
 describe("day codec", () => {
-  it("packs a wire day the way the app's date.go does", () => {
+  it("packs a wire day as the app stores it", () => {
     expect(packDay(Date.UTC(2025, 3, 1) / 1000)).toBe((2025 << 16) | (4 << 12) | (1 << 7));
     expect(packDay(Date.UTC(2024, 1, 29) / 1000)).toBe((2024 << 16) | (2 << 12) | (29 << 7));
   });

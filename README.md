@@ -95,6 +95,8 @@ pnpm exec cf auth login
 pnpm exec cf deploy --secrets-file <file>
 ```
 
+One account fits the Workers free plan (RFC 019 amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks. A changed secret can take a few minutes after a deploy to reach the Durable Object.
+
 Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
 
 ## Development

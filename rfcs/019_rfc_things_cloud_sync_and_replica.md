@@ -198,3 +198,18 @@ Once every gate of RFC 021 had passed, the replica was run against a real accoun
 The two patches that fail were computed by the app against a text the history never held: the app's own note matches the patch's checksum, but no earlier change yields the text the patch expects. The replica keeps the earlier text, records the issue, and refuses writes to those two items, as Amendment 1 decided.
 
 Still open: latency from Cloudflare's network and the cost of a first sync of a real history inside a Durable Object, both waiting for a deployment.
+
+## Amendment 3: A Real Account on Cloudflare (2026-12-17)
+
+Amendment 2 left two questions for a deployment. The Worker was deployed to its owner's Cloudflare account on the Workers free plan, read-only, and measured with the Durable Object's own counters and Cloudflare's invocation logs, first with the test account and then with the real account of Amendment 2.
+
+| Question | Result |
+| --- | --- |
+| What does a first sync of a real history cost in a Durable Object? | 13,687 commits in 7 pages (7.4 MB) folded in one invocation: 661 ms of CPU, 5.7 s of wall time, 200,687 rows read, and 47,604 rows written. The invocation was not stopped. The Node replica of Amendment 2 holds 9 pages because two later syncs added small ones. |
+| Does it build the same replica? | The row counts equal the Node replica's: 5,527 tasks, 195 checklist items, 7 areas, 91 tags, 915 task tags, and the same two note issues. |
+| What does a tool call cost? | CPU in the object: median 5 ms, 90th percentile 13 ms, at most 67 ms; in the Worker in front of it, at most 3 ms. Rows read, as billed: about 5,600 for `today`, `inbox`, `anytime`, and `list_projects`, which scan the task table once; about 11,400 for `upcoming` and `someday`; 565 for `logbook`; 40 to 210 for areas and tags; and 23,000 for a search. Rows written: 2, the sync's cursor. |
+| How long does a tool call take? | 210 to 320 ms end to end, about 200 ms of it the sync that precedes every call. |
+
+The free plan documents 10 ms of CPU per Worker invocation, and the Durable Object limits list 30 s per request without naming a plan; the object ran 661 ms without being stopped. The first sync's seven pages fit one invocation of 25 pages, so the chain of alarms of section 6 was not needed for this account; it stays for larger histories and for a stricter limit.
+
+The plan's daily allowances bind before its CPU limit. The 5 million rows read allow about 900 view calls or 200 searches a day for this account, and the 100,000 rows written allow two first syncs. Every row a statement scans is billed, `COUNT(*)` included.

@@ -106,5 +106,7 @@ describe("the replica in a Durable Object", () => {
     expect(JSON.stringify(stats)).not.toContain("historyKey");
     expect(JSON.stringify(stats)).not.toContain("accountDigest");
     expect(JSON.stringify(stats)).not.toContain("history-key-1");
+    const again = await stub.stats();
+    expect(again.rowsRead).toBeGreaterThan(stats.rowsRead);
   });
 });

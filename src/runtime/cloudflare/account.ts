@@ -28,11 +28,16 @@ export interface AccountSyncReport extends SyncReport {
   readonly rowsWritten: number;
 }
 
-/** Counts the rows of each replicated table, with the cursor but not the history key or account. */
+/**
+ * Counts the rows of each replicated table, with the cursor but not the history key or account, and the rows
+ * the object has read and written since it started, taken before the count.
+ */
 export interface ReplicaStats {
   readonly rows: Readonly<Record<string, number>>;
   readonly state: Cursor | null;
   readonly issues: number;
+  readonly rowsRead: number;
+  readonly rowsWritten: number;
 }
 
 /** One Things Cloud account: it owns the replica and its sync cursor, and serves the tools. */
@@ -119,6 +124,7 @@ export class ThingsAccount extends DurableObject {
 
   /** Reports row counts and the cursor; it never returns item content. */
   stats(): ReplicaStats {
+    const { rowsRead, rowsWritten } = this.#db;
     const rows: Record<string, number> = {};
     for (const table of appTables) {
       const [row] = this.#db.exec(`SELECT COUNT(*) AS count FROM ${table}`);
@@ -130,6 +136,8 @@ export class ThingsAccount extends DurableObject {
       rows,
       state: state === undefined ? null : cursorOf(state),
       issues: requiredNumber(issues, "count"),
+      rowsRead,
+      rowsWritten,
     };
   }
 }

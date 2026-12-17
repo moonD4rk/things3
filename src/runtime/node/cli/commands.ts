@@ -38,7 +38,6 @@ import {
   scheduleAction,
 } from "../../../core/tools/writes.ts";
 import type { WriteAction } from "../../../core/tools/writes.ts";
-import { version } from "../../../core/version.ts";
 import type { LogLevel } from "../logger.ts";
 import { logLevels } from "../logger.ts";
 import {
@@ -52,7 +51,7 @@ import {
 } from "./list.ts";
 import type { Accessors, ItemGroup, ListOptions, SortKey } from "./list.ts";
 import type { Command, Flag, FlagValues } from "./parse.ts";
-import { UsageError } from "./parse.ts";
+import { conflictError, UsageError } from "./parse.ts";
 import {
   ambiguousError,
   CliError,
@@ -153,40 +152,33 @@ export const globalFlags: readonly Flag[] = [
     kind: "string",
     usage: "keep only items carrying this tag, case-insensitive (list commands)",
   },
-  { name: "help", short: "h", kind: "boolean", usage: "help for things3" },
+  { name: "help", short: "h", kind: "boolean", usage: "show help" },
 ];
 
-/** listOptions reads the list flags of a call. */
+/** Reads the list flags of a call. */
 export function listOptions(call: Call): ListOptions {
-  const sort = sortKeys.find((key) => key === call.flags.string("sort"));
+  const tag = call.flags.string("tag");
   return {
-    page: call.flags.integer("page", 1),
+    page: call.flags.integer("page") ?? 1,
     all: call.flags.boolean("all"),
-    sort,
+    sort: sortKeys.find((key) => key === call.flags.string("sort")),
     desc: call.flags.boolean("desc"),
-    tag: call.flags.string("tag"),
-    limit: call.flags.has("limit") ? call.flags.integer("limit", 0) : undefined,
+    tag: tag === "" ? undefined : tag,
+    limit: call.flags.integer("limit"),
     format: call.format,
   };
 }
 
-/** checkGlobals rejects global flag values that no command can use, as Cobra did at parse time. */
+/** Rejects global flag values that no command can use. */
 export function checkGlobals(flags: FlagValues): void {
   const formats = ["text", "json", "yaml"].filter((name) => flags.boolean(name));
-  if (formats.length > 1) {
-    throw new UsageError(
-      `if any flags in the group [text json yaml] are set none of the others can be; [${formats.toSorted().join(" ")}] were all set`,
-    );
-  }
-  if (flags.has("page") && flags.integer("page", 1) < 1) {
-    throw new UsageError(
-      `invalid argument "${flags.string("page")}" for "--page" flag: must be >= 1`,
-    );
-  }
+  if (formats.length > 1) throw conflictError(formats);
+  const page = flags.integer("page");
+  if (page !== undefined && page < 1) throw new UsageError(`--page must be 1 or more, not ${page}`);
   const sort = flags.string("sort");
-  if (flags.has("sort") && !sortKeys.some((key: SortKey) => key === sort)) {
+  if (sort !== undefined && !sortKeys.some((key: SortKey) => key === sort)) {
     throw new UsageError(
-      `invalid argument "${sort}" for "--sort" flag: must be one of: date, created, modified, title`,
+      `--sort must be ${new Intl.ListFormat("en", { type: "disjunction" }).format(sortKeys)}, not "${sort}"`,
     );
   }
 }
@@ -363,7 +355,7 @@ function viewCommand(spec: ViewSpec): Command<Call> {
     run: async (call) => {
       let window: number | undefined;
       if (days !== undefined) {
-        window = call.flags.integer("days", days.fallback);
+        window = call.flags.integer("days") ?? days.fallback;
         if (window < 0) {
           throw new UsageError(`invalid --days ${window}: the window must be zero or positive`);
         }
@@ -404,7 +396,7 @@ const collectionCommands: readonly Command<Call>[] = [
       },
     ],
     run: async (call) => {
-      const name = call.flags.string("status", "incomplete");
+      const name = call.flags.string("status") ?? "incomplete";
       if (!projectStatuses.has(name)) {
         throw new UsageError(
           `invalid --status ${JSON.stringify(name)}: use incomplete, completed, canceled, or any`,
@@ -413,7 +405,10 @@ const collectionCommands: readonly Command<Call>[] = [
       const status = projectStatuses.get(name);
       const { model } = await call.backend();
       const areaQuery = call.flags.string("area");
-      const area = areaQuery === "" ? undefined : resolveArea(model, areaQuery).uuid;
+      const area =
+        areaQuery === undefined || areaQuery === ""
+          ? undefined
+          : resolveArea(model, areaQuery).uuid;
       const projects = model.projects({
         ...(status === undefined ? {} : { status }),
         ...(area === undefined ? {} : { area }),
@@ -533,15 +528,25 @@ const writeFlags: readonly Flag[] = [
   { name: "no-verify", kind: "boolean", usage: "skip reading the change back after sending it" },
 ];
 
-const notesFlag: Flag = { name: "notes", kind: "string", usage: "notes" };
+const notesFlag: Flag = { name: "notes", kind: "string", value: "text", usage: "notes" };
 const whenFlag: Flag = {
   name: "when",
   kind: "string",
   usage: "when: today|tomorrow|evening|anytime|someday|YYYY-MM-DD",
   completes: ["today", "tomorrow", "evening", "anytime", "someday"],
 };
-const deadlineFlag: Flag = { name: "deadline", kind: "string", usage: "deadline (YYYY-MM-DD)" };
-const reminderFlag: Flag = { name: "reminder", kind: "string", usage: "reminder time (HH:MM)" };
+const deadlineFlag: Flag = {
+  name: "deadline",
+  kind: "string",
+  value: "date",
+  usage: "deadline (YYYY-MM-DD)",
+};
+const reminderFlag: Flag = {
+  name: "reminder",
+  kind: "string",
+  value: "time",
+  usage: "reminder time (HH:MM)",
+};
 const tagsFlag: Flag = { name: "tags", kind: "string", usage: "tags (comma-separated)" };
 const areaPlacement: Flag = {
   name: "area",
@@ -550,8 +555,8 @@ const areaPlacement: Flag = {
 };
 
 /** splitTags splits a comma-separated tag list, trimming each tag and dropping empty ones. */
-export function splitTags(text: string): string[] {
-  return text
+export function splitTags(text: string | undefined): string[] {
+  return (text ?? "")
     .split(",")
     .map((tag) => tag.trim())
     .filter((tag) => tag !== "");
@@ -618,7 +623,7 @@ function report(call: Call, action: string, outcome: WriteOutcome, backend: Back
     call.env.stdout(`${JSON.stringify(outcome.commit, null, 2)}\n`);
     return;
   }
-  // As in Go, the plain caveat adds nothing to the line on stdout, so only a detailed one is shown.
+  // The plain caveat adds nothing to the line on stdout, so only a detailed one is shown.
   if (outcome.message !== undefined && !outcome.verified && outcome.message !== unconfirmedMessage)
     call.env.stderr(`${outcome.message}\n`);
   if (!outcome.verified) {
@@ -648,7 +653,7 @@ const addProjectCommand: Command<Call> = {
     reminderFlag,
     tagsFlag,
     areaPlacement,
-    { name: "todos", kind: "strings", usage: "initial todo (repeatable)" },
+    { name: "todos", kind: "strings", value: "title", usage: "initial todo (repeatable)" },
     ...writeFlags,
   ],
   run: (call) => {
@@ -696,16 +701,17 @@ function completeCommand(name: "done" | "cancel"): Command<Call> {
 const whenKeywords = new Set(["today", "tomorrow", "evening", "anytime", "someday"]);
 
 const editFlags: readonly Flag[] = [
-  { name: "title", kind: "string", usage: "set the title" },
-  { name: "notes", kind: "string", usage: "replace the notes" },
+  { name: "title", kind: "string", value: "text", usage: "set the title" },
+  { name: "notes", kind: "string", value: "text", usage: "replace the notes" },
   { name: "clear-notes", kind: "boolean", usage: "clear the notes" },
-  { name: "prepend-notes", kind: "string", usage: "prepend to the notes" },
-  { name: "append-notes", kind: "string", usage: "append to the notes" },
-  { name: "deadline", kind: "string", usage: "set the deadline (YYYY-MM-DD)" },
+  { name: "prepend-notes", kind: "string", value: "text", usage: "prepend to the notes" },
+  { name: "append-notes", kind: "string", value: "text", usage: "append to the notes" },
+  { name: "deadline", kind: "string", value: "date", usage: "set the deadline (YYYY-MM-DD)" },
   { name: "clear-deadline", kind: "boolean", usage: "clear the deadline" },
   {
     name: "reminder",
     kind: "string",
+    value: "time",
     usage: "set the reminder time (HH:MM), keeping the scheduled day",
   },
   { name: "tags", kind: "string", usage: "replace tags (comma-separated)" },
@@ -714,35 +720,38 @@ const editFlags: readonly Flag[] = [
   {
     name: "checklist",
     kind: "strings",
+    value: "item",
     usage: "replace the checklist with this item (repeatable; todos only)",
   },
   { name: "clear-checklist", kind: "boolean", usage: "remove the checklist" },
   {
     name: "prepend-checklist",
     kind: "strings",
+    value: "item",
     usage: "add a checklist item at the top (repeatable)",
   },
   {
     name: "append-checklist",
     kind: "strings",
+    value: "item",
     usage: "add a checklist item at the bottom (repeatable)",
   },
 ];
 
-// The tools read an empty value as unset; Go refused a flag given empty, with the parser's own message.
+// The tools read an empty value as unset, but a date or time given empty on the command line is a mistake.
 function refuseEmpty(flags: FlagValues): void {
-  if (flags.has("when") && flags.string("when") === "") parseWhen("", firstWritableDay);
-  if (flags.has("deadline") && flags.string("deadline") === "") parseDate("deadline", "");
-  if (flags.has("reminder") && flags.string("reminder") === "") parseTimeOfDay("");
+  if (flags.string("when") === "") parseWhen("", firstWritableDay);
+  if (flags.string("deadline") === "") parseDate("deadline", "");
+  if (flags.string("reminder") === "") parseTimeOfDay("");
 }
 
-// editIsBlank is Go's Edit.Empty over the flags: empty text to add and empty lists change nothing.
+// Empty text to add and empty lists change nothing.
 function editIsBlank(flags: FlagValues): boolean {
   const given = ["title", "notes", "deadline", "reminder"].some((name) => flags.has(name));
   const switched = ["clear-notes", "clear-deadline", "clear-tags", "clear-checklist"].some((name) =>
     flags.boolean(name),
   );
-  const texts = ["prepend-notes", "append-notes"].some((name) => flags.string(name) !== "");
+  const texts = ["prepend-notes", "append-notes"].some((name) => (flags.string(name) ?? "") !== "");
   const tags = ["tags", "add-tags"].some((name) => splitTags(flags.string(name)).length > 0);
   const lines = ["checklist", "prepend-checklist", "append-checklist"].some(
     (name) => flags.strings(name).length > 0,
@@ -775,7 +784,7 @@ const actionCommands: readonly Command<Call>[] = [
       areaPlacement,
       { name: "heading", kind: "string", usage: "place under a heading (requires --project)" },
       tagsFlag,
-      { name: "checklist", kind: "strings", usage: "checklist item (repeatable)" },
+      { name: "checklist", kind: "strings", value: "item", usage: "checklist item (repeatable)" },
       ...writeFlags,
     ],
     exclusive: [
@@ -786,7 +795,7 @@ const actionCommands: readonly Command<Call>[] = [
     run: (call) => {
       const { flags } = call;
       refuseEmpty(flags);
-      if (flags.string("heading") !== "" && flags.string("project") === "") {
+      if ((flags.string("heading") ?? "") !== "" && (flags.string("project") ?? "") === "") {
         throw new UsageError("--heading requires --project");
       }
       return write(
@@ -824,6 +833,7 @@ const actionCommands: readonly Command<Call>[] = [
       {
         name: "reminder",
         kind: "string",
+        value: "time",
         usage: "also set a reminder time (HH:MM); needs a day, not anytime or someday",
       },
       ...writeFlags,
@@ -850,12 +860,17 @@ const actionCommands: readonly Command<Call>[] = [
     examples: ['things3 move "Buy milk" --to Groceries', "things3 move a1b2c3d4 --to Work"],
     args: [1, 1],
     flags: [
-      { name: "to", kind: "string", usage: "destination project or area (required)" },
+      {
+        name: "to",
+        kind: "string",
+        usage: "destination project or area (required)",
+        value: "destination",
+      },
       ...writeFlags,
     ],
     required: ["to"],
     run: async (call) => {
-      const to = call.flags.string("to");
+      const to = call.flags.string("to") ?? "";
       if (equalFold(to, "inbox")) {
         const { kind } = await call.backend();
         throw new InputError(
@@ -895,13 +910,12 @@ const actionCommands: readonly Command<Call>[] = [
         "edit",
         editAction({
           target: call.args[0] ?? "",
-          ...(flags.has("title") ? { title: flags.string("title") } : {}),
-          ...(flags.has("notes") ? { notes: flags.string("notes") } : {}),
+          title: flags.string("title"),
+          notes: flags.string("notes"),
           prepend_notes: flags.string("prepend-notes"),
           append_notes: flags.string("append-notes"),
-          // The tools read empty notes as unset; on the command line --notes "" clears them, as in Go.
-          clear_notes:
-            flags.boolean("clear-notes") || (flags.has("notes") && flags.string("notes") === ""),
+          // The tools read empty notes as unset; on the command line --notes "" clears them.
+          clear_notes: flags.boolean("clear-notes") || flags.string("notes") === "",
           deadline: flags.string("deadline"),
           clear_deadline: flags.boolean("clear-deadline"),
           reminder: flags.string("reminder"),
@@ -932,6 +946,7 @@ const actionCommands: readonly Command<Call>[] = [
       {
         name: "search",
         kind: "string",
+        value: "text",
         usage: "open the app's search for this text instead of an item or list",
       },
       { name: "dry-run", kind: "boolean", usage: "print the things:/// URL without opening it" },
@@ -951,7 +966,7 @@ const openViews = new Set([
 ]);
 
 async function openCommand(call: Call): Promise<void> {
-  const search = call.flags.string("search");
+  const search = call.flags.string("search") ?? "";
   const [query] = call.args;
   if (search !== "" && query !== undefined) {
     throw new UsageError(
@@ -1039,13 +1054,13 @@ the protocol. The server stops at the end of standard input or on SIGINT/SIGTERM
     },
   ],
   run: async (call) => {
-    const maxLimit = call.flags.integer("max-limit", 0);
+    const maxLimit = call.flags.integer("max-limit") ?? 0;
     if (maxLimit < 0) {
       throw new UsageError(
         `invalid --max-limit ${maxLimit}: use 0 for the built-in maximum, or a positive page size`,
       );
     }
-    const name = call.flags.string("log-level", "info");
+    const name = call.flags.string("log-level") ?? "info";
     const logLevel = logLevels.find((level) => level === name.toLowerCase());
     if (logLevel === undefined) {
       throw new UsageError(
@@ -1060,17 +1075,6 @@ the protocol. The server stops at the end of standard input or on SIGINT/SIGTERM
   },
 };
 
-const versionCommand: Command<Call> = {
-  name: "version",
-  use: "version",
-  summary: "Print version information",
-  args: [0, 0],
-  run: (call) => {
-    call.env.stdout(`things3 ${version}\n`);
-    return Promise.resolve();
-  },
-};
-
 /** commands are the subcommands of things3, in help order. */
 export const commands: readonly Command<Call>[] = [
   ...viewSpecs.map(viewCommand),
@@ -1078,7 +1082,6 @@ export const commands: readonly Command<Call>[] = [
   ...lookupCommands,
   ...actionCommands,
   mcpCommand,
-  versionCommand,
 ];
 
 /** candidatesOf lists the matches of an ambiguous query as the error report shows them. */

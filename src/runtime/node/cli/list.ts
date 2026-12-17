@@ -19,7 +19,7 @@ export interface ListOptions {
   readonly all: boolean;
   readonly sort: SortKey | undefined;
   readonly desc: boolean;
-  readonly tag: string;
+  readonly tag: string | undefined;
   /** limit is -n when given: 0 or less means no paging. */
   readonly limit: number | undefined;
   readonly format: Format;
@@ -52,10 +52,11 @@ export function pipeline<T>(
   accessors: Accessors<T>,
   options: ListOptions,
 ): { readonly page: readonly T[]; readonly meta: PageMeta } {
+  const wanted = options.tag;
   let kept =
-    options.tag === ""
+    wanted === undefined
       ? [...rows]
-      : rows.filter((row) => accessors.tags(row).some((tag) => equalFold(tag, options.tag)));
+      : rows.filter((row) => accessors.tags(row).some((tag) => equalFold(tag, wanted)));
   const key = options.sort;
   if (key !== undefined)
     kept = kept.toSorted((a, b) => compare(a, b, accessors, key, options.desc));

@@ -43,3 +43,14 @@ Node's `util.parseArgs` parses the flags, under a small declarative command tabl
 - As built: `edit --notes ""` clears the notes, as the Go command did, although the tools read an empty `notes` as unset; `--notes` with `--clear-notes` is refused whatever the value.
 - As built: a dry run on the cloud that finds the item already as asked says so and shows the item, since the comparison that skips such a write runs before the commit is rendered. Locally the link is printed as before, without a comparison, as in Go.
 - As built: the completion scripts are generated whole from the command table, so a shell completes commands, flags, and the values of flags with a fixed set (`--backend`, `--sort`, `--status`, `--when`, `--log-level`) or a path (`--db`, `--replica`) without calling back into the program. Cobra's scripts called the binary for every completion; the static ones cannot complete titles or UUIDs, which Cobra's did not either.
+
+## Amendment 1: A Node Command Line (2026-12-17)
+
+The port reproduced the Go command line word for word, so that the ported Go tests could prove the two equal. They did, and what only imitated Cobra and pflag now goes. This amendment replaces section 5 and the reference to Cobra's wording in section 4.
+
+- Kept: the commands and their groups, every flag name and short form, the text, JSON, and YAML output, the error envelope, and the exit codes: 2 for an ambiguous query, 1 for any other failure.
+- Parsing: `util.parseArgs` reads the tokens leniently and the command line words what it finds: an unknown option, with a close one suggested; a missing value; a value given to a switch; a value that is not a whole number. A value follows its flag or an `=`, short switches group (`-jn 3`, `-n3`), and a value that starts with a dash is still a value. pflag's `--all=false` and `-n=3` are gone, and so is its rule that a lone empty value is none: empty values of a repeatable flag are ignored.
+- Usage errors read `things3 show expects 1 argument, got 0; usage: things3 show <query> [options]`, `things3 move needs --to`, `--json and --yaml cannot be used together`, and `unknown command "todya"; did you mean "today"?`. Flags that exclude each other are checked in the order the command declares them.
+- Help takes the layout common to Node command lines: the description, a `Usage:` line, the command groups, the examples, then the options in the order they are declared, with value names (`--limit <n>`, `--db <path>`, `--to <destination>`) and defaults (`(default: 30)`). Switches carry no `[=true|false]`.
+- `-v, --version` prints the bare version, as Node tools do, and replaces the `version` command. `help <command>` remains another way to ask for a command's help, and an unknown topic is an unknown command.
+- A flag that was not given reads as `undefined`, not as an empty string or zero.

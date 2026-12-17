@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import type { WriteMode } from "../../../core/backend.ts";
 import { isRecord } from "../../../core/json.ts";
 import { Calendar } from "../../../core/readmodel/calendar.ts";
+import { version } from "../../../core/version.ts";
 import { statusOpen } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { ReadModel } from "../../../core/readmodel/store.ts";
@@ -491,10 +492,10 @@ describe("views, collections, and lookups", () => {
     expect(ran.selections).toMatchObject([{ db: "elsewhere/main.sqlite" }]);
   });
 
-  it("refuses a stray argument in Cobra's words", async () => {
+  it("refuses a stray argument", async () => {
     const ran = await cli("inbox", "extra");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe('Error: unknown command "extra" for "things3 inbox"\n');
+    expect(ran.stderr).toBe("Error: things3 inbox takes no arguments\n");
   });
 
   it("prints text by default", async () => {
@@ -514,21 +515,15 @@ describe("views, collections, and lookups", () => {
   it("refuses --json with --yaml, naming both", async () => {
     const ran = await cli("inbox", "--json", "--yaml");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe(
-      "Error: if any flags in the group [text json yaml] are set none of the others can be; [json yaml] were all set\n",
-    );
+    expect(ran.stderr).toBe("Error: --json and --yaml cannot be used together\n");
   });
 
-  it("names the conflicting flags sorted, checking the groups by name, as Cobra does", async () => {
+  it("names the first pair of flags that exclude each other", async () => {
     const ran = await cli("add", "x", "--project", "P", "--area", "A", "--heading", "H");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe(
-      "Error: if any flags in the group [area heading] are set none of the others can be; [area heading] were all set\n",
-    );
-    const two = await cli("add", "x", "--project", "P", "--area", "A");
-    expect(two.stderr).toBe(
-      "Error: if any flags in the group [project area] are set none of the others can be; [area project] were all set\n",
-    );
+    expect(ran.stderr).toBe("Error: --project and --area cannot be used together\n");
+    const two = await cli("add", "x", "--area", "A", "--heading", "H");
+    expect(two.stderr).toBe("Error: --area and --heading cannot be used together\n");
   });
 
   it("sorts projects by title with --sort title", async () => {
@@ -574,7 +569,7 @@ describe("views, collections, and lookups", () => {
   it("groups the root help, and every command has a capitalized summary and examples", async () => {
     const help = (await cli("--help")).stdout;
     for (const group of ["Views:", "Collections:", "Lookup:"]) expect(help).toContain(group);
-    const listed = commands.filter((command) => command.name !== "version");
+    const listed = commands;
     const described = documented(listed);
     expect(
       described.filter(({ command }) => !/^\p{Lu}/u.test(command.summary)).map(({ path }) => path),
@@ -1158,7 +1153,7 @@ describe("writes", () => {
   it("requires --to to move", async () => {
     const ran = await cli("move", "To-Do in Today");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe('Error: required flag(s) "to" not set\n');
+    expect(ran.stderr).toBe("Error: things3 move needs --to\n");
   });
 
   it("completes a project by updating the project", async () => {
@@ -1395,18 +1390,12 @@ describe("the mcp command", () => {
   });
 });
 
-describe("the command line as pflag and Cobra read it", () => {
-  it("takes pflag's forms of a flag and its value", async () => {
-    for (const forms of [
-      ["-n=1"],
-      ["-n1"],
-      ["-n", "+1"],
-      ["--limit=1"],
-      ["--all=false", "-n", "1"],
-    ]) {
+describe("the command line", () => {
+  it("takes a flag's value in each usual form", async () => {
+    for (const forms of [["-n1"], ["-n", "1"], ["--limit=1"], ["--limit", "1"], ["-jn", "1"]]) {
       expect(envelope((await cli("inbox", "--json", ...forms)).stdout).items).toHaveLength(1);
     }
-    const all = envelope((await cli("inbox", "-j=true", "--all=true", "-n", "1")).stdout);
+    const all = envelope((await cli("inbox", "-j", "--all", "-n", "1")).stdout);
     expect(all.items).toHaveLength(count.inbox);
     expect((await cli("logbook", "--days", "-7")).stderr).toBe(
       "Error: invalid --days -7: the window must be zero or positive\n",
@@ -1414,40 +1403,48 @@ describe("the command line as pflag and Cobra read it", () => {
   });
 
   it.each([
-    [["--json=yes"], 'invalid argument "yes" for "-j, --json" flag: must be true or false'],
-    [["-n", "x"], 'invalid argument "x" for "-n, --limit" flag: must be an integer'],
-    [["--bogus"], "unknown flag: --bogus"],
-    [["-z"], "unknown shorthand flag: 'z' in -z"],
-    [["--tag"], "flag needs an argument: --tag"],
-    [["-n"], "flag needs an argument: 'n' in -n"],
-  ])("refuses %j in pflag's words", async (flags, message) => {
+    [["--json=yes"], "--json takes no value"],
+    [["-n", "x"], '-n, --limit needs a whole number, not "x"'],
+    [["--bogus"], "unknown option --bogus"],
+    [["--limt", "3"], "unknown option --limt; did you mean --limit?"],
+    [["-z"], "unknown option -z"],
+    [["--tag"], "--tag needs a value"],
+    [["-n"], "-n, --limit needs a value"],
+  ])("refuses %j", async (flags, message) => {
     expect(await cli("inbox", ...flags)).toMatchObject({ code: 1, stderr: `Error: ${message}\n` });
   });
 
   it("reports a usage error in the format the command line asks for", async () => {
-    expect((await cli("show", "--json")).stderr).toBe('{"error":"accepts 1 arg(s), received 0"}\n');
-    expect((await cli("move", "x", "--yaml")).stderr).toBe(
-      'error: "required flag(s) \\"to\\" not set"\n',
+    expect((await cli("show", "--json")).stderr).toBe(
+      '{"error":"things3 show expects 1 argument, got 0; usage: things3 show <query> [options]"}\n',
     );
+    expect((await cli("move", "x", "--yaml")).stderr).toBe("error: things3 move needs --to\n");
     expect((await cli("today", "--text", "--json")).stderr).toBe(
-      '{"error":"if any flags in the group [text json yaml] are set none of the others can be; [json text] were all set"}\n',
+      '{"error":"--text and --json cannot be used together"}\n',
     );
   });
 
   it("suggests a command close to an unknown one, and refuses one before its help", async () => {
     expect((await cli("todya")).stderr).toBe(
-      'Error: unknown command "todya" for "things3"\n\nDid you mean this?\n\ttoday\n\n',
+      'Error: unknown command "todya"; did you mean "today"?\n',
     );
     expect(await cli("bogus", "--help")).toMatchObject({
       code: 1,
-      stderr: 'Error: unknown command "bogus" for "things3"\n',
+      stderr: 'Error: unknown command "bogus"\n',
     });
   });
 
-  it("serves help wherever the help command stands, and names a topic it does not know", async () => {
+  it("prints the version", async () => {
+    for (const flag of ["--version", "-v"]) {
+      expect(await cli(flag)).toMatchObject({ code: 0, stdout: `${version}\n` });
+    }
+  });
+
+  it("serves help wherever the help command stands, and refuses a topic it does not know", async () => {
     const help = (await cli("help", "today")).stdout;
-    expect(help).toContain("things3 today [flags]");
+    expect(help).toContain("Usage: things3 today [options]");
     for (const args of [
+      ["today", "--help"],
       ["--json", "help", "today"],
       ["-n", "5", "help", "today"],
       ["--db", "elsewhere", "help", "today"],
@@ -1455,30 +1452,26 @@ describe("the command line as pflag and Cobra read it", () => {
     ]) {
       expect(await cli(...args)).toMatchObject({ code: 0, stdout: help });
     }
-    expect((await cli("help", "-h")).stdout).toMatch(
-      /^Help provides help for any command in the application\.\n/u,
-    );
-    const unknown = await cli("help", "bogus");
-    expect(unknown.code).toBe(0);
-    expect(unknown.stdout).toMatch(
-      /^Unknown help topic \[`bogus`\]\nUsage:\n {2}things3 \[command\]\n/u,
-    );
+    expect((await cli("help", "-h")).stdout).toMatch(/^Show help for a command\n/u);
+    expect(await cli("help", "bogus")).toMatchObject({
+      code: 1,
+      stderr: 'Error: unknown command "bogus"\n',
+    });
   });
 
-  it("states defaults in help and lists flags by name, as pflag did", async () => {
+  it("states defaults and value names in help", async () => {
     expect((await cli("logbook", "--help")).stdout).toContain(
-      "limit to the last N days (0 = all) (default 30)",
+      "limit to the last N days (0 = all) (default: 30)",
     );
-    expect((await cli("mcp", "--help")).stdout).toContain('(default "info")');
-    expect((await cli("projects", "--help")).stdout).toContain('(default "incomplete")');
+    expect((await cli("mcp", "--help")).stdout).toContain("(default: info)");
+    expect((await cli("projects", "--help")).stdout).toContain("(default: incomplete)");
+    expect((await cli("move", "--help")).stdout).toContain("--to <destination>");
     const root = (await cli("--help")).stdout;
-    expect(root).toMatch(/--page int +page number, 1-based \(list commands\) \(default 1\)/u);
-    expect(root).toMatch(/--all\[=true\|false\] +show all items/u);
-    const flags = root
-      .slice(root.indexOf("Flags:"))
-      .split("\n")
-      .flatMap((line) => /^ +(?:-\w, )? *--([a-z-]+)/u.exec(line)?.[1] ?? []);
-    expect(flags).toEqual(flags.toSorted());
+    expect(root).toMatch(/--page <n> +page number, 1-based \(list commands\) \(default: 1\)/u);
+    expect(root).toMatch(/--db <path> +Things database path/u);
+    expect(root).toMatch(/-j, --json +output as JSON/u);
+    expect(root).toMatch(/-v, --version +show the version/u);
+    expect(root).not.toContain("[=true|false]");
   });
 
   it.each([
@@ -1488,14 +1481,14 @@ describe("the command line as pflag and Cobra read it", () => {
     [["schedule", "To-Do in Today", ""], "unrecognized when value"],
     [["schedule", "To-Do in Today", "today", "--reminder", ""], 'invalid reminder "": use HH:MM'],
     [["edit", "To-Do in Today", "--deadline", ""], 'invalid deadline "": use YYYY-MM-DD'],
-  ])("refuses %j, a date or time given empty, as Go did", async (args, message) => {
+  ])("refuses %j, a date or time given empty", async (args, message) => {
     const ran = await cli(...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toContain(message);
     expect(ran.stdout).toBe("");
   });
 
-  it("reads a lone empty repeatable value as none, as pflag did", async () => {
+  it("ignores empty values of a repeatable flag", async () => {
     const edit = await cli(
       "edit",
       "To-Do in Inbox with Checklist Items",
@@ -1549,6 +1542,7 @@ describe("shell completion", () => {
 
   it.each([
     [["tod"], ["today"]],
+    [["--ver"], ["--version"]],
     [
       ["edit", "Buy", "--cl"],
       ["--clear-notes", "--clear-deadline", "--clear-tags", "--clear-checklist"],

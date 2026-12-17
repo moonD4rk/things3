@@ -30,27 +30,27 @@ import type { ToolContext } from "./handlers.ts";
 /** AddTodoInput is the input of add_todo. */
 export interface AddTodoInput {
   readonly title: string;
-  readonly notes?: string;
-  readonly when?: string;
-  readonly deadline?: string;
-  readonly reminder?: string;
-  readonly tags?: readonly string[] | null;
-  readonly checklist?: readonly string[] | null;
-  readonly project?: string;
-  readonly area?: string;
-  readonly heading?: string;
+  readonly notes?: string | undefined;
+  readonly when?: string | undefined;
+  readonly deadline?: string | undefined;
+  readonly reminder?: string | undefined;
+  readonly tags?: readonly string[] | null | undefined;
+  readonly checklist?: readonly string[] | null | undefined;
+  readonly project?: string | undefined;
+  readonly area?: string | undefined;
+  readonly heading?: string | undefined;
 }
 
 /** AddProjectInput is the input of add_project. */
 export interface AddProjectInput {
   readonly title: string;
-  readonly notes?: string;
-  readonly when?: string;
-  readonly deadline?: string;
-  readonly reminder?: string;
-  readonly tags?: readonly string[] | null;
-  readonly area?: string;
-  readonly todos?: readonly string[] | null;
+  readonly notes?: string | undefined;
+  readonly when?: string | undefined;
+  readonly deadline?: string | undefined;
+  readonly reminder?: string | undefined;
+  readonly tags?: readonly string[] | null | undefined;
+  readonly area?: string | undefined;
+  readonly todos?: readonly string[] | null | undefined;
 }
 
 /** CompleteInput is the input of complete. */
@@ -63,7 +63,7 @@ export interface CompleteInput {
 export interface ScheduleInput {
   readonly target: string;
   readonly when: string;
-  readonly reminder?: string;
+  readonly reminder?: string | undefined;
 }
 
 /** MoveInput is the input of move. */
@@ -75,21 +75,21 @@ export interface MoveInput {
 /** EditInput is the input of edit. */
 export interface EditInput {
   readonly target: string;
-  readonly title?: string;
-  readonly notes?: string;
-  readonly prepend_notes?: string;
-  readonly append_notes?: string;
-  readonly clear_notes?: boolean;
-  readonly deadline?: string;
-  readonly clear_deadline?: boolean;
-  readonly reminder?: string;
-  readonly tags?: readonly string[] | null;
-  readonly add_tags?: readonly string[] | null;
-  readonly clear_tags?: boolean;
-  readonly checklist?: readonly string[] | null;
-  readonly prepend_checklist?: readonly string[] | null;
-  readonly append_checklist?: readonly string[] | null;
-  readonly clear_checklist?: boolean;
+  readonly title?: string | undefined;
+  readonly notes?: string | undefined;
+  readonly prepend_notes?: string | undefined;
+  readonly append_notes?: string | undefined;
+  readonly clear_notes?: boolean | undefined;
+  readonly deadline?: string | undefined;
+  readonly clear_deadline?: boolean | undefined;
+  readonly reminder?: string | undefined;
+  readonly tags?: readonly string[] | null | undefined;
+  readonly add_tags?: readonly string[] | null | undefined;
+  readonly clear_tags?: boolean | undefined;
+  readonly checklist?: readonly string[] | null | undefined;
+  readonly prepend_checklist?: readonly string[] | null | undefined;
+  readonly append_checklist?: readonly string[] | null | undefined;
+  readonly clear_checklist?: boolean | undefined;
 }
 
 /** WriteAction is one write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */

@@ -65,7 +65,7 @@ THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin \
 
 ### On the command line
 
-`things3` is also the command line of the Go version (RFC 012 and RFC 013), with the same commands, flags, text output, and exit codes, on either backend. From a checkout, `pnpm things3 <command>` runs it.
+`things3` is also a command line with the commands, flags, text output, and exit codes of the Go version (RFC 012 and RFC 013), on either backend; its parsing, messages, and help follow the conventions of Node command lines (RFC 023). From a checkout, `pnpm things3 <command>` runs it.
 
 ```bash
 things3 today                                   # the Today list, This Evening last
@@ -82,7 +82,7 @@ things3 --backend cloud inbox                   # the same commands through Thin
 | Collections | `projects`, `areas`, `tags` |
 | Lookup | `show`, `search` |
 | Actions | `add`, `add project`, `done`, `cancel`, `schedule`, `move`, `edit`, `open` |
-| Other | `mcp`, `completion bash\|zsh\|fish`, `version`, `help` |
+| Other | `mcp`, `completion bash\|zsh\|fish`, `help`, and the `--version` flag |
 
 Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, items shaped as the MCP tools report them), `--limit`/`-n` (10 by default), `--page`, `--all`, `--sort`, `--desc`, and `--tag`. Writes take `--dry-run`, which prints the `things:///` link or the Things Cloud commit without sending it and needs no `THINGS_WRITES`, and `--no-verify`, which sends without reading the change back. Every command takes `--backend`, `--db`, and `--replica`, and reads the same environment, as `mcp` does. An ambiguous query exits 2 and lists its candidates; any other failure exits 1.
 

@@ -1,12 +1,12 @@
 import type { Command, Flag } from "./parse.ts";
 
-/** Shell is a shell completion can be generated for. */
+/** A shell that completion scripts can be generated for. */
 export type Shell = "bash" | "zsh" | "fish";
 
-/** shells are the shells completion supports. */
+/** The shells completion supports. */
 export const shells: readonly Shell[] = ["bash", "zsh", "fish"];
 
-/** completionScript generates a completion script for the commands and flags of root. */
+/** Generates a completion script for the commands and flags of root. */
 export function completionScript<Call>(
   shell: Shell,
   root: Command<Call>,
@@ -65,9 +65,12 @@ function bash<Call>(root: Command<Call>, globals: readonly Flag[]): string {
     const parent = entry.path.includes(" ") ? entry.path.slice(0, entry.path.lastIndexOf(" ")) : "";
     return `      "${parent}:0:${entry.command.name}") path="${entry.path}"; args=0; continue ;;`;
   });
-  const flagCases = all.map(
-    (entry) => `    "${entry.path}") words="${flagWords(entry.command.flags ?? [])}" ;;`,
-  );
+  const flagCases = [
+    `    "") words="${flagWords(root.flags ?? [])}" ;;`,
+    ...all.map(
+      (entry) => `    "${entry.path}") words="${flagWords(entry.command.flags ?? [])}" ;;`,
+    ),
+  ];
   const children = (command: Command<Call> | undefined): string =>
     (command?.subcommands ?? []).map((sub) => sub.name).join(" ");
   const nested = all
@@ -156,6 +159,7 @@ function fish<Call>(root: Command<Call>, globals: readonly Flag[]): string {
   lines.push(
     `complete -c things3 -n ${quoted("__fish_seen_subcommand_from completion")} -a 'bash zsh fish'`,
   );
+  for (const flag of root.flags ?? []) lines.push(fishFlag(flag, " -n __fish_use_subcommand"));
   for (const flag of globals) lines.push(fishFlag(flag, ""));
   return `${lines.join("\n")}\n`;
 }

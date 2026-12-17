@@ -46,12 +46,12 @@ async function connect(...flags: string[]): Promise<Client> {
 
 describe("the things3 command", () => {
   it("prints its version, the one package.json declares", () => {
-    const result = run("version");
+    const result = run("--version");
     const manifest: unknown = JSON.parse(
       readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
     );
     expect(result.status).toBe(0);
-    expect(result.stdout).toBe(`things3 ${version}\n`);
+    expect(result.stdout).toBe(`${version}\n`);
     expect(isRecord(manifest) ? manifest["version"] : undefined).toBe(version);
   });
 
@@ -97,7 +97,7 @@ describe("the things3 command", () => {
     expect(names).not.toContain("add_todo");
   });
 
-  // A file ends without closing, unlike a pipe; an empty TZ is UTC, as in Go.
+  // A file ends without closing, unlike a pipe; an empty TZ means UTC.
   it("answers a file of requests and exits cleanly at its end", () => {
     const requests = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: initialize },

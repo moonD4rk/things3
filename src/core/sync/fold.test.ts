@@ -226,7 +226,7 @@ describe("foldPage", () => {
     expect(task("T1")).toMatchObject({ title: "legacy" });
   });
 
-  it("gives a repeating template the next start day the app derives from tir", () => {
+  it("gives a repeating template the next start day the app derives from tir, none while paused", () => {
     const rule = {
       fu: 256,
       fa: 1,
@@ -246,6 +246,10 @@ describe("foldPage", () => {
     });
     expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: packDay(day(2026, 12, 23)) });
     expect(task("T1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+    fold({ S1: modify("Task7", { icp: true }) });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+    fold({ S1: modify("Task7", { icp: false }) });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: packDay(day(2026, 12, 23)) });
     fold({ S1: modify("Task7", { tir: null }) });
     expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: null });
   });

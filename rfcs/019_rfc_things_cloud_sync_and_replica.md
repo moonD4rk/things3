@@ -182,3 +182,18 @@ What remains open, and what closes it:
 | `dds`, `icp`, `do`, and `lai` away from their defaults | A dismissed deadline, a paused series, a deadline lead time, and a reminder interaction |
 | The size and cost of a real history | A GET-only run of the spike on a real account, by its owner |
 | Latency from Cloudflare's network | A deployment, deferred to the end of the rewrite |
+
+## Amendment 2: A Real Account (2026-12-17)
+
+Once every gate of RFC 021 had passed, the replica was run against a real account at its owner's request, read-only apart from the single create of gate 5, and compared with the app's database on a Mac signed in to the same account.
+
+| Question | Result |
+| --- | --- |
+| How large is a real history? | 13,687 commits in 9 pages, 7.4 MB of JSON. A first sync from Node took about 6 s and left a 9.6 MB replica. |
+| Is the mapping complete? | Every replicated column of 5,527 tasks, 195 checklist items, 7 areas, 91 tags, and 915 task tags equals the app's database, except two notes (below). `dds`, `icp`, and `lai` now match away from their defaults; `do` has still been seen only at its default. |
+| Where does the next occurrence come from? | Ten paused series added a rule: the app clears `rt1_nextInstanceStartDate` while a series is paused (`icp`) and keeps `tir`. The generated column does the same, and `replicaVersion` 3 refolds existing replicas. |
+| Which unit do note patches count? | UTF-8 bytes. All 5,979 full texts carry a matching checksum. Of 464 edits sent as patches, 462 apply at UTF-8 byte offsets, 268 of the 270 that touch non-ASCII text among them; at UTF-16 or code-point offsets only 301 would. |
+
+The two patches that fail were computed by the app against a text the history never held: the app's own note matches the patch's checksum, but no earlier change yields the text the patch expects. The replica keeps the earlier text, records the issue, and refuses writes to those two items, as Amendment 1 decided.
+
+Still open: latency from Cloudflare's network and the cost of a first sync of a real history inside a Durable Object, both waiting for a deployment.

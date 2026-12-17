@@ -10,7 +10,7 @@
 
 | Phase | RFC | State |
 | --- | --- | --- |
-| Things Cloud sync and replica | 019 | Implemented; spike done on a test account |
+| Things Cloud sync and replica | 019 | Implemented; checked against a test account and a real one |
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
 | Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; every gate passed, the real account included |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |

@@ -1,6 +1,8 @@
 import type { SqlValue } from "../sql.ts";
 import { addDays, packCalendarDay } from "./calendar.ts";
 import type { Calendar, CalendarDay } from "./calendar.ts";
+import { startCodes, statusCodes, typeCodes } from "./codes.ts";
+import type { Start, Status, TaskType } from "./model.ts";
 
 /** Selects how a task query treats the Trash; excluded also drops items inside a trashed project. */
 export type TrashScope = "excluded" | "only" | "any";
@@ -28,11 +30,11 @@ export interface TaskFilter {
   readonly uuid?: string;
   readonly uuidPrefix?: string;
   readonly title?: string;
-  readonly types?: readonly number[];
-  readonly status?: number;
+  readonly types?: readonly TaskType[];
+  readonly status?: Status;
   /** Keeps completed and canceled tasks; status takes precedence. */
   readonly closed?: boolean;
-  readonly start?: number;
+  readonly start?: Start;
   readonly area?: string;
   readonly hasArea?: boolean;
   readonly project?: string;
@@ -219,12 +221,14 @@ function taskConditions(filter: TaskFilter, context: QueryContext): Conditions {
   }
   if (trash === "only") c.add("TASK.trashed = 1");
 
-  const types = filter.types ?? [];
-  if (types.length === 1) c.add(`TASK.type = ${integer(types[0])}`);
-  if (types.length > 1) c.add(`TASK.type IN (${types.map(integer).join(", ")})`);
-  if (filter.status !== undefined) c.add(`TASK.status = ${integer(filter.status)}`);
-  else if (filter.closed === true) c.add("TASK.status != 0");
-  if (filter.start !== undefined) c.add(`TASK.start = ${integer(filter.start)}`);
+  const types = (filter.types ?? []).map((type) => integer(typeCodes[type]));
+  const [only, ...more] = types;
+  if (only !== undefined) {
+    c.add(more.length === 0 ? `TASK.type = ${only}` : `TASK.type IN (${types.join(", ")})`);
+  }
+  if (filter.status !== undefined) c.add(`TASK.status = ${integer(statusCodes[filter.status])}`);
+  else if (filter.closed === true) c.add(`TASK.status != ${integer(statusCodes.incomplete)}`);
+  if (filter.start !== undefined) c.add(`TASK.start = ${integer(startCodes[filter.start])}`);
 
   c.equal("TASK.uuid", filter.uuid);
   if (filter.uuidPrefix !== undefined && filter.uuidPrefix !== "") {
@@ -350,6 +354,6 @@ function taskOrder(order: TaskOrder): string {
   return taskOrders[order];
 }
 
-function integer(value: number | undefined): string {
-  return String(Math.trunc(value ?? 0));
+function integer(value: number): string {
+  return String(Math.trunc(value));
 }

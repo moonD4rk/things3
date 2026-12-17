@@ -1,53 +1,35 @@
 import type { CalendarDay } from "./calendar.ts";
 import type { Repeat } from "./repeat.ts";
 
-/** The TMTask.type of a to-do. */
-export const todoType = 0;
-/** The TMTask.type of a project. */
-export const projectType = 1;
-/** The TMTask.type of a heading. */
-export const headingType = 2;
+/** Whether an item is still to do, or how it was closed. */
+export type Status = "incomplete" | "canceled" | "completed";
 
-/** The TMTask.status of an incomplete item. */
-export const statusOpen = 0;
-/** The TMTask.status of a canceled item. */
-export const statusCanceled = 2;
-/** The TMTask.status of a completed item. */
-export const statusCompleted = 3;
-
-/** The TMTask.start of an item in the Inbox. */
-export const startInbox = 0;
-/** The TMTask.start of an active item. */
-export const startAnytime = 1;
-/** The TMTask.start of a shelved item, or one scheduled for a later day. */
-export const startSomeday = 2;
-
-/** Names a status as the tools report it. */
-export function statusName(status: number): string {
-  if (status === statusOpen) return "incomplete";
-  if (status === statusCanceled) return "canceled";
-  if (status === statusCompleted) return "completed";
-  return "unknown";
+/** Whether a string names a status. */
+export function isStatus(value: string): value is Status {
+  return value === "incomplete" || value === "canceled" || value === "completed";
 }
 
-/** Names a start bucket as the tools report it. */
-export function startName(start: number): string {
-  if (start === startInbox) return "inbox";
-  if (start === startAnytime) return "anytime";
-  if (start === startSomeday) return "someday";
-  return "unknown";
+/** Where an item waits until it is scheduled: the Inbox, Anytime, or Someday. */
+export type Start = "inbox" | "anytime" | "someday";
+
+/** The kinds of row the app's task table holds. */
+export type TaskType = "todo" | "project" | "heading";
+
+/** Another object an item points at. */
+export interface Ref {
+  readonly uuid: string;
+  readonly title: string;
 }
 
 /** What todos and projects share. Instants are Unix seconds. */
 export interface TaskFields {
   readonly uuid: string;
   readonly title: string;
-  readonly status: number;
+  readonly status: Status | "unknown";
   readonly notes: string;
-  readonly start: number;
+  readonly start: Start | "unknown";
   /** The area the item belongs to, inherited from its project when it has one. */
-  readonly areaUuid: string;
-  readonly areaTitle: string;
+  readonly area: Ref | undefined;
   readonly tags: readonly string[];
   /** The day the item is scheduled for; a repeating template's is its next occurrence. */
   readonly startDate: CalendarDay | undefined;
@@ -68,16 +50,14 @@ export interface TaskFields {
 /** A to-do. Its project is the one it lives in, under a heading or not. */
 export interface Todo extends TaskFields {
   readonly type: "todo";
-  readonly projectUuid: string;
-  readonly projectTitle: string;
-  readonly headingUuid: string;
-  readonly headingTitle: string;
+  readonly project: Ref | undefined;
+  readonly heading: Ref | undefined;
   /** Marks a to-do in the This Evening section of Today. */
   readonly evening: boolean;
   readonly checklist: readonly ChecklistItem[];
 }
 
-/** A project. */
+/** A project, which holds to-dos and headings. */
 export interface Project extends TaskFields {
   readonly type: "project";
 }
@@ -87,31 +67,32 @@ export type Item = Todo | Project;
 
 /** A heading inside a project. */
 export interface Heading {
+  readonly type: "heading";
   readonly uuid: string;
   readonly title: string;
-  readonly projectUuid: string;
-  readonly projectTitle: string;
+  readonly project: Ref | undefined;
 }
 
 /** An area of responsibility. */
 export interface Area {
+  readonly type: "area";
   readonly uuid: string;
   readonly title: string;
   readonly tags: readonly string[];
 }
 
-/** A tag. */
+/** A tag, with the key that applies it in the app. */
 export interface Tag {
   readonly uuid: string;
   readonly title: string;
-  readonly shortcut: string;
+  readonly shortcut: string | undefined;
 }
 
 /** One line of a to-do's checklist. */
 export interface ChecklistItem {
   readonly uuid: string;
   readonly title: string;
-  readonly status: number;
+  readonly status: Status | "unknown";
   readonly createdAt: number | undefined;
   readonly modifiedAt: number | undefined;
   readonly completedAt: number | undefined;

@@ -3,7 +3,7 @@ import { fixtureCopy, fixturePath } from "../../runtime/node/fixture.ts";
 import type { FixtureCopy } from "../../runtime/node/fixture.ts";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { addDays, Calendar } from "./calendar.ts";
-import { stoppedAt, statusOpen } from "./model.ts";
+import { stoppedAt } from "./model.ts";
 import type { Item } from "./model.ts";
 import { ReadModel } from "./store.ts";
 import {
@@ -104,7 +104,7 @@ describe("RFC 016 views", () => {
     expect(uuids(items)).not.toContain(uuid.todoOverdueNotToday);
     expect(uuids(items)).not.toContain(uuid.todoScheduled);
     expect(find(items, uuid.projectInToday).type).toBe("project");
-    expect(items.every((item) => item.status === statusOpen)).toBe(true);
+    expect(items.every((item) => item.status === "incomplete")).toBe(true);
   });
 
   it("Today: a day that arrives brings its items in, as the app moves them on its next run", () => {
@@ -188,7 +188,8 @@ describe("RFC 016 views", () => {
   it("Anytime: sidebar order keeps each container together, with loose todos first", () => {
     const containers: string[] = [];
     for (const item of anytime(fixture())) {
-      const container = item.type === "todo" ? `${item.areaTitle}/${item.projectTitle}` : "";
+      const container =
+        item.type === "todo" ? `${item.area?.title ?? ""}/${item.project?.title ?? ""}` : "";
       if (containers.at(-1) !== container) containers.push(container);
     }
     expect(new Set(containers).size).toBe(containers.length);

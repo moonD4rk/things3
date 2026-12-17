@@ -1,13 +1,6 @@
 import { addDays, parseDay } from "../readmodel/calendar.ts";
 import type { CalendarDay } from "../readmodel/calendar.ts";
-import {
-  startAnytime,
-  startSomeday,
-  statusCanceled,
-  statusCompleted,
-  statusOpen,
-} from "../readmodel/model.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 
 /** Thrown for a change that cannot be expressed: the request is wrong, not the environment. */
 export class InputError extends Error {
@@ -56,10 +49,7 @@ export type When =
   | { readonly kind: "anytime" }
   | { readonly kind: "someday" };
 
-/** What complete sets: done, canceled, or open again. */
-export type Status = "completed" | "canceled" | "incomplete";
-
-/** Lists the values complete accepts. */
+/** Lists the values complete accepts: done, canceled, or open again. */
 export const statuses: readonly Status[] = ["completed", "canceled", "incomplete"];
 
 /** A to-do to create, with its place already resolved to identifiers. */
@@ -241,23 +231,12 @@ export function formatTimeOfDay(time: TimeOfDay): string {
   return `${String(time.hour).padStart(2, "0")}:${String(time.minute).padStart(2, "0")}`;
 }
 
-const statusCodes: Readonly<Record<Status, number>> = {
-  incomplete: statusOpen,
-  canceled: statusCanceled,
-  completed: statusCompleted,
-};
-
-/** Returns the status column value a status name stands for. */
-export function statusCode(status: Status): number {
-  return statusCodes[status];
-}
-
 // The unchanged checks answer true only when the item provably stays as it is: a false negative costs one
 // write the app ignores, while a false positive would drop a change.
 
 /** Reports whether an item already has the status complete would give it. */
 export function statusUnchanged(item: Item, status: Status): boolean {
-  return item.status === statusCodes[status];
+  return item.status === status;
 }
 
 /** Reports whether an item is already scheduled as asked. */
@@ -266,26 +245,26 @@ export function scheduleUnchanged(item: Item, schedule: Schedule, today: Calenda
   if (item.reminder !== reminder) return false;
   const evening = item.type === "todo" && item.evening;
   const { when } = schedule;
-  if (when.kind === "anytime") return item.start === startAnytime && item.startDate === undefined;
-  if (when.kind === "someday") return item.start === startSomeday && item.startDate === undefined;
+  if (when.kind === "anytime") return item.start === "anytime" && item.startDate === undefined;
+  if (when.kind === "someday") return item.start === "someday" && item.startDate === undefined;
   if (when.kind === "evening") {
-    return evening && item.start === startAnytime && item.startDate === today;
+    return evening && item.start === "anytime" && item.startDate === today;
   }
   if (evening || item.startDate !== when.day || when.day < today) return false;
   // A project's This Evening bucket is not read, so a project for today is never known to be unchanged.
   if (item.type === "project" && when.day === today) return false;
-  return item.start === (when.day === today ? startAnytime : startSomeday);
+  return item.start === (when.day === today ? "anytime" : "someday");
 }
 
 /** Reports whether an item is already where a move would put it. */
 export function moveUnchanged(item: Item, destination: Destination): boolean {
   if (item.type === "project") {
-    return destination.kind === "area" && item.areaUuid === destination.uuid;
+    return destination.kind === "area" && item.area?.uuid === destination.uuid;
   }
   if (destination.kind === "project") {
-    return item.projectUuid === destination.uuid && item.headingUuid === "";
+    return item.project?.uuid === destination.uuid && item.heading === undefined;
   }
-  return item.projectUuid === "" && item.areaUuid === destination.uuid;
+  return item.project === undefined && item.area?.uuid === destination.uuid;
 }
 
 /** Reports whether every part of an edit would leave the item as it is. */

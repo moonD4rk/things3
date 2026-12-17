@@ -6,7 +6,7 @@ import {
   scheduleUnchanged,
   statusUnchanged,
 } from "../change/change.ts";
-import type { Destination, Edit, NewProject, NewTodo, Schedule, Status } from "../change/change.ts";
+import type { Destination, Edit, NewProject, NewTodo, Schedule } from "../change/change.ts";
 import type { Clock } from "../clock.ts";
 import { CloudAuthError, CloudConflictError, CloudHttpError } from "../cloud/errors.ts";
 import { isCanonicalIdentifier, newIdentifier } from "../cloud/identifier.ts";
@@ -15,7 +15,7 @@ import type { CommitBody } from "../cloud/wire.ts";
 import { silentLogger } from "../logger.ts";
 import type { Logger } from "../logger.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import { checkWritable, NotFoundError, ReadOnlyError } from "../resolve/resolve.ts";
 import type { SqlDatabase } from "../sql.ts";

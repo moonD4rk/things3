@@ -19,11 +19,10 @@ import type {
   NewProject,
   NewTodo,
   Schedule,
-  Status,
   TimeOfDay,
   When,
 } from "../change/change.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import { encodeQuery } from "./url.ts";
 
 /** Returns the app's URL-scheme token, which every update needs; it throws when the app has none. */

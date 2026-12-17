@@ -1,19 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { InputError, maxChecklistItems, maxNotesLength, maxTitleLength } from "../change/change.ts";
-import type { Item, Project, Todo } from "../readmodel/model.ts";
+import type { Item, Project, TaskFields, Todo } from "../readmodel/model.ts";
 import { addProjectUrl, addTodoUrl, editUrl, scheduleUrl } from "./write.ts";
 
 const token = (): string => "token";
 const missing = (): string => "";
 
-const base = {
+const base: TaskFields = {
   uuid: "TodoUuid",
   title: "Todo",
-  status: 0,
+  status: "incomplete",
   notes: "",
-  start: 1,
-  areaUuid: "",
-  areaTitle: "",
+  start: "anytime",
+  area: undefined,
   tags: [],
   startDate: undefined,
   deadline: undefined,
@@ -31,10 +30,8 @@ const base = {
 const todo: Todo = {
   ...base,
   type: "todo",
-  projectUuid: "",
-  projectTitle: "",
-  headingUuid: "",
-  headingTitle: "",
+  project: undefined,
+  heading: undefined,
   evening: false,
   checklist: [],
 };

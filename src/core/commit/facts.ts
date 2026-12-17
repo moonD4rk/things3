@@ -1,7 +1,7 @@
 import { InputError } from "../change/change.ts";
 import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
-import { headingType, projectType, statusOpen, todoType } from "../readmodel/model.ts";
+import { statusCodes, typeCodes } from "../readmodel/codes.ts";
 import { readIdList } from "../replica/codecs.ts";
 import { equalFold } from "../resolve/resolve.ts";
 import { numberColumn, textColumn } from "../sql.ts";
@@ -79,7 +79,7 @@ export class ReplicaFacts {
     }[place.kind];
     const [row] = this.#db.exec(
       `SELECT max("index") AS last FROM TMTask WHERE type = ? AND trashed = 0 AND ${where}`,
-      todoType,
+      typeCodes.todo,
       place.kind === "loose" ? place.start : place.uuid,
     );
     const last = row === undefined ? null : numberColumn(row, "last");
@@ -90,7 +90,7 @@ export class ReplicaFacts {
   projectIndex(area: string | undefined): number {
     const [row] = this.#db.exec(
       `SELECT min("index") AS first FROM TMTask WHERE type = ? AND trashed = 0 AND area IS ?`,
-      projectType,
+      typeCodes.project,
       area ?? null,
     );
     const first = row === undefined ? null : numberColumn(row, "first");
@@ -103,11 +103,11 @@ export class ReplicaFacts {
       `SELECT COUNT(*) AS count FROM TMTask
 WHERE type = ? AND status = ? AND trashed = 0
   AND (project = ? OR heading IN (SELECT uuid FROM TMTask WHERE project = ? AND type = ?))`,
-      todoType,
-      statusOpen,
+      typeCodes.todo,
+      statusCodes.incomplete,
       project,
       project,
-      headingType,
+      typeCodes.heading,
     );
     return row === undefined ? 0 : (numberColumn(row, "count") ?? 0);
   }
@@ -118,8 +118,8 @@ WHERE type = ? AND status = ? AND trashed = 0
       .exec(
         `SELECT uuid FROM TMTask WHERE project = ? AND type = ? AND status = ? AND trashed = 0 ORDER BY "index"`,
         project,
-        headingType,
-        statusOpen,
+        typeCodes.heading,
+        statusCodes.incomplete,
       )
       .map((row) => textColumn(row, "uuid") ?? "");
   }
@@ -177,9 +177,9 @@ WHERE TASK.uuid = ?`,
     const tasks = (value: unknown): string[] =>
       (readIdList(value ?? []) ?? []).filter((id) => !created.has(id));
     for (const change of Object.values(body)) {
-      for (const id of tasks(change.p["pr"])) this.#requireTask(id, projectType, "project");
-      for (const id of tasks(change.p["agr"])) this.#requireTask(id, headingType, "heading");
-      for (const id of tasks(change.p["ts"])) this.#requireTask(id, todoType, "to-do");
+      for (const id of tasks(change.p["pr"])) this.#requireTask(id, typeCodes.project, "project");
+      for (const id of tasks(change.p["agr"])) this.#requireTask(id, typeCodes.heading, "heading");
+      for (const id of tasks(change.p["ts"])) this.#requireTask(id, typeCodes.todo, "to-do");
       for (const id of readIdList(change.p["ar"] ?? []) ?? []) this.#require("TMArea", id, "area");
       for (const id of readIdList(change.p["tg"] ?? []) ?? []) this.#require("TMTag", id, "tag");
     }

@@ -1,6 +1,6 @@
-import type { Destination, Edit, NewProject, NewTodo, Schedule, Status } from "./change/change.ts";
+import type { Destination, Edit, NewProject, NewTodo, Schedule } from "./change/change.ts";
 import type { CommitBody } from "./cloud/wire.ts";
-import type { Item } from "./readmodel/model.ts";
+import type { Item, Status } from "./readmodel/model.ts";
 import type { ReadModel } from "./readmodel/store.ts";
 
 /** Tells where a backend reads and writes: the Mac app's database, or Things Cloud. */

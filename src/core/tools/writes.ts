@@ -9,8 +9,8 @@ import {
   parseTimeOfDay,
   parseWhen,
 } from "../change/change.ts";
-import type { Destination, Edit, Status } from "../change/change.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Destination, Edit } from "../change/change.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import {
   AmbiguousError,

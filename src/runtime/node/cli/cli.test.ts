@@ -7,7 +7,7 @@ import type { WriteMode } from "../../../core/backend.ts";
 import { isRecord } from "../../../core/json.ts";
 import { Calendar } from "../../../core/readmodel/calendar.ts";
 import { version } from "../../../core/version.ts";
-import { statusOpen } from "../../../core/readmodel/model.ts";
+import type { Ref, TaskFields } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { ReadModel } from "../../../core/readmodel/store.ts";
 import * as views from "../../../core/readmodel/views.ts";
@@ -273,14 +273,13 @@ function documented(
   });
 }
 
-const blank = {
+const blank: TaskFields = {
   uuid: "ItemUuid",
   title: "Item",
-  status: statusOpen,
+  status: "incomplete",
   notes: "",
-  start: 1,
-  areaUuid: "",
-  areaTitle: "",
+  start: "anytime",
+  area: undefined,
   tags: [],
   startDate: undefined,
   deadline: undefined,
@@ -297,26 +296,28 @@ const blank = {
 
 /** A to-do placed under the titled project, heading, and area. */
 function todoIn(place: {
-  readonly projectTitle?: string;
-  readonly headingTitle?: string;
-  readonly areaTitle?: string;
+  readonly project?: string;
+  readonly heading?: string;
+  readonly area?: string;
 }): Todo {
   return {
     ...blank,
     type: "todo",
-    projectUuid: "",
-    projectTitle: "",
-    headingUuid: "",
-    headingTitle: "",
+    project: titled(place.project),
+    heading: titled(place.heading),
+    area: titled(place.area),
     evening: false,
     checklist: [],
-    ...place,
   };
 }
 
-/** A project in the titled area, or on its own for "". */
-function projectIn(areaTitle: string): Project {
-  return { ...blank, type: "project", areaTitle };
+/** A project in the titled area, or on its own without one. */
+function projectIn(area?: string): Project {
+  return { ...blank, type: "project", area: titled(area) };
+}
+
+function titled(title: string | undefined): Ref | undefined {
+  return title === undefined ? undefined : { uuid: `${title}Uuid`, title };
 }
 
 describe("the command line", () => {
@@ -586,9 +587,9 @@ describe("views, collections, and lookups", () => {
 
   it("lists the incomplete projects, every status with --status any, and one area's with --area", async () => {
     const read = fixtureModel();
-    const incomplete = read.projects({ status: statusOpen });
+    const incomplete = read.projects({ status: "incomplete" });
     const every = read.projects({});
-    const inArea1 = read.projects({ status: statusOpen, area: uuidOf(read.areas(), "Area 1") });
+    const inArea1 = read.projects({ status: "incomplete", area: uuidOf(read.areas(), "Area 1") });
     expect(every.length).toBeGreaterThan(incomplete.length);
     expect(envelope((await cli("projects", "--json")).stdout).total).toBe(incomplete.length);
     expect(envelope((await cli("projects", "--status", "any", "--json")).stdout).total).toBe(
@@ -623,7 +624,7 @@ describe("views, collections, and lookups", () => {
   });
 
   it("leaves the status filter alone under --all", async () => {
-    const incomplete = fixtureModel().projects({ status: statusOpen }).length;
+    const incomplete = fixtureModel().projects({ status: "incomplete" }).length;
     expect(envelope((await cli("projects", "--all", "--json")).stdout).total).toBe(incomplete);
   });
 
@@ -731,22 +732,14 @@ describe("the list pipeline", () => {
   });
 
   it.each<[string, Item, string]>([
-    [
-      "a to-do under a heading",
-      todoIn({ projectTitle: "Launch", headingTitle: "Docs" }),
-      "@Launch / Docs",
-    ],
-    ["a to-do in a project", todoIn({ projectTitle: "Launch" }), "@Launch"],
-    ["a to-do in an area", todoIn({ areaTitle: "Work" }), "@Work"],
-    [
-      "a to-do in a project of an area",
-      todoIn({ projectTitle: "Launch", areaTitle: "Work" }),
-      "@Launch",
-    ],
-    ["a heading without its project", todoIn({ headingTitle: "Docs" }), ""],
+    ["a to-do under a heading", todoIn({ project: "Launch", heading: "Docs" }), "@Launch / Docs"],
+    ["a to-do in a project", todoIn({ project: "Launch" }), "@Launch"],
+    ["a to-do in an area", todoIn({ area: "Work" }), "@Work"],
+    ["a to-do in a project of an area", todoIn({ project: "Launch", area: "Work" }), "@Launch"],
+    ["a heading without its project", todoIn({ heading: "Docs" }), ""],
     ["a to-do on its own", todoIn({}), ""],
     ["a project in an area", projectIn("Work"), "@Work"],
-    ["a project on its own", projectIn(""), ""],
+    ["a project on its own", projectIn(), ""],
   ])("renders the container of %s", (_name, item, want) => {
     expect(containerOf(item)).toBe(want);
   });

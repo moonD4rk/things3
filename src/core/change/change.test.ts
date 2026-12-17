@@ -111,7 +111,7 @@ describe("unchanged writes", () => {
     expect(scheduleUnchanged(item(todoSomeday), { when: { kind: "someday" } }, today)).toBe(true);
     expect(scheduleUnchanged(item(todoSomeday), { when: { kind: "anytime" } }, today)).toBe(false);
     // A project's This Evening bucket is not read, so today is never known to hold for it.
-    const scheduledToday = { ...item(projectInArea1), start: 1, startDate: today };
+    const scheduledToday: Item = { ...item(projectInArea1), start: "anytime", startDate: today };
     expect(scheduleUnchanged(scheduledToday, { when: { kind: "day", day: today } }, today)).toBe(
       false,
     );

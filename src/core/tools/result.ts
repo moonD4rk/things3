@@ -1,4 +1,5 @@
-import { AmbiguousError, matchTitle, matchUuid, NotFoundError } from "../resolve/resolve.ts";
+import type { Ref } from "../readmodel/model.ts";
+import { AmbiguousError, NotFoundError } from "../resolve/resolve.ts";
 
 /** The machine-readable vocabulary a model corrects itself against. */
 export type ErrorCode = "invalid_input" | "not_found" | "ambiguous" | "execution_failed";
@@ -16,12 +17,6 @@ export interface ToolError {
   readonly message: string;
   readonly hint?: string;
   readonly candidates?: readonly Candidate[];
-}
-
-/** An inline reference to a related project, area, or heading. */
-export interface Ref {
-  readonly uuid: string;
-  readonly title: string;
 }
 
 /** One checklist line of a to-do. */
@@ -137,9 +132,9 @@ export function resolutionError(query: string, error: unknown): ToolError {
       message: `${JSON.stringify(query)} matches ${error.matches.length} items`,
       hint: "retry with one of the candidate UUIDs, or a 4+ character prefix",
       candidates: error.matches.slice(0, maxCandidates).map((match) => ({
-        uuid: matchUuid(match),
-        type: match.kind,
-        title: matchTitle(match),
+        uuid: match.uuid,
+        type: match.type,
+        title: match.title,
       })),
     };
   }

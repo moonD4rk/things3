@@ -9,23 +9,20 @@ import {
 } from "../../../core/change/change.ts";
 import type { CalendarDay } from "../../../core/readmodel/calendar.ts";
 import { splitDay } from "../../../core/readmodel/calendar.ts";
-import { statusCanceled, statusCompleted, statusOpen } from "../../../core/readmodel/model.ts";
-import type { Item } from "../../../core/readmodel/model.ts";
+import { isStatus } from "../../../core/readmodel/model.ts";
+import type { Item, Status } from "../../../core/readmodel/model.ts";
 import type { ReadModel } from "../../../core/readmodel/store.ts";
 import { view } from "../../../core/readmodel/views.ts";
 import type { ViewName } from "../../../core/readmodel/views.ts";
 import {
   AmbiguousError,
   equalFold,
-  matchTitle,
-  matchUuid,
   NotFoundError,
   ReadOnlyError,
   resolve,
   resolveArea,
   resolveOne,
 } from "../../../core/resolve/resolve.ts";
-import type { Match } from "../../../core/resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../../../core/scheme/url.ts";
 import { unconfirmedMessage } from "../../../core/scheme/writer.ts";
 import { areaOutput, itemOutput, tagOutput } from "../../../core/tools/convert.ts";
@@ -277,9 +274,11 @@ function groupByUpcomingDay(page: readonly Item[]): ItemGroup[] {
 
 function groupByContainer(page: readonly Item[]): ItemGroup[] {
   return groupBy(page, (item) => {
-    if (item.type === "todo" && item.projectTitle !== "") return item.projectTitle;
-    if (item.type === "todo" && item.areaTitle !== "") return item.areaTitle;
-    return "No Project";
+    if (item.type !== "todo") return "No Project";
+    const project = item.project?.title ?? "";
+    const area = item.area?.title ?? "";
+    if (project !== "") return project;
+    return area === "" ? "No Project" : area;
   });
 }
 
@@ -366,13 +365,6 @@ function viewCommand(spec: ViewSpec): Command<Call> {
   };
 }
 
-const projectStatuses = new Map<string, number | undefined>([
-  ["incomplete", statusOpen],
-  ["completed", statusCompleted],
-  ["canceled", statusCanceled],
-  ["any", undefined],
-]);
-
 const collectionCommands: readonly Command<Call>[] = [
   {
     name: "projects",
@@ -396,13 +388,7 @@ const collectionCommands: readonly Command<Call>[] = [
       },
     ],
     run: async (call) => {
-      const name = call.flags.string("status") ?? "incomplete";
-      if (!projectStatuses.has(name)) {
-        throw new UsageError(
-          `invalid --status ${JSON.stringify(name)}: use incomplete, completed, canceled, or any`,
-        );
-      }
-      const status = projectStatuses.get(name);
+      const status = projectStatus(call.flags.string("status") ?? "incomplete");
       const { model } = await call.backend();
       const areaQuery = call.flags.string("area");
       const area =
@@ -442,16 +428,18 @@ const collectionCommands: readonly Command<Call>[] = [
   },
 ];
 
-function itemOf(match: Match): Item | undefined {
-  if (match.kind === "todo") return match.todo;
-  if (match.kind === "project") return match.project;
-  return undefined;
+function projectStatus(name: string): Status | undefined {
+  if (name === "any") return undefined;
+  if (isStatus(name)) return name;
+  throw new UsageError(
+    `invalid --status ${JSON.stringify(name)}: use incomplete, completed, canceled, or any`,
+  );
 }
 
 async function show(call: Call): Promise<void> {
   const query = call.args[0] ?? "";
   const { model } = await call.backend();
-  const items = resolve(model, query).flatMap((match) => itemOf(match) ?? []);
+  const items = resolve(model, query);
   const [only] = items;
   if (only === undefined) throw notFoundError(query);
   if (items.length > 1) {
@@ -463,7 +451,7 @@ async function show(call: Call): Promise<void> {
     // The to-dos of a trashed project are hidden from every live query.
     const todos = model.todos({
       project: only.uuid,
-      status: statusOpen,
+      status: "incomplete",
       ...(only.trashed ? { trash: "any" } : {}),
     });
     if (call.format !== "text") {
@@ -985,10 +973,9 @@ async function openCommand(call: Call): Promise<void> {
     message = name;
   } else {
     const { model } = await call.backend();
-    const match = resolveOne(model, query ?? "", "open");
-    url = showUrl(matchUuid(match));
-    message = matchTitle(match);
-    item = itemOf(match);
+    item = resolveOne(model, query ?? "", "open");
+    url = showUrl(item.uuid);
+    message = item.title;
   }
   const dryRun = call.flags.boolean("dry-run");
   const opened = dryRun ? false : await (await call.backend()).open(url);
@@ -1089,9 +1076,9 @@ export function candidatesOf(
   error: AmbiguousError,
 ): { uuid: string; type: string; title: string }[] {
   return error.matches.map((match) => ({
-    uuid: shortUuid(matchUuid(match)),
-    type: match.kind,
-    title: matchTitle(match),
+    uuid: shortUuid(match.uuid),
+    type: match.type,
+    title: match.title,
   }));
 }
 

@@ -1,5 +1,5 @@
 import type { Calendar } from "../../../core/readmodel/calendar.ts";
-import { startName, statusName, stoppedAt } from "../../../core/readmodel/model.ts";
+import { stoppedAt } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { repeatText } from "../../../core/readmodel/repeat.ts";
 
@@ -31,14 +31,13 @@ function statusMark(item: Item): string {
   return item.type === "project" ? `(${statusFill(item.status)})` : checkbox(item.status);
 }
 
-function checkbox(status: number): string {
+function checkbox(status: Item["status"]): string {
   return `[${statusFill(status)}]`;
 }
 
-function statusFill(status: number): string {
-  const name = statusName(status);
-  if (name === "completed") return "x";
-  if (name === "canceled") return "-";
+function statusFill(status: Item["status"]): string {
+  if (status === "completed") return "x";
+  if (status === "canceled") return "-";
   return " ";
 }
 
@@ -52,11 +51,11 @@ function relevantDate(item: Item, calendar: Calendar): string {
 
 /** The "@Project / Heading" or "@Area" segment of a row, or "" for an item on its own. */
 export function containerOf(item: Item): string {
-  if (item.type === "project" || item.projectTitle === "") {
-    return item.areaTitle === "" ? "" : `@${item.areaTitle}`;
-  }
-  if (item.headingTitle === "") return `@${item.projectTitle}`;
-  return `@${item.projectTitle} / ${item.headingTitle}`;
+  const area = item.area?.title ?? "";
+  const project = item.type === "todo" ? (item.project?.title ?? "") : "";
+  if (project === "") return area === "" ? "" : `@${area}`;
+  const heading = item.type === "todo" ? (item.heading?.title ?? "") : "";
+  return heading === "" ? `@${project}` : `@${project} / ${heading}`;
 }
 
 function tagText(tags: readonly string[]): string {
@@ -74,9 +73,12 @@ function repeatMarker(item: Item): string {
 /** Renders one to-do in full, as show prints it. */
 export function todoDetail(todo: Todo, calendar: Calendar): string {
   const lines = [...headLines(todo)];
-  if (todo.projectTitle !== "") lines.push(`Project:  ${todo.projectTitle}`);
-  if (todo.areaTitle !== "") lines.push(`Area:     ${todo.areaTitle}`);
-  if (todo.headingTitle !== "") lines.push(`Heading:  ${todo.headingTitle}`);
+  const project = todo.project?.title ?? "";
+  const area = todo.area?.title ?? "";
+  const heading = todo.heading?.title ?? "";
+  if (project !== "") lines.push(`Project:  ${project}`);
+  if (area !== "") lines.push(`Area:     ${area}`);
+  if (heading !== "") lines.push(`Heading:  ${heading}`);
   lines.push(...tailLines(todo, calendar));
   if (todo.checklist.length > 0) {
     lines.push(
@@ -91,7 +93,8 @@ export function todoDetail(todo: Todo, calendar: Calendar): string {
 /** Renders one project in full, as show prints it. */
 export function projectDetail(project: Project, calendar: Calendar): string {
   const lines = [...headLines(project)];
-  if (project.areaTitle !== "") lines.push(`Area:     ${project.areaTitle}`);
+  const area = project.area?.title ?? "";
+  if (area !== "") lines.push(`Area:     ${area}`);
   lines.push(...tailLines(project, calendar));
   return `${lines.join("\n")}\n`;
 }
@@ -100,8 +103,8 @@ function headLines(item: Item): string[] {
   const lines = [
     `Title:    ${item.title}`,
     `UUID:     ${item.uuid}`,
-    `Status:   ${statusName(item.status)}`,
-    `Start:    ${startName(item.start)}`,
+    `Status:   ${item.status}`,
+    `Start:    ${item.start}`,
   ];
   if (item.trashed) lines.push("Trashed:  yes");
   if (item.repeating) {

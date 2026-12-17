@@ -1,17 +1,9 @@
 import type { Backend } from "../backend.ts";
-import { statusCanceled, statusCompleted, statusOpen } from "../readmodel/model.ts";
-import type { Item, Project, Todo } from "../readmodel/model.ts";
+import { isStatus } from "../readmodel/model.ts";
+import type { Item, Project, Status, Todo } from "../readmodel/model.ts";
 import { view } from "../readmodel/views.ts";
 import type { ViewName } from "../readmodel/views.ts";
-import {
-  equalFold,
-  matchTitle,
-  matchUuid,
-  resolveArea,
-  resolveOne,
-  resolveProject,
-} from "../resolve/resolve.ts";
-import type { Match } from "../resolve/resolve.ts";
+import { equalFold, resolveArea, resolveOne, resolveProject } from "../resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../scheme/url.ts";
 import type { ListName } from "../scheme/url.ts";
 import { areaOutput, headingRef, itemOutput, shortenNotes, tagOutput } from "./convert.ts";
@@ -87,8 +79,8 @@ export function listTodos(context: ToolContext, input: ListTodosInput): PageResu
     if (days < 0) return pageError(invalidInput("days must be zero or positive"));
   }
   const { model } = context.backend;
-  let project = "";
-  let area = "";
+  let project: string | undefined;
+  let area: string | undefined;
   if (nonEmpty(input.project)) {
     const query = input.project;
     const resolved = attempt(query, () => resolveProject(model, query));
@@ -103,8 +95,8 @@ export function listTodos(context: ToolContext, input: ListTodosInput): PageResu
   }
   let items = view(model, input.view, days).filter(
     (item) =>
-      (project === "" || (item.type === "todo" && item.projectUuid === project)) &&
-      (area === "" || item.areaUuid === area),
+      (project === undefined || (item.type === "todo" && item.project?.uuid === project)) &&
+      (area === undefined || item.area?.uuid === area),
   );
   if (nonEmpty(input.tag)) items = tagged(items, input.tag);
   const calendar = model.calendar;
@@ -182,12 +174,12 @@ export function get(context: ToolContext, input: GetInput): GetResult {
   const resolved = attempt(input.id, () => resolveOne(model, input.id, "open"));
   if ("error" in resolved) return { success: false, error: resolved.error };
   const match = resolved.value;
-  if (match.kind === "project") {
-    const project = match.project;
+  if (match.type === "project") {
+    const project = match;
     // The to-dos of a trashed project are hidden from every live query.
     const todos = model.todos({
       project: project.uuid,
-      status: statusOpen,
+      status: "incomplete",
       ...(project.trashed ? { trash: "any" } : {}),
     });
     const headings = model.headings({ project: project.uuid });
@@ -200,7 +192,7 @@ export function get(context: ToolContext, input: GetInput): GetResult {
     };
   }
   const [todo] = model.todos(
-    { uuid: matchUuid(match), trash: "any", templates: "any", limit: 1 },
+    { uuid: match.uuid, trash: "any", templates: "any", limit: 1 },
     { checklist: true },
   );
   if (todo === undefined) return { success: false, error: notFound(input.id) };
@@ -230,9 +222,9 @@ export async function open(context: ToolContext, input: OpenInput): Promise<Open
     const target = input.target ?? "";
     const resolved = attempt(target, () => resolveOne(context.backend.model, target, "open"));
     if ("error" in resolved) return { success: false, verified: false, error: resolved.error };
-    url = showUrl(matchUuid(resolved.value));
-    message = matchTitle(resolved.value);
-    item = matchOutput(resolved.value, context);
+    url = showUrl(resolved.value.uuid);
+    message = resolved.value.title;
+    item = itemOutput(resolved.value, context.backend.model.calendar);
   }
   let opened: boolean;
   try {
@@ -250,18 +242,8 @@ export async function open(context: ToolContext, input: OpenInput): Promise<Open
   };
 }
 
-function matchOutput(match: Match, context: ToolContext): ItemOutput | undefined {
-  const calendar = context.backend.model.calendar;
-  if (match.kind === "todo") return itemOutput(match.todo, calendar);
-  if (match.kind === "project") return itemOutput(match.project, calendar);
-  return undefined;
-}
-
-function statusFilter(status: string): number | undefined {
-  if (status === "incomplete") return statusOpen;
-  if (status === "completed") return statusCompleted;
-  if (status === "canceled") return statusCanceled;
-  return undefined;
+function statusFilter(status: string): Status | undefined {
+  return isStatus(status) ? status : undefined;
 }
 
 function tagged<T extends { readonly tags: readonly string[] }>(

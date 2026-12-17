@@ -1,15 +1,7 @@
 import { addDays } from "./calendar.ts";
 import type { CalendarDay } from "./calendar.ts";
 import type { TaskFilter } from "./filter.ts";
-import {
-  projectType,
-  startAnytime,
-  startInbox,
-  startSomeday,
-  statusOpen,
-  todoType,
-} from "./model.ts";
-import type { Item } from "./model.ts";
+import type { Item, TaskType } from "./model.ts";
 import type { ReadModel } from "./store.ts";
 
 /** A sidebar list as the tools accept it. */
@@ -35,15 +27,15 @@ export const viewNames: readonly ViewName[] = [
   "trash",
 ];
 
-const todosAndProjects = [todoType, projectType];
+const todosAndProjects: readonly TaskType[] = ["todo", "project"];
 
-function open(types: readonly number[]): TaskFilter {
-  return { types, status: statusOpen };
+function open(types: readonly TaskType[]): TaskFilter {
+  return { types, status: "incomplete" };
 }
 
 /** Lists the open to-dos in the Inbox. */
 export function inbox(model: ReadModel): Item[] {
-  return model.items({ ...open([todoType]), start: startInbox });
+  return model.items({ ...open(["todo"]), start: "inbox" });
 }
 
 /** Lists Today as the app does: the This Evening section after the rest, each in Today order. */
@@ -62,18 +54,18 @@ export function upcoming(model: ReadModel): Item[] {
 
 /** Lists the open to-dos that can be acted on now, leaving out those of Someday projects. */
 export function anytime(model: ReadModel): Item[] {
-  return model.items({ ...open([todoType]), start: startAnytime, containerNotSomeday: true });
+  return model.items({ ...open(["todo"]), start: "anytime", containerNotSomeday: true });
 }
 
 /** Lists the undated Someday to-dos outside projects, then the Someday projects. */
 export function someday(model: ReadModel): Item[] {
   const todos: TaskFilter = {
-    ...open([todoType]),
-    start: startSomeday,
+    ...open(["todo"]),
+    start: "someday",
     startDate: { exists: false },
     hasProject: false,
   };
-  return model.items(todos, { ...todos, types: [projectType] });
+  return model.items(todos, { ...todos, types: ["project"] });
 }
 
 /** Lists closed items newest first, after since when it is set, leaving out those of closed projects. */

@@ -4,11 +4,10 @@ import {
   editUnchanged,
   moveUnchanged,
   scheduleUnchanged,
-  statusCode,
   statusUnchanged,
 } from "../change/change.ts";
-import type { Destination, Edit, NewProject, NewTodo, Schedule, Status } from "../change/change.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Destination, Edit, NewProject, NewTodo, Schedule } from "../change/change.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import { textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
@@ -58,7 +57,7 @@ export class SchemeWriter implements Writer {
     const url = completeUrl(target, status, token);
     if (this.#previewing()) return { verified: false, url };
     if (statusUnchanged(target, status)) return unchanged(target);
-    return this.#send(url, () => confirmStatus(model, target, statusCode(status), confirm));
+    return this.#send(url, () => confirmStatus(model, target, status, confirm));
   }
 
   async schedule(target: Item, schedule: Schedule): Promise<WriteOutcome> {

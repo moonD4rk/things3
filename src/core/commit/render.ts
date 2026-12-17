@@ -8,7 +8,6 @@ import {
   notesTooLong,
   reminderNeedsDate,
   reminderNeedsScheduledDay,
-  statusCode,
   titleTooLong,
   titleWithNewline,
   tooManyChecklistItems,
@@ -19,20 +18,13 @@ import type {
   NewProject,
   NewTodo,
   Schedule,
-  Status,
   TimeOfDay,
   When,
 } from "../change/change.ts";
 import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import type { CalendarDay } from "../readmodel/calendar.ts";
-import {
-  projectType,
-  startAnytime,
-  startInbox,
-  startSomeday,
-  todoType,
-} from "../readmodel/model.ts";
-import type { Item } from "../readmodel/model.ts";
+import { startCodes, statusCodes, typeCodes } from "../readmodel/codes.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import { indexStep } from "./facts.ts";
 import type { Place, ReplicaFacts } from "./facts.ts";
 import {
@@ -78,13 +70,17 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   const place = placeOf(todo);
   const start =
     when === undefined
-      ? { start: place === undefined ? startInbox : startAnytime, startDay: null, evening: false }
+      ? {
+          start: place === undefined ? startCodes.inbox : startCodes.anytime,
+          startDay: null,
+          evening: false,
+        }
       : startOf(when, context.today);
   const body = new CommitBuilder();
   const id = body.add(
     context.newId(),
     newTask({
-      type: todoType,
+      type: typeCodes.todo,
       title: todo.title,
       notes: todo.notes ?? "",
       ...start,
@@ -118,11 +114,11 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
   const id = body.add(
     context.newId(),
     newTask({
-      type: projectType,
+      type: typeCodes.project,
       title: project.title,
       notes: project.notes ?? "",
       ...(when === undefined
-        ? { start: startAnytime, startDay: null, evening: false }
+        ? { start: startCodes.anytime, startDay: null, evening: false }
         : startOf(when, context.today)),
       deadline: dayOrNull(project.deadline),
       reminder: project.reminder === undefined ? null : wireTime(project.reminder),
@@ -136,10 +132,10 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
     body.add(
       context.newId(),
       newTask({
-        type: todoType,
+        type: typeCodes.todo,
         title,
         notes: "",
-        start: startAnytime,
+        start: startCodes.anytime,
         startDay: null,
         evening: false,
         deadline: null,
@@ -169,10 +165,10 @@ export function renderComplete(context: RenderContext, item: Item, status: Statu
       );
     }
     for (const heading of context.facts.openHeadings(item.uuid)) {
-      body.add(heading, modifyTask({ ss: statusCode("completed"), sp: stopped }, context.now));
+      body.add(heading, modifyTask({ ss: statusCodes.completed, sp: stopped }, context.now));
     }
   }
-  body.add(item.uuid, modifyTask({ ss: statusCode(status), sp: stopped }, context.now));
+  body.add(item.uuid, modifyTask({ ss: statusCodes[status], sp: stopped }, context.now));
   return { body: body.build(), item: item.uuid };
 }
 
@@ -197,7 +193,7 @@ export function renderMove(context: RenderContext, item: Item, destination: Dest
       ix: facts.projectIndex(destination.uuid),
     });
   }
-  const triage = item.start === startInbox ? { st: startAnytime } : {};
+  const triage = item.start === "inbox" ? { st: startCodes.anytime } : {};
   const ix = facts.todoIndex({ kind: destination.kind, uuid: destination.uuid });
   return modifying(
     context,
@@ -331,13 +327,13 @@ function checkReminderDay(when: When, reminder: TimeOfDay | undefined): When {
 
 // A later day waits in Someday until it comes, as the app files it; today or an earlier day is in Today.
 function startOf(when: When, today: CalendarDay): Start {
-  if (when.kind === "anytime") return { start: startAnytime, startDay: null, evening: false };
-  if (when.kind === "someday") return { start: startSomeday, startDay: null, evening: false };
+  if (when.kind === "anytime") return { start: startCodes.anytime, startDay: null, evening: false };
+  if (when.kind === "someday") return { start: startCodes.someday, startDay: null, evening: false };
   if (when.kind === "evening") {
-    return { start: startAnytime, startDay: wireDay(today), evening: true };
+    return { start: startCodes.anytime, startDay: wireDay(today), evening: true };
   }
   return {
-    start: when.day > today ? startSomeday : startAnytime,
+    start: when.day > today ? startCodes.someday : startCodes.anytime,
     startDay: wireDay(when.day),
     evening: false,
   };

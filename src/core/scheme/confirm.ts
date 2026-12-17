@@ -1,6 +1,6 @@
 import type { Clock } from "../clock.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import { equalFold } from "../resolve/resolve.ts";
 
@@ -78,7 +78,7 @@ export async function confirmAdded(
 export async function confirmStatus(
   model: ReadModel,
   item: Item,
-  status: number,
+  status: Status,
   options: ConfirmOptions,
 ): Promise<Confirmation> {
   const outcome = await poll(options, () => {

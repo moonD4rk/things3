@@ -1,8 +1,8 @@
 import type { Calendar } from "../readmodel/calendar.ts";
-import { startName, statusName, stoppedAt } from "../readmodel/model.ts";
-import type { Area, Heading, Item, Tag } from "../readmodel/model.ts";
+import { stoppedAt } from "../readmodel/model.ts";
+import type { Area, Heading, Item, Ref, Tag } from "../readmodel/model.ts";
 import { repeatText } from "../readmodel/repeat.ts";
-import type { AreaOutput, ItemOutput, Ref, TagOutput } from "./result.ts";
+import type { AreaOutput, ItemOutput, TagOutput } from "./result.ts";
 
 const notesLimit = 200;
 
@@ -14,16 +14,12 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
     type: item.type,
     uuid: item.uuid,
     title: item.title,
-    status: statusName(item.status),
-    start: startName(item.start),
+    status: item.status,
+    start: item.start,
     ...(item.notes === "" ? {} : { notes: item.notes }),
-    ...(todo && todo.projectUuid !== ""
-      ? { project: { uuid: todo.projectUuid, title: todo.projectTitle } }
-      : {}),
-    ...(item.areaUuid === "" ? {} : { area: { uuid: item.areaUuid, title: item.areaTitle } }),
-    ...(todo && todo.headingUuid !== ""
-      ? { heading: { uuid: todo.headingUuid, title: todo.headingTitle } }
-      : {}),
+    ...(todo?.project === undefined ? {} : { project: refOutput(todo.project) }),
+    ...(item.area === undefined ? {} : { area: refOutput(item.area) }),
+    ...(todo?.heading === undefined ? {} : { heading: refOutput(todo.heading) }),
     ...(item.tags.length === 0 ? {} : { tags: item.tags }),
     ...(item.startDate === undefined ? {} : { when: item.startDate }),
     ...(item.deadline === undefined ? {} : { deadline: item.deadline }),
@@ -33,7 +29,7 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
           checklist: todo.checklist.map((line) => ({
             uuid: line.uuid,
             title: line.title,
-            status: statusName(line.status),
+            status: line.status,
           })),
         }
       : {}),
@@ -69,11 +65,15 @@ export function tagOutput(tag: Tag): TagOutput {
   return {
     uuid: tag.uuid,
     title: tag.title,
-    ...(tag.shortcut === "" ? {} : { shortcut: tag.shortcut }),
+    ...(tag.shortcut === undefined ? {} : { shortcut: tag.shortcut }),
   };
 }
 
 /** Converts a heading to an inline reference. */
 export function headingRef(heading: Heading): Ref {
-  return { uuid: heading.uuid, title: heading.title };
+  return refOutput(heading);
+}
+
+function refOutput(ref: Ref): Ref {
+  return { uuid: ref.uuid, title: ref.title };
 }

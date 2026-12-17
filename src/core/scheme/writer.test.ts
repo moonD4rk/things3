@@ -3,7 +3,6 @@ import { fixtureCopy } from "../../runtime/node/fixture.ts";
 import type { FixtureCopy } from "../../runtime/node/fixture.ts";
 import { unchangedMessage } from "../backend.ts";
 import { Calendar } from "../readmodel/calendar.ts";
-import { statusCompleted } from "../readmodel/model.ts";
 import { ReadModel } from "../readmodel/store.ts";
 import { resolveTarget } from "../resolve/resolve.ts";
 import { poll } from "./confirm.ts";
@@ -74,7 +73,7 @@ describe("confirming a write in the database", () => {
     }, steppedConfirm(2000));
     const outcome = await w.complete(resolveTarget(model, todoAnytime, "open"), "completed");
     expect(outcome.verified).toBe(true);
-    expect(outcome.item?.status).toBe(statusCompleted);
+    expect(outcome.item?.status).toBe("completed");
   });
 
   it("confirms an edit by an advanced modification date or a changed checklist", async () => {

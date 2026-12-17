@@ -17,8 +17,9 @@ import { readAuthToken, SchemeWriter } from "../../../core/scheme/writer.ts";
 import { fixtureCopy } from "../fixture.ts";
 import type { FixtureCopy } from "../fixture.ts";
 import { runCli } from "./cli.ts";
-import { commands, globalFlags } from "./commands.ts";
-import type { Call, Environment, Selection, ServeOptions } from "./commands.ts";
+import { commands } from "./commands.ts";
+import { globalFlags } from "./context.ts";
+import type { Call, Environment, Selection, ServeOptions } from "./context.ts";
 import { defaultPageSize } from "./list.ts";
 import type { Command } from "./parse.ts";
 import { UsageError } from "./parse.ts";
@@ -1343,10 +1344,8 @@ describe("the mcp command", () => {
     const own = ["read-only", "log-level", "max-limit"];
     expect(mcp?.group).toBe("Actions");
     expect(mcp?.examples?.length).toBeGreaterThan(0);
-    expect(own.filter((name) => mcp?.flags?.some((flag) => flag.name === name) !== true)).toEqual(
-      [],
-    );
-    expect(globalFlags.filter((flag) => own.includes(flag.name))).toEqual([]);
+    expect(own.filter((name) => !Object.hasOwn(mcp?.flags ?? {}, name))).toEqual([]);
+    expect(Object.keys(globalFlags).filter((name) => own.includes(name))).toEqual([]);
     expect((await cli("inbox", "--read-only")).code).toBe(1);
   });
 

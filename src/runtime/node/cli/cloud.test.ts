@@ -9,7 +9,7 @@ import { create, FakeThingsCloud, fullText } from "../../../core/testing/fake-cl
 import type { WireChange } from "../../../core/testing/fake-cloud.ts";
 import { NodeSqlDatabase } from "../sqlite.ts";
 import { runCli } from "./cli.ts";
-import type { Environment } from "./commands.ts";
+import type { Environment } from "./context.ts";
 
 const now = Date.parse("2026-12-17T12:00:00Z");
 

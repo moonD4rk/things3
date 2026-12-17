@@ -8,9 +8,8 @@ export class UsageError extends Error {
 /** How a flag takes its value: not at all, once, repeatedly, or as a whole number. */
 export type FlagKind = "boolean" | "string" | "strings" | "integer";
 
-/** One option of a command. */
+/** One option of a command; its key among the command's flags is its name. */
 export interface Flag {
-  readonly name: string;
   readonly short?: string;
   readonly kind: FlagKind;
   readonly usage: string;
@@ -20,6 +19,37 @@ export interface Flag {
   readonly fallback?: number | string;
   /** What shell completion offers as the value: file paths or a fixed list of words. */
   readonly completes?: "path" | readonly string[];
+}
+
+/** The options of a command by name, in help order. */
+export type Flags = Readonly<Record<string, Flag>>;
+
+/** An option with its name. */
+export interface NamedFlag extends Flag {
+  readonly name: string;
+}
+
+/** Lists the options of a command in help order. */
+export function flagList(flags: Flags | undefined): NamedFlag[] {
+  return Object.entries(flags ?? {}).map(([name, flag]) => Object.assign({ name }, flag));
+}
+
+type NamesOf<F extends Flags, K extends FlagKind> = {
+  readonly [N in keyof F & string]: F[N]["kind"] extends K ? N : never;
+}[keyof F & string];
+
+/** The flags of a command line, read by the names and kinds a command declares. */
+export interface FlagReader<F extends Flags> {
+  /** Whether the flag was given at all. */
+  has(name: keyof F & string): boolean;
+  /** The flag's value, as given. */
+  string(name: NamesOf<F, "string">): string | undefined;
+  /** Whether a switch was given. */
+  boolean(name: NamesOf<F, "boolean">): boolean;
+  /** The non-empty values of a repeatable flag, in order. */
+  strings(name: NamesOf<F, "strings">): readonly string[];
+  /** A whole-number flag's value. */
+  integer(name: NamesOf<F, "integer">): number | undefined;
 }
 
 /** A heading of the root help. */
@@ -38,7 +68,7 @@ export interface Command<Call> {
   readonly group?: Group;
   readonly examples?: readonly string[];
   readonly args: readonly [min: number, max: number];
-  readonly flags?: readonly Flag[];
+  readonly flags?: Flags;
   /** Sets of flags of which at most one may be given. */
   readonly exclusive?: readonly (readonly string[])[];
   readonly required?: readonly string[];
@@ -46,8 +76,8 @@ export interface Command<Call> {
   readonly run: (call: Call) => Promise<void>;
 }
 
-/** The flags given on one command line. */
-export class FlagValues {
+/** The flags given on one command line, by any name. */
+export class FlagValues implements FlagReader<Flags> {
   readonly #values = new Map<string, string>();
   readonly #lists = new Map<string, string[]>();
   readonly #switches = new Set<string>();
@@ -79,7 +109,7 @@ export class FlagValues {
   }
 
   /** Records one occurrence of a flag; a later value of a single-valued flag replaces an earlier one. */
-  add(flag: Flag, value: string | undefined): void {
+  add(flag: NamedFlag, value: string | undefined): void {
     if (flag.kind === "boolean") this.#switches.add(flag.name);
     else if (flag.kind === "strings") {
       this.#lists.set(flag.name, [...(this.#lists.get(flag.name) ?? []), value ?? ""]);
@@ -99,7 +129,7 @@ export interface Parsed<Call> {
 /** Matches a command line to a command of root and checks its arguments and flags. */
 export function parse<Call>(
   root: Command<Call>,
-  globals: readonly Flag[],
+  globals: Flags,
   argv: readonly string[],
 ): Parsed<Call> {
   const path = [root];
@@ -114,7 +144,7 @@ export function parse<Call>(
     command = step.command;
     path.push(command);
   }
-  const known = [...globals, ...(command.flags ?? [])];
+  const known = [...flagList(globals), ...flagList(command.flags)];
   const flags = new FlagValues();
   const positionals: string[] = [];
   for (const token of tokensOf(args, known)) {
@@ -133,12 +163,13 @@ export function parse<Call>(
 }
 
 /** The switches among flags that a command line turns on, read leniently so it works before parsing. */
-export function switchesOf(argv: readonly string[], flags: readonly Flag[]): Set<string> {
+export function switchesOf(argv: readonly string[], flags: Flags): Set<string> {
+  const known = flagList(flags);
   const switches = new Set(
-    flags.filter((flag) => flag.kind === "boolean").map((flag) => flag.name),
+    known.filter((flag) => flag.kind === "boolean").map((flag) => flag.name),
   );
   return new Set(
-    tokensOf(argv, flags).flatMap((token) =>
+    tokensOf(argv, known).flatMap((token) =>
       token.kind === "option" && token.value === undefined && switches.has(token.name)
         ? [token.name]
         : [],
@@ -166,7 +197,7 @@ interface OptionConfig {
   multiple?: boolean;
 }
 
-function tokensOf(args: readonly string[], flags: readonly Flag[]) {
+function tokensOf(args: readonly string[], flags: readonly NamedFlag[]) {
   const options: Record<string, OptionConfig> = Object.fromEntries(
     flags.map((flag) => [
       flag.name,
@@ -190,9 +221,9 @@ function tokensOf(args: readonly string[], flags: readonly Flag[]) {
 function subcommandOf<Call>(
   command: Command<Call>,
   args: readonly string[],
-  globals: readonly Flag[],
+  globals: Flags,
 ): { command: Command<Call>; index: number } | undefined {
-  const first = tokensOf(args, [...globals, ...(command.flags ?? [])]).find(
+  const first = tokensOf(args, [...flagList(globals), ...flagList(command.flags)]).find(
     (token) => token.kind !== "option",
   );
   if (first?.kind !== "positional") return undefined;
@@ -200,7 +231,7 @@ function subcommandOf<Call>(
   return next === undefined ? undefined : { command: next, index: first.index };
 }
 
-function valueOf(flag: Flag, written: string, value: string | undefined): string | undefined {
+function valueOf(flag: NamedFlag, written: string, value: string | undefined): string | undefined {
   if (flag.kind === "boolean") {
     if (value !== undefined) throw new UsageError(`${written} takes no value`);
     return undefined;
@@ -249,7 +280,7 @@ function argumentNoun(count: number): string {
   return count === 1 ? "argument" : "arguments";
 }
 
-function unknownOption(written: string, flags: readonly Flag[]): UsageError {
+function unknownOption(written: string, flags: readonly NamedFlag[]): UsageError {
   const close = written.startsWith("--")
     ? flags.map((flag) => `--${flag.name}`).filter((name) => resembles(written, name))
     : [];
@@ -284,7 +315,7 @@ function editDistance(a: string, b: string): number {
   return previous[b.length] ?? 0;
 }
 
-function optionLabel(flag: Flag): string {
+function optionLabel(flag: NamedFlag): string {
   return flag.short === undefined ? `--${flag.name}` : `-${flag.short}, --${flag.name}`;
 }
 
@@ -301,7 +332,7 @@ function synopsis<Call>(path: readonly Command<Call>[]): string {
 }
 
 /** Renders the help of the last command of a path. */
-export function helpText<Call>(path: readonly Command<Call>[], globals: readonly Flag[]): string {
+export function helpText<Call>(path: readonly Command<Call>[], globals: Flags): string {
   const command = path.at(-1);
   if (command === undefined) return "";
   const isRoot = path.length === 1;
@@ -324,13 +355,12 @@ export function helpText<Call>(path: readonly Command<Call>[], globals: readonly
   if (command.examples !== undefined && command.examples.length > 0) {
     sections.push(["Examples:", ...command.examples.map((example) => `  ${example}`)]);
   }
+  const own = flagList(command.flags);
   if (isRoot) {
-    sections.push(["Options:", ...flagRows([...globals, ...(command.flags ?? [])])]);
+    sections.push(["Options:", ...flagRows([...flagList(globals), ...own])]);
   } else {
-    if (command.flags !== undefined && command.flags.length > 0) {
-      sections.push(["Options:", ...flagRows(command.flags)]);
-    }
-    sections.push(["Global options:", ...flagRows(globals)]);
+    if (own.length > 0) sections.push(["Options:", ...flagRows(own)]);
+    sections.push(["Global options:", ...flagRows(flagList(globals))]);
   }
   if (children.length > 0) {
     sections.push([`Run "${names} <command> --help" for the options of a command.`]);
@@ -338,7 +368,7 @@ export function helpText<Call>(path: readonly Command<Call>[], globals: readonly
   return `${sections.map((lines) => lines.join("\n")).join("\n\n")}\n`;
 }
 
-function flagRows(flags: readonly Flag[]): string[] {
+function flagRows(flags: readonly NamedFlag[]): string[] {
   const rows = flags.map((flag) => ({
     left: `${flag.short === undefined ? "    " : `-${flag.short}, `}--${flag.name}${
       flag.kind === "boolean" ? "" : ` <${placeholder(flag)}>`
@@ -349,7 +379,7 @@ function flagRows(flags: readonly Flag[]): string[] {
   return rows.map((row) => `  ${row.left.padEnd(width)}  ${row.right}`);
 }
 
-function placeholder(flag: Flag): string {
+function placeholder(flag: NamedFlag): string {
   if (flag.value !== undefined) return flag.value;
   if (flag.kind === "integer") return "n";
   if (flag.completes === "path") return "path";

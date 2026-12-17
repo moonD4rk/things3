@@ -1,9 +1,10 @@
 import type { Backend, WriteMode } from "../../../core/backend.ts";
 import { emptyToUndefined } from "../../../core/text.ts";
 import { version } from "../../../core/version.ts";
-import { checkGlobals, commands, globalFlags } from "./commands.ts";
-import type { Call, Environment, Selection } from "./commands.ts";
+import { commands } from "./commands.ts";
 import { completionScript, shells } from "./completion.ts";
+import { checkGlobals, globalFlags } from "./context.ts";
+import type { Call, Environment, Selection } from "./context.ts";
 import { helpText, parse, switchesOf, unknownCommand, UsageError } from "./parse.ts";
 import type { Command, FlagValues } from "./parse.ts";
 import { errorText, exitCodeOf } from "./render.ts";
@@ -30,9 +31,10 @@ const completionCommand: Command<Call> = {
   ],
   args: [1, 1],
   run: (call) => {
-    const shell = shells.find((name) => name === call.args[0]);
+    const [name = ""] = call.args;
+    const shell = shells.find((candidate) => candidate === name);
     if (shell === undefined) {
-      throw new UsageError(`unsupported shell "${call.args[0] ?? ""}": use bash, zsh, or fish`);
+      throw new UsageError(`unsupported shell "${name}": use bash, zsh, or fish`);
     }
     call.env.stdout(completionScript(shell, tree, globalFlags));
     return Promise.resolve();
@@ -47,7 +49,7 @@ const tree: Command<Call> = {
 URL scheme, or anywhere through Things Cloud. Its commands mirror the app's
 sidebar views and interaction verbs.`,
   args: [0, 0],
-  flags: [{ name: "version", short: "v", kind: "boolean", usage: "show the version" }],
+  flags: { version: { short: "v", kind: "boolean", usage: "show the version" } },
   subcommands: [...commands, completionCommand, helpCommand],
   run: () => Promise.resolve(),
 };

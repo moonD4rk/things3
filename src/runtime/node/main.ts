@@ -17,7 +17,7 @@ import { createServer } from "../../core/tools/server.ts";
 import { version } from "../../core/version.ts";
 import { findDatabase, openAppDatabase } from "./database.ts";
 import { runCli } from "./cli/cli.ts";
-import type { Opened, Selection, ServeOptions } from "./cli/commands.ts";
+import type { Opened, Selection, ServeOptions } from "./cli/context.ts";
 import { UsageError } from "./cli/parse.ts";
 import { leveledLogger } from "./logger.ts";
 import { schemeRunner } from "./scheme.ts";

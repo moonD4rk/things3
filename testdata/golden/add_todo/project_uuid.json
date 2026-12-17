@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "project": "TCozQqXVbB2TJkXXXQj2H9",
+    "title": "Draft"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?list-id=TCozQqXVbB2TJkXXXQj2H9&title=Draft"
+  ]
+}

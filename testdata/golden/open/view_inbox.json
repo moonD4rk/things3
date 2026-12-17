@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "inbox"
+  },
+  "result": {
+    "message": "inbox",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=inbox"
+  ]
+}

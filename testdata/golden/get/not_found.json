@@ -1,0 +1,14 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "zzznope"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"zzznope\""
+    },
+    "success": false
+  },
+  "urls": []
+}

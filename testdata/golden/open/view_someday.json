@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "someday"
+  },
+  "result": {
+    "message": "someday",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=someday"
+  ]
+}

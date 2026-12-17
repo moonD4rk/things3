@@ -1,0 +1,22 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "N1PJHsbjct4mb1bhcs7aHa"
+  },
+  "result": {
+    "item": {
+      "reminder": "12:00",
+      "repeat": "every week after completion",
+      "repeating": true,
+      "start": "someday",
+      "status": "incomplete",
+      "template": true,
+      "title": "Repeating To-Do",
+      "type": "todo",
+      "uuid": "N1PJHsbjct4mb1bhcs7aHa",
+      "when": "2040-01-01"
+    },
+    "success": true
+  },
+  "urls": []
+}

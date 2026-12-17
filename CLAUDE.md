@@ -20,6 +20,7 @@ pnpm run lint         # Oxlint with type-aware rules
 pnpm run format       # Oxfmt
 pnpm run build        # bundle the Worker (wrangler deploy --dry-run)
 pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
+pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
 ```
 
 ## Architecture
@@ -28,7 +29,12 @@ pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
 - `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
 - `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
 - `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
-- `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page.
+- `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page. `CloudBackend` syncs before every tool call.
+- `src/core/readmodel/`: the port of the Go read model: filters to SQL, the eight views of RFC 016, and repeat rules. `src/core/resolve/` resolves ids and titles, and refuses trashed items and repeating series as write targets.
+- `src/core/change/`: a write in terms no backend owns (`NewTodo`, `Schedule`, `Edit`, ...), its parsers and rules, and the checks that a change would leave an item as it is. Each backend's `Writer` renders it.
+- `src/core/scheme/`: the local renderer. `write.ts` builds `things:///` URLs as the Go builders did, `confirm.ts` polls the database for the result, and `SchemeWriter` sends one write at a time.
+- `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with Go's JSON Schemas, and generates the instructions from the backend.
+- `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
 
 Facts that are easy to get wrong:
 
@@ -41,6 +47,11 @@ Facts that are easy to get wrong:
 - A modify of a row the replica does not have is recorded, never turned into a create.
 - Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.
 - The CI job names are required status checks of a Terraform-managed ruleset: rename them only together with it.
+- Durable Object SQL caps a `LIKE` pattern at 50 bytes and a statement at 100 bound parameters: the read model matches with `instr(lower(...))` and chunks tag lookups. Values are always bound.
+- An instant's day comes from `Calendar` in the account's zone, never from SQLite's `localtime`, which is UTC in a Worker.
+- Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `singleFlight`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
+- A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
+- The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` after the lookups of a call, as the Go builders did.
 
 ## Privacy and the Test Account
 
@@ -63,7 +74,9 @@ Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexed
 - Vitest runs two projects: `node` (the core and the Node runtime) and `workers` (the Durable Object inside workerd, through `@cloudflare/vitest-plugin`).
 - fast-check property tests cover the codecs, identifiers, notes, and the sync loop under injected faults: an interrupted sync must end equal to a clean one.
 - `testdata/main.sqlite` is a real Things database. The replica schema is checked against it column by column.
-- Tests never reach Things Cloud. Only the spike does, run by hand with credentials from the environment.
+- `testdata/golden/` holds the Go server's answers over the fixture, generated on `main`; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
+- Each view test names the RFC 016 rule it protects; cases the fixture lacks run on a changed copy (`fixtureCopy`).
+- Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the spike reaches Things Cloud, run by hand with credentials from the environment.
 
 ## Reference
 

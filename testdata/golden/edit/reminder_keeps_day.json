@@ -1,0 +1,15 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "reminder": "09:30",
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=5pUx6PESj3ctFYbgth1PXY&when=2021-03-28%4009%3A30"
+  ]
+}

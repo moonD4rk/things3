@@ -84,7 +84,26 @@ describe("the replica in a Durable Object", () => {
   });
 
   it("serves nothing unless the spike routes are switched on", async () => {
-    const response = await exports.default.fetch("https://example.com/spike/stats");
+    const response = await exports.default.fetch("https://example.com/spike/stats", {
+      headers: { Authorization: "Bearer test-token" },
+    });
     expect(response.status).toBe(404);
+  });
+
+  it("keeps the history key inside the object", async () => {
+    const stub = env.ACCOUNT.getByName("history-key");
+    await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
+      const cloud = cloudWithHistory();
+      await syncReplica({
+        db: new DurableObjectSqlDatabase(state.storage),
+        client: new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" }),
+        credentials: () => ({ email: cloud.email, password: cloud.password }),
+        clock: { now: () => 0 },
+      });
+    });
+    const stats = await stub.stats();
+    expect(stats.state).toMatchObject({ nextIndex: 3, headIndex: 3 });
+    expect(JSON.stringify(stats)).not.toContain("historyKey");
+    expect(JSON.stringify(stats)).not.toContain("history-key-1");
   });
 });

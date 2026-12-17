@@ -1,0 +1,16 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "title": "x",
+    "when": "tdoay"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "things3: unrecognized when value \"tdoay\" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

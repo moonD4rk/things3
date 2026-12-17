@@ -7,6 +7,6 @@
     "bindings": [{ "name": "ACCOUNT", "class_name": "ThingsAccount" }],
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ThingsAccount"] }],
-  "secrets": { "required": ["THINGS_EMAIL", "THINGS_PASSWORD"] },
+  "secrets": { "required": ["THINGS_EMAIL", "THINGS_PASSWORD", "THINGS_MCP_TOKEN"] },
   "observability": { "enabled": true },
 }

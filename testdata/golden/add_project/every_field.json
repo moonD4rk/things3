@@ -1,0 +1,26 @@
+{
+  "tool": "add_project",
+  "arguments": {
+    "area": "Area 2",
+    "deadline": "2025-06-30",
+    "notes": "Q3 launch",
+    "reminder": "08:15",
+    "tags": [
+      "Office"
+    ],
+    "title": "Website",
+    "todos": [
+      "Design",
+      "Build"
+    ],
+    "when": "2025-05-01"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add-project?area-id=3UXZmXt9qNMTWL5iZNyrxj&deadline=2025-06-30&notes=Q3%20launch&tags=Office&title=Website&to-dos=Design%0ABuild&when=2025-05-01%4008%3A15"
+  ]
+}

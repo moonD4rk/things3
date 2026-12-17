@@ -1,0 +1,15 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "nothing to edit; set at least one attribute"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

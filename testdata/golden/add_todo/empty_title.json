@@ -1,0 +1,14 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "title": ""
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?title="
+  ]
+}

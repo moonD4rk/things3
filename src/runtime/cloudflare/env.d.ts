@@ -13,6 +13,8 @@ declare global {
       THINGS_EMAIL?: string;
       THINGS_PASSWORD?: string;
       THINGS_SPIKE?: string;
+      THINGS_TIMEZONE?: string;
+      THINGS_MCP_TOKEN?: string;
     }
   }
 }

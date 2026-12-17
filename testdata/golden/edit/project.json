@@ -1,0 +1,16 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "append_notes": "x",
+    "target": "Project in Area 1",
+    "title": "Renamed"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update-project?append-notes=x&auth-token=vKkylosuSuGwxrz7qcklOw&id=3x1QqJqfvZyhtw8NSdnZqG&title=Renamed"
+  ]
+}

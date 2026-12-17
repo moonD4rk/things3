@@ -1,0 +1,7 @@
+{
+  "tool": "list_todos",
+  "arguments": {},
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: required: missing properties: [\"view\"]",
+  "urls": []
+}

@@ -1,0 +1,26 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "days": 600,
+    "view": "upcoming"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "reminder": "12:34",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "7F4vqUNiTvGKaCUfv5pqYG",
+        "when": "2026-09-17"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 1
+  },
+  "urls": []
+}

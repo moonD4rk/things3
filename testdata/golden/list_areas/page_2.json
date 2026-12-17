@@ -1,0 +1,20 @@
+{
+  "tool": "list_areas",
+  "arguments": {
+    "limit": 1,
+    "page": 2
+  },
+  "result": {
+    "items": [
+      {
+        "title": "Area 2",
+        "uuid": "3UXZmXt9qNMTWL5iZNyrxj"
+      }
+    ],
+    "page": 2,
+    "pages": 3,
+    "success": true,
+    "total": 3
+  },
+  "urls": []
+}

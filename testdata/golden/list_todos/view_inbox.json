@@ -1,0 +1,30 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "view": "inbox"
+  },
+  "result": {
+    "items": [
+      {
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "To-Do in Inbox with Checklist Items",
+        "type": "todo",
+        "uuid": "3Eva4XFof6zWb9iSfYy4ej"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "To-Do in Inbox",
+        "type": "todo",
+        "uuid": "DfYoiXcNLQssk9DkSoJV3Y"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 2
+  },
+  "urls": []
+}

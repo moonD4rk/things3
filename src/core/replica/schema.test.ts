@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
-import { fixturePath } from "../../runtime/node/fixture.ts";
+import { fixtureCopy, fixturePath } from "../../runtime/node/fixture.ts";
 import { entityMappings } from "./mapping.ts";
 import { appTables, ensureReplicaSchema } from "./schema.ts";
 
@@ -49,6 +49,18 @@ describe("replica schema", () => {
       for (const link of links) expect(columns(replica, link.table).has(link.owner)).toBe(true);
     } finally {
       replica.close();
+    }
+  });
+
+  it("refuses to turn the app's own database into a replica", () => {
+    const copy = fixtureCopy();
+    try {
+      expect(() => {
+        ensureReplicaSchema(copy.db);
+      }).toThrow("this is the Things app's database, not a replica");
+      expect(copy.db.exec("SELECT name FROM sqlite_master WHERE name = 'sync_state'")).toEqual([]);
+    } finally {
+      copy.remove();
     }
   });
 });

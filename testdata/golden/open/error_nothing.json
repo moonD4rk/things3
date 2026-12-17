@@ -1,0 +1,13 @@
+{
+  "tool": "open",
+  "arguments": {},
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "provide exactly one of target, view, or query"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

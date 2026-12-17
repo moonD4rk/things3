@@ -1,0 +1,202 @@
+{
+  "tool": "search",
+  "arguments": {
+    "query": ""
+  },
+  "result": {
+    "items": [
+      {
+        "start": "someday",
+        "status": "incomplete",
+        "title": "Upcoming To-Do in Today (yellow)",
+        "type": "todo",
+        "uuid": "6Hf2qWBjWhq7B1xszwdo34",
+        "when": "2021-05-04"
+      },
+      {
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "To-Do in Inbox with Checklist Items",
+        "type": "todo",
+        "uuid": "3Eva4XFof6zWb9iSfYy4ej"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Office"
+        ],
+        "title": "To-Do in Today",
+        "type": "todo",
+        "uuid": "5pUx6PESj3ctFYbgth1PXY",
+        "when": "2021-03-28"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "To-Do in Inbox",
+        "type": "todo",
+        "uuid": "DfYoiXcNLQssk9DkSoJV3Y"
+      },
+      {
+        "notes": "With\nNotes",
+        "reminder": "12:34",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "7F4vqUNiTvGKaCUfv5pqYG",
+        "when": "2026-09-17"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Pending"
+        ],
+        "title": "To-Do in Anytime",
+        "type": "todo",
+        "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Someday",
+        "type": "todo",
+        "uuid": "JLYSEPFkLfBC5rhGJRa5S1"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:28-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Anytime",
+        "type": "todo",
+        "uuid": "NSzDo18ibpJ1H8xStXLvto"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "completed",
+        "title": "Completed To-Do in Inbox",
+        "type": "todo",
+        "uuid": "LgqUAQAdNsS3CGHok4EjLa"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:29-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Anytime",
+        "type": "todo",
+        "uuid": "Ak7cN3VDSnpW6MQt7tf4cd"
+      },
+      {
+        "completed_at": "2021-03-28T15:13:19-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Logbook",
+        "type": "todo",
+        "uuid": "6gM3LexGhMGawEjGmKm3Z4"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:14-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Today",
+        "type": "todo",
+        "uuid": "56dtXSk3A373M6n4eqGyr3",
+        "when": "2021-03-28"
+      },
+      {
+        "deadline": "2021-03-28",
+        "repeat": "every week after completion",
+        "repeating": true,
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Repeating To-Do",
+        "type": "todo",
+        "uuid": "K9bx7h1xCJdevvyWardZDq",
+        "when": "2020-12-19"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:40-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Someday",
+        "type": "todo",
+        "uuid": "DkVUPkCVM9mNq8yQuLrDo"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Inbox",
+        "type": "todo",
+        "uuid": "9DyzgLkZf1cBDbJ2dYFGBR"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:39-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Someday",
+        "type": "todo",
+        "uuid": "WQ8p2mhuHWd7g9tMJfed2W"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:24-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "ADLex1EmJzLpu2GHxFvLvc",
+        "when": "2026-09-17"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:21-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "completed",
+        "title": "Completed To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "LE2WEGxANmtHWD3c9g5iWA",
+        "when": "2026-09-17"
+      },
+      {
+        "completed_at": "2021-03-28T15:14:14-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Today",
+        "type": "todo",
+        "uuid": "SzgXfYgNV4kWp5anvjsdJT",
+        "when": "2021-03-28"
+      },
+      {
+        "completed_at": "2021-03-28T15:13:19-04:00",
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Logbook",
+        "type": "todo",
+        "uuid": "SuSafUtGHGKatpo3rqUdsh"
+      }
+    ],
+    "page": 1,
+    "pages": 3,
+    "success": true,
+    "total": 43
+  },
+  "urls": []
+}

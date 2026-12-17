@@ -1,0 +1,17 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "append_checklist": [
+      "Passport"
+    ],
+    "target": "3Eva4XFof6zWb9iSfYy4ej"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?append-checklist-items=Passport&auth-token=vKkylosuSuGwxrz7qcklOw&id=3Eva4XFof6zWb9iSfYy4ej"
+  ]
+}

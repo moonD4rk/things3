@@ -1,0 +1,16 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "target": "A2oPvtt4dXoypeoLc8uYzY",
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "\"Deleted Todo\" is in the Trash; restore it in Things before changing it"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

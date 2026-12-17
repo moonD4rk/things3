@@ -1,0 +1,14 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "6QpDLSHZMRAUSAeZ9mNvgt"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"6QpDLSHZMRAUSAeZ9mNvgt\""
+    },
+    "success": false
+  },
+  "urls": []
+}

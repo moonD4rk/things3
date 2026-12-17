@@ -113,6 +113,10 @@ const syncSchema = [
 
 /** ensureReplicaSchema creates whatever replica tables do not exist yet. */
 export function ensureReplicaSchema(db: SqlDatabase): void {
+  // The app's own database has a Meta table; a sync into it would overwrite what the app wrote.
+  if (db.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Meta'").length > 0) {
+    throw new Error("things3: this is the Things app's database, not a replica");
+  }
   for (const statement of [...appSchema, ...syncSchema]) db.exec(statement);
 }
 

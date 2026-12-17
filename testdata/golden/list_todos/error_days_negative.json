@@ -1,0 +1,19 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "days": -1,
+    "view": "logbook"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "days must be zero or positive"
+    },
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": false,
+    "total": 0
+  },
+  "urls": []
+}

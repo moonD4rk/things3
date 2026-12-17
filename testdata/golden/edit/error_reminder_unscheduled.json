@@ -1,0 +1,16 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "reminder": "09:00",
+    "target": "To-Do in Someday"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

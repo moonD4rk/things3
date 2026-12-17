@@ -1,0 +1,18 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "To-Do in Inbox"
+  },
+  "result": {
+    "item": {
+      "notes": "With\nNotes",
+      "start": "inbox",
+      "status": "incomplete",
+      "title": "To-Do in Inbox",
+      "type": "todo",
+      "uuid": "DfYoiXcNLQssk9DkSoJV3Y"
+    },
+    "success": true
+  },
+  "urls": []
+}

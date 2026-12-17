@@ -1,0 +1,33 @@
+{
+  "tool": "list_tags",
+  "arguments": {},
+  "result": {
+    "items": [
+      {
+        "title": "Errand",
+        "uuid": "H96sVJwE7VJveAnv7itmux"
+      },
+      {
+        "title": "Home",
+        "uuid": "CK9dARrf2ezbFvrVUUxkHE"
+      },
+      {
+        "title": "Office",
+        "uuid": "Qt2AY87x2QDdowSn9HKTt1"
+      },
+      {
+        "title": "Important",
+        "uuid": "XdDBCjmEXEhjZy9A2wFFKP"
+      },
+      {
+        "title": "Pending",
+        "uuid": "BULfa35PCAn1LtsmBA6A2u"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 5
+  },
+  "urls": []
+}

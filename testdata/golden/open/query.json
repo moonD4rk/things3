@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "query": "milk"
+  },
+  "result": {
+    "message": "search: milk",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///search?query=milk"
+  ]
+}

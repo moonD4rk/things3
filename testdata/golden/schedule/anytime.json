@@ -1,0 +1,15 @@
+{
+  "tool": "schedule",
+  "arguments": {
+    "target": "To-Do in Someday",
+    "when": "anytime"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=JLYSEPFkLfBC5rhGJRa5S1&when=anytime"
+  ]
+}

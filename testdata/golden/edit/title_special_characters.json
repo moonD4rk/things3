@@ -1,0 +1,15 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "target": "To-Do in Today",
+    "title": "A & B / C?"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=5pUx6PESj3ctFYbgth1PXY&title=A%20%26%20B%20%2F%20C%3F"
+  ]
+}

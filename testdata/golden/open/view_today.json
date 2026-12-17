@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "today"
+  },
+  "result": {
+    "message": "today",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=today"
+  ]
+}

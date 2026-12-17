@@ -1,0 +1,9 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "view": "bogus"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/view: enum: bogus does not equal any of: [inbox today upcoming anytime someday logbook deadlines trash]",
+  "urls": []
+}

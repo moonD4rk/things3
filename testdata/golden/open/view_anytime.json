@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "anytime"
+  },
+  "result": {
+    "message": "anytime",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=anytime"
+  ]
+}

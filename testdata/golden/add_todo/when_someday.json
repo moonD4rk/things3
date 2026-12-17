@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "title": "Learn piano",
+    "when": "someday"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?title=Learn%20piano&when=someday"
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "tool": "complete",
+  "arguments": {
+    "status": "done",
+    "target": "To-Do in Today"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/status: enum: done does not equal any of: [completed canceled incomplete]",
+  "urls": []
+}

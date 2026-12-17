@@ -1,0 +1,65 @@
+{
+  "tool": "search",
+  "arguments": {
+    "limit": 5,
+    "query": "notes"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Office"
+        ],
+        "title": "To-Do in Today",
+        "type": "todo",
+        "uuid": "5pUx6PESj3ctFYbgth1PXY",
+        "when": "2021-03-28"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "To-Do in Inbox",
+        "type": "todo",
+        "uuid": "DfYoiXcNLQssk9DkSoJV3Y"
+      },
+      {
+        "notes": "With\nNotes",
+        "reminder": "12:34",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Upcoming",
+        "type": "todo",
+        "uuid": "7F4vqUNiTvGKaCUfv5pqYG",
+        "when": "2026-09-17"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Pending"
+        ],
+        "title": "To-Do in Anytime",
+        "type": "todo",
+        "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "someday",
+        "status": "incomplete",
+        "title": "To-Do in Someday",
+        "type": "todo",
+        "uuid": "JLYSEPFkLfBC5rhGJRa5S1"
+      }
+    ],
+    "page": 1,
+    "pages": 6,
+    "success": true,
+    "total": 28
+  },
+  "urls": []
+}

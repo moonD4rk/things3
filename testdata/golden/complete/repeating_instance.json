@@ -1,0 +1,15 @@
+{
+  "tool": "complete",
+  "arguments": {
+    "status": "completed",
+    "target": "Repeating To-Do"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&completed=true&id=K9bx7h1xCJdevvyWardZDq"
+  ]
+}

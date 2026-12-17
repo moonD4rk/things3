@@ -1,0 +1,16 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "limit": 3,
+    "page": 99,
+    "view": "anytime"
+  },
+  "result": {
+    "items": [],
+    "page": 99,
+    "pages": 4,
+    "success": true,
+    "total": 10
+  },
+  "urls": []
+}

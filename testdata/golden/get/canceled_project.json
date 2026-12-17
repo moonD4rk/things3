@@ -1,0 +1,22 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "SkLdfSe1MXR5vMV1gMYkHE"
+  },
+  "result": {
+    "item": {
+      "area": {
+        "title": "Area 1",
+        "uuid": "DciSFacytdrNG1nRaMJPgY"
+      },
+      "completed_at": "2021-03-28T15:32:52-04:00",
+      "start": "anytime",
+      "status": "canceled",
+      "title": "Cancelled Project in Area",
+      "type": "project",
+      "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+    },
+    "success": true
+  },
+  "urls": []
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "area": "Area 1",
+    "title": "Chore"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?list-id=DciSFacytdrNG1nRaMJPgY&title=Chore"
+  ]
+}

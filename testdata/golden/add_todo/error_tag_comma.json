@@ -1,0 +1,18 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "tags": [
+      "a,b"
+    ],
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "things3: tag must not contain a comma"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

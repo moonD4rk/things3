@@ -36,7 +36,7 @@ Node's `util.parseArgs` parses the flags, under a small declarative command tabl
 
 ## Implementation Notes
 
-- The command line lives in `src/runtime/node/cli/`: `parse.ts` (the table and the parser), `commands.ts`, `list.ts` (the pipeline), `render.ts` (rows, details, YAML, errors), and `completion.ts`. `main.ts` builds the environment: streams, the backends, and the stdio server.
+- The command line lives in `src/runtime/node/cli/`: `parse.ts` (the table and the parser), `context.ts` (the call and the global flags), `reads.ts`, `writes.ts`, `open.ts`, and `mcp.ts` (the commands), `list.ts` (the pipeline), `render.ts` (rows, details, YAML, errors), and `completion.ts`. `main.ts` builds the environment: streams, the backends, and the stdio server.
 - The Go tests of `cmd/things3/cmd` are ported over the fixture database with the clock of the golden files, so counts and orders are checked against the same data.
 - `version` prints the package version; the Go build stamped a commit and a date, which a release of the Node build can add.
 - As built: every test of the Go command package is ported to `cli.test.ts`, run over a copy of the fixture with the Go tests' clock, and `cloud.test.ts` runs the commands against a fake Things Cloud. Tests that read Go structures read the tools' item shape instead; tests that took today from the system clock take it from the model's clock; the test of Go's shutdown helper is covered by the stdio test of `main.test.ts`.
@@ -54,3 +54,4 @@ The port reproduced the Go command line word for word, so that the ported Go tes
 - Help takes the layout common to Node command lines: the description, a `Usage:` line, the command groups, the examples, then the options in the order they are declared, with value names (`--limit <n>`, `--db <path>`, `--to <destination>`) and defaults (`(default: 30)`). Switches carry no `[=true|false]`.
 - `-v, --version` prints the bare version, as Node tools do, and replaces the `version` command. `help <command>` remains another way to ask for a command's help, and an unknown topic is an unknown command.
 - A flag that was not given reads as `undefined`, not as an empty string or zero.
+- A command declares its flags as a record keyed by name, and `command()` types its run by them: reading a flag the command does not declare, or reading it as the wrong kind, fails to compile.

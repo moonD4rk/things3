@@ -71,7 +71,7 @@ describe("URL limits", () => {
     expect(() => editUrl(todo, { appendChecklist: many }, token)).not.toThrow();
   });
 
-  it("reports the last unusable value, as the Go builders did", () => {
+  it("reports the last unusable value", () => {
     expect(() =>
       addTodoUrl({ title: "x".repeat(maxTitleLength + 1), tags: ["a,b"], checklist: ["c\nd"] }),
     ).toThrow("things3: checklist item must not contain a newline");

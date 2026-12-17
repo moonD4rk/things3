@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
-/** The Things database the tests read: a real one, built by the Go test suite. */
+/** The Things database the tests read: a real one, made by the Things app. */
 export const fixturePath = new URL("../../../testdata/main.sqlite", import.meta.url).pathname;
 
 /** A writable copy of the fixture, for the cases the fixture itself lacks. */

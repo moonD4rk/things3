@@ -1,4 +1,3 @@
-import { goQuote } from "../../../core/quote.ts";
 import type { Calendar } from "../../../core/readmodel/calendar.ts";
 import { startName, statusName, stoppedAt } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
@@ -207,12 +206,16 @@ export class CliError extends Error {
 
 /** The failure of a query that names nothing. */
 export function notFoundError(query: string): CliError {
-  return new CliError(`no item matches ${goQuote(query)}`);
+  return new CliError(`no item matches ${JSON.stringify(query)}`);
 }
 
 /** The failure of a query that names several items. */
 export function ambiguousError(query: string, candidates: readonly Candidate[]): CliError {
-  return new CliError(`query ${goQuote(query)} matches ${candidates.length} items`, 2, candidates);
+  return new CliError(
+    `query ${JSON.stringify(query)} matches ${candidates.length} items`,
+    2,
+    candidates,
+  );
 }
 
 const maxCandidates = 10;

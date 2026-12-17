@@ -33,7 +33,6 @@ import {
   todoType,
 } from "../readmodel/model.ts";
 import type { Item } from "../readmodel/model.ts";
-import { goQuote } from "../quote.ts";
 import { indexStep } from "./facts.ts";
 import type { Place, ReplicaFacts } from "./facts.ts";
 import {
@@ -166,7 +165,7 @@ export function renderComplete(context: RenderContext, item: Item, status: Statu
   if (item.type === "project" && closing) {
     if (context.facts.openTodos(item.uuid) > 0) {
       throw new InputError(
-        `${goQuote(item.title)} still has open to-dos; complete or cancel them before closing the project`,
+        `${JSON.stringify(item.title)} still has open to-dos; complete or cancel them before closing the project`,
       );
     }
     for (const heading of context.facts.openHeadings(item.uuid)) {

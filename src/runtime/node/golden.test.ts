@@ -66,7 +66,7 @@ async function connect(readOnly: boolean): Promise<{ client: Client; close: () =
       opened.push(url);
       return Promise.resolve(true);
     },
-    // Writes are recorded, never sent, and confirmation looks once, as in the Go generator.
+    // Writes are recorded, never sent, and confirmation looks once, as when the answers were recorded.
     writer: new SchemeWriter({
       model,
       token: () => readAuthToken(db),
@@ -91,7 +91,7 @@ async function connect(readOnly: boolean): Promise<{ client: Client; close: () =
   };
 }
 
-describe("golden answers of the Go server", () => {
+describe("golden answers", () => {
   let session: Awaited<ReturnType<typeof connect>>;
   beforeAll(async () => {
     session = await connect(false);
@@ -146,7 +146,7 @@ describe("tool list", () => {
   it.each([
     [false, "server.json"],
     [true, "server_read_only.json"],
-  ])("advertises the Go server's schemas (read-only %s)", async (readOnly, file) => {
+  ])("advertises the recorded schemas (read-only %s)", async (readOnly, file) => {
     const session = await connect(readOnly);
     const listed = await session.client.listTools();
     await session.close();
@@ -169,7 +169,7 @@ describe("tool list", () => {
 });
 
 describe("open output schema", () => {
-  it("adds the link and whether it was followed to the Go result", async () => {
+  it("adds the link and whether it was followed to the recorded result", async () => {
     const session = await connect(false);
     const listed = await session.client.listTools();
     await session.close();

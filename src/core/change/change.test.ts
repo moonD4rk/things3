@@ -46,7 +46,7 @@ const area2 = "3UXZmXt9qNMTWL5iZNyrxj";
 const projectOfTodo = "TCozQqXVbB2TJkXXXQj2H9";
 
 describe("parsing", () => {
-  it("reads a reminder as Go's 15:04 layout does", () => {
+  it("reads a reminder as H:MM or HH:MM", () => {
     expect(parseTimeOfDay("9:30")).toEqual({ hour: 9, minute: 30 });
     expect(parseTimeOfDay("23:59")).toEqual({ hour: 23, minute: 59 });
     for (const text of ["24:00", "9:5", "09:60", " 9:30", "0930", "9am", ""]) {

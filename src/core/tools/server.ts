@@ -219,7 +219,7 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
   return server;
 }
 
-// The write descriptions are Go's, written for the URL scheme; on the cloud three of their sentences differ.
+// The write descriptions were written for the URL scheme; on the cloud three of their sentences differ.
 function cloudWrite(description: string): string {
   return description
     .replace("Unknown tags are ignored by Things.", "Tags must already exist in Things.")

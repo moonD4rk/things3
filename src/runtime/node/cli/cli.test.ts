@@ -28,7 +28,7 @@ const clock = { now: () => now };
 const calendar = new Calendar("America/New_York");
 const copies: FixtureCopy[] = [];
 
-// Fixture rows and counts the Go suite names.
+// Fixture rows and counts.
 const uuid = {
   todoInToday: "5pUx6PESj3ctFYbgth1PXY",
   completedInToday: "56dtXSk3A373M6n4eqGyr3",
@@ -966,7 +966,7 @@ describe("writes", () => {
     });
   });
 
-  // The day of today is the harness clock's: the Go builders read the system clock instead.
+  // The day of today is the harness clock's.
   it.each([
     ["evening", "evening"],
     ["someday", "someday"],

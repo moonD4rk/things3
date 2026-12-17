@@ -23,7 +23,7 @@ export function searchUrl(query: string): string {
   return query === "" ? "things:///search" : `things:///search?${encodeQuery({ query })}`;
 }
 
-/** Encodes parameters as the Go builders did: sorted by key, spaces as %20, !'()* escaped. */
+/** Encodes parameters sorted by key, with spaces as %20 and !'()* escaped. */
 export function encodeQuery(params: Readonly<Record<string, string>>): string {
   return Object.keys(params)
     .toSorted()

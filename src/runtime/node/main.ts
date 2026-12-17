@@ -163,7 +163,7 @@ function accountCalendar(): Calendar {
   }
 }
 
-// An empty or unknown TZ leaves the platform without a zone; Go reads that as UTC, and so does this.
+// An empty or unknown TZ leaves the platform without a zone, which counts as UTC.
 function systemTimeZone(): string {
   const zone: unknown = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return typeof zone === "string" && zone !== "Etc/Unknown" ? zone : "UTC";

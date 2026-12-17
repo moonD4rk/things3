@@ -14,7 +14,6 @@ import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
 import { silentLogger } from "../logger.ts";
 import type { Logger } from "../logger.ts";
-import { goQuote } from "../quote.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
 import type { Item } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
@@ -239,16 +238,18 @@ export class CloudWriter implements Writer {
     checkWritable(item);
     if (item.repeating) {
       throw new ReadOnlyError(
-        `${goQuote(item.title)} repeats; writes through Things Cloud do not change repeating to-dos yet, so change it in the Things app`,
+        `${JSON.stringify(item.title)} repeats; writes through Things Cloud do not change repeating to-dos yet, so change it in the Things app`,
       );
     }
     const problem = this.#facts.containerProblem(item.uuid);
     if (problem !== undefined) {
-      throw new ReadOnlyError(`${goQuote(item.title)} ${problem}; change it in the Things app`);
+      throw new ReadOnlyError(
+        `${JSON.stringify(item.title)} ${problem}; change it in the Things app`,
+      );
     }
     if (this.#facts.hasIssues(item.uuid)) {
       throw new WriteRefusedError(
-        `things3: a sync could not apply every change Things Cloud holds for ${goQuote(item.title)}, so the replica's copy of it may be out of date`,
+        `things3: a sync could not apply every change Things Cloud holds for ${JSON.stringify(item.title)}, so the replica's copy of it may be out of date`,
         "change this item in the Things app; other items can still be written",
       );
     }
@@ -276,7 +277,9 @@ export function readItem(model: ReadModel, uuid: string): Item | undefined {
 function checkIdentifiers(body: CommitBody): void {
   for (const [id, change] of Object.entries(body)) {
     if (change.t === Operation.create && !isCanonicalIdentifier(id)) {
-      throw new Error(`things3: refusing to commit the non-canonical identifier ${goQuote(id)}`);
+      throw new Error(
+        `things3: refusing to commit the non-canonical identifier ${JSON.stringify(id)}`,
+      );
     }
   }
 }

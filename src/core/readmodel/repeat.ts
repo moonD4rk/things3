@@ -144,13 +144,12 @@ function offsetText(unit: RepeatUnit | undefined, offset: RepeatOffset): string 
   return month;
 }
 
-// Out-of-range values render as the Go version did, the first three characters of its unknown-value text.
 function weekdayName(weekday: number): string {
-  return weekdays[weekday] ?? "%!W";
+  return weekdays[weekday] ?? `weekday ${weekday}`;
 }
 
 function monthName(month: number): string {
-  return months[month - 1] ?? "%!M";
+  return months[month - 1] ?? `month ${month}`;
 }
 
 function ordinal(n: number): string {

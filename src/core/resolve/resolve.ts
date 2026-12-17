@@ -1,4 +1,3 @@
-import { goQuote } from "../quote.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
 import { statusOpen } from "../readmodel/model.ts";
 import type { Area, Heading, Item, Project, Todo } from "../readmodel/model.ts";
@@ -205,7 +204,7 @@ function tiered<T extends { readonly uuid: string; readonly title: string }>(
   return byExact.length > 0 ? byExact : bySubstring;
 }
 
-/** Compares two strings ignoring case, one code point at a time, as Go's strings.EqualFold does. */
+/** Compares two strings ignoring case, one code point at a time. */
 export function equalFold(a: string, b: string): boolean {
   const left = Array.from(a);
   const right = Array.from(b);
@@ -234,12 +233,12 @@ export class ReadOnlyError extends Error {
 export function checkWritable(item: Item): void {
   if (item.trashed) {
     throw new ReadOnlyError(
-      `${goQuote(item.title)} is in the Trash; restore it in Things before changing it`,
+      `${JSON.stringify(item.title)} is in the Trash; restore it in Things before changing it`,
     );
   }
   if (item.template) {
     throw new ReadOnlyError(
-      `${goQuote(item.title)} is a repeating series, which only the Things app itself can change`,
+      `${JSON.stringify(item.title)} is a repeating series, which only the Things app itself can change`,
     );
   }
 }

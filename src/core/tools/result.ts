@@ -1,4 +1,3 @@
-import { goQuote } from "../quote.ts";
 import { AmbiguousError, matchTitle, matchUuid, NotFoundError } from "../resolve/resolve.ts";
 
 /** The machine-readable vocabulary a model corrects itself against. */
@@ -135,7 +134,7 @@ export function resolutionError(query: string, error: unknown): ToolError {
   if (error instanceof AmbiguousError) {
     return {
       code: "ambiguous",
-      message: `${goQuote(query)} matches ${error.matches.length} items`,
+      message: `${JSON.stringify(query)} matches ${error.matches.length} items`,
       hint: "retry with one of the candidate UUIDs, or a 4+ character prefix",
       candidates: error.matches.slice(0, maxCandidates).map((match) => ({
         uuid: matchUuid(match),

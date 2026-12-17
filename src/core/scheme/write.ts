@@ -33,8 +33,8 @@ const tagWithComma = "things3: tag must not contain a comma";
 
 type Command = "add" | "add-project" | "update" | "update-project";
 
-// SchemeUrl collects parameters as the Go builders did: a value the scheme cannot carry is remembered, the last
-// one wins, and it is reported only when the URL is built, after every lookup of the call has succeeded.
+// A value the scheme cannot carry is remembered, the last one wins, and it is reported only when the URL is
+// built, after every lookup of the call has succeeded.
 class SchemeUrl {
   readonly #command: Command;
   readonly #id: string | undefined;

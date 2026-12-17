@@ -10,7 +10,7 @@ describe("equalFold", () => {
     ["straße", "STRASSE", false],
     ["home", "homes", false],
     ["", "", true],
-  ])("compares %j and %j as %s, folding one code point at a time like Go", (a, b, equal) => {
+  ])("compares %j and %j as %s, folding one code point at a time", (a, b, equal) => {
     expect(equalFold(a, b)).toBe(equal);
   });
 });

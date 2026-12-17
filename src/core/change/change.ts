@@ -8,7 +8,6 @@ import {
   statusOpen,
 } from "../readmodel/model.ts";
 import type { Item } from "../readmodel/model.ts";
-import { goQuote } from "../quote.ts";
 
 /** Thrown for a change that cannot be expressed: the request is wrong, not the environment. */
 export class InputError extends Error {
@@ -39,7 +38,7 @@ export const reminderNeedsDate =
 export const reminderNeedsScheduledDay =
   "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today";
 
-/** Counts code points, as Go counted runes: not UTF-16 units or graphemes. */
+/** Counts code points, not UTF-16 units or graphemes. */
 export function characters(text: string): number {
   return Array.from(text).length;
 }
@@ -125,13 +124,13 @@ export interface Edit {
   readonly appendChecklist?: readonly string[] | undefined;
 }
 
-/** Reads an HH:MM reminder time as Go's time.Parse("15:04") did: one or two hour digits. */
+/** Reads a reminder time as H:MM or HH:MM. */
 export function parseTimeOfDay(text: string): TimeOfDay {
   const match = /^(\d{1,2}):(\d{2})$/u.exec(text);
   const hour = Number(match?.[1] ?? Number.NaN);
   const minute = Number(match?.[2] ?? Number.NaN);
   if (!(hour <= 23 && minute <= 59))
-    throw new InputError(`invalid reminder ${goQuote(text)}: use HH:MM`);
+    throw new InputError(`invalid reminder ${JSON.stringify(text)}: use HH:MM`);
   return { hour, minute };
 }
 
@@ -143,14 +142,15 @@ export const lastWritableDay = "4000-12-31";
 /** Reads a YYYY-MM-DD date, naming the field in the error. */
 export function parseDate(field: string, text: string): CalendarDay {
   const day = parseDay(text);
-  if (day === undefined) throw new InputError(`invalid ${field} ${goQuote(text)}: use YYYY-MM-DD`);
+  if (day === undefined)
+    throw new InputError(`invalid ${field} ${JSON.stringify(text)}: use YYYY-MM-DD`);
   return writable(field, day);
 }
 
 function writable(field: string, day: CalendarDay): CalendarDay {
   if (day < firstWritableDay || day > lastWritableDay) {
     throw new InputError(
-      `invalid ${field} ${goQuote(day)}: use a day from ${firstWritableDay} to ${lastWritableDay}`,
+      `invalid ${field} ${JSON.stringify(day)}: use a day from ${firstWritableDay} to ${lastWritableDay}`,
     );
   }
   return day;
@@ -178,7 +178,7 @@ export function parseWhen(text: string, today: CalendarDay): When {
   const day = parseDay(text);
   if (day !== undefined) return { kind: "day", day: writable("when", day) };
   throw new InputError(
-    `things3: unrecognized when value ${goQuote(text)} (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)`,
+    `things3: unrecognized when value ${JSON.stringify(text)} (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)`,
   );
 }
 
@@ -226,7 +226,9 @@ export function checkEdit(edit: Edit, target: Item): void {
     throw new InputError("checklist and clear checklist are mutually exclusive");
   }
   if (touchesChecklist(edit) && target.type === "project") {
-    throw new InputError(`${goQuote(target.title)} is a project, and only todos have a checklist`);
+    throw new InputError(
+      `${JSON.stringify(target.title)} is a project, and only todos have a checklist`,
+    );
   }
 }
 

@@ -19,7 +19,7 @@ import {
   viewNames,
 } from "./views.ts";
 
-// Fixture rows behind the view tests, as the Go suite names them; every expectation holds at fixtureNow.
+// Fixture rows behind the view tests; every expectation holds at fixtureNow.
 const uuid = {
   todoInbox: "DfYoiXcNLQssk9DkSoJV3Y",
   todoInboxChecklist: "3Eva4XFof6zWb9iSfYy4ej",
@@ -257,7 +257,7 @@ describe("RFC 016 views", () => {
     expect(changes).toEqual(changes.toSorted((a, b) => b - a));
   });
 
-  // RFC 016 days: a window wider than the calendar is no window at all, as Go's clamp made it.
+  // RFC 016 days: a window wider than the calendar is no window at all.
   it("Upcoming, Deadlines, Logbook: a window past the last day keeps every item", () => {
     const model = fixture();
     expect(view(model, "upcoming", 99_999_999)).toEqual(view(model, "upcoming"));

@@ -289,8 +289,8 @@ function packedDayCondition(
   }
 }
 
-// The Go version compares the day of an instant in SQLite's localtime; comparing instants keeps that meaning
-// in any zone, including a Worker's, which has none.
+// Comparing instants, not days in SQLite's localtime, keeps a filter's meaning in any zone, a Worker's included,
+// which has none.
 function instantDayCondition(
   c: Conditions,
   column: string,
@@ -326,8 +326,8 @@ function instantDayCondition(
   }
 }
 
-// Both date encodings hold four-digit years; the floor is January 2 because the Go version's zero time packs
-// to "no date", and a comparison with the first of January must keep meaning the same thing.
+// Both date encodings hold four-digit years; the floor is January 2 because 0001-01-01 packs to "no date", and a
+// comparison with it must keep meaning the same thing.
 function clampDay(day: CalendarDay): CalendarDay {
   if (day < "0001-01-02") return "0001-01-02";
   return day > "9999-12-31" ? "9999-12-31" : day;

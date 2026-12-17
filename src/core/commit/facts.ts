@@ -2,7 +2,6 @@ import { InputError } from "../change/change.ts";
 import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
 import { headingType, projectType, statusOpen, todoType } from "../readmodel/model.ts";
-import { goQuote } from "../quote.ts";
 import { readIdList } from "../replica/codecs.ts";
 import { equalFold } from "../resolve/resolve.ts";
 import { numberColumn, textColumn } from "../sql.ts";
@@ -45,7 +44,7 @@ export class ReplicaFacts {
         tags.find((candidate) => equalFold(candidate.title, title));
       if (tag === undefined) {
         throw new InputError(
-          `tag ${goQuote(title)} does not exist; Things Cloud writes use existing tags, so create it in Things first`,
+          `tag ${JSON.stringify(title)} does not exist; Things Cloud writes use existing tags, so create it in Things first`,
         );
       }
       if (!ids.includes(tag.uuid)) ids.push(tag.uuid);
@@ -212,6 +211,6 @@ WHERE TASK.uuid = ?`,
 
 function gone(kind: string, uuid: string): InputError {
   return new InputError(
-    `things3: the ${kind} ${goQuote(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
+    `things3: the ${kind} ${JSON.stringify(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
   );
 }

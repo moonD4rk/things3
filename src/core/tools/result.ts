@@ -1,7 +1,8 @@
 import { WriteRefusedError } from "../backend.ts";
 import { InputError } from "../change/change.ts";
-import type { Ref } from "../readmodel/model.ts";
+import type { ChecklistItem, Item, Ref } from "../readmodel/model.ts";
 import { AmbiguousError, NotFoundError, ReadOnlyError } from "../resolve/resolve.ts";
+import type { Match } from "../resolve/resolve.ts";
 
 /** The machine-readable vocabulary a model corrects itself against. */
 export type ErrorCode = "invalid_input" | "not_found" | "ambiguous" | "execution_failed";
@@ -9,7 +10,7 @@ export type ErrorCode = "invalid_input" | "not_found" | "ambiguous" | "execution
 /** One item of an ambiguity report. */
 export interface Candidate {
   readonly uuid: string;
-  readonly type: string;
+  readonly type: Match["type"];
   readonly title: string;
 }
 
@@ -25,16 +26,16 @@ export interface ToolError {
 export interface ChecklistOutput {
   readonly uuid: string;
   readonly title: string;
-  readonly status: string;
+  readonly status: ChecklistItem["status"];
 }
 
 /** A to-do or project as the tools report it. Empty fields are left out. */
 export interface ItemOutput {
-  readonly type: string;
+  readonly type: Item["type"];
   readonly uuid: string;
   readonly title: string;
-  readonly status: string;
-  readonly start: string;
+  readonly status: Item["status"];
+  readonly start: Item["start"];
   readonly notes?: string;
   readonly notes_truncated?: boolean;
   readonly project?: Ref;

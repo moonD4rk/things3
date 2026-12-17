@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { parseItemsPage } from "../cloud/wire.ts";
+import type { CommitBody } from "../cloud/wire.ts";
 import { packDay, packTime } from "../replica/codecs.ts";
 import { ensureReplicaSchema } from "../replica/schema.ts";
 import type { SqlRow } from "../sql.ts";
 import { create, delta, fullText, modify, remove } from "../testing/fake-cloud.ts";
-import type { WireCommit } from "../testing/fake-cloud.ts";
 import { foldPage } from "./fold.ts";
 import type { FoldReport } from "./fold.ts";
 
@@ -22,7 +22,7 @@ afterEach(() => {
   db.close();
 });
 
-function fold(...commits: WireCommit[]): FoldReport {
+function fold(...commits: CommitBody[]): FoldReport {
   const page = parseItemsPage({
     items: commits,
     "current-item-index": commits.length,

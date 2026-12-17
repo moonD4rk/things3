@@ -401,16 +401,16 @@ describe("views, collections, and lookups", () => {
     expect(envelope((await cli("anytime", "--json")).stdout).total).toBe(10);
   });
 
-  it.each<[string, readonly string[], (read: ReadModel) => Item[]]>([
-    ["inbox", ["inbox"], views.inbox],
-    ["today", ["today"], views.today],
-    ["upcoming", ["upcoming"], views.upcoming],
-    ["anytime", ["anytime"], views.anytime],
-    ["someday", ["someday"], views.someday],
-    ["deadlines", ["deadlines"], views.deadlines],
-    ["trash", ["trash"], views.trash],
-    ["logbook", ["logbook", "--days", "0"], views.logbook],
-  ])("prints exactly the core's %s view, in its order", async (_name, args, view) => {
+  it.for<{ name: string; args: readonly string[]; view: (read: ReadModel) => Item[] }>([
+    { name: "inbox", args: ["inbox"], view: views.inbox },
+    { name: "today", args: ["today"], view: views.today },
+    { name: "upcoming", args: ["upcoming"], view: views.upcoming },
+    { name: "anytime", args: ["anytime"], view: views.anytime },
+    { name: "someday", args: ["someday"], view: views.someday },
+    { name: "deadlines", args: ["deadlines"], view: views.deadlines },
+    { name: "trash", args: ["trash"], view: views.trash },
+    { name: "logbook", args: ["logbook", "--days", "0"], view: views.logbook },
+  ])("prints exactly the core's $name view, in its order", async ({ args, view }) => {
     const want = view(fixtureModel());
     expect(want.length).toBeGreaterThan(0);
     const ran = await cli(...args, "--all", "--json");
@@ -730,16 +730,24 @@ describe("the list pipeline", () => {
     );
   });
 
-  it.each<[string, Item, string]>([
-    ["a to-do under a heading", todoIn({ project: "Launch", heading: "Docs" }), "@Launch / Docs"],
-    ["a to-do in a project", todoIn({ project: "Launch" }), "@Launch"],
-    ["a to-do in an area", todoIn({ area: "Work" }), "@Work"],
-    ["a to-do in a project of an area", todoIn({ project: "Launch", area: "Work" }), "@Launch"],
-    ["a heading without its project", todoIn({ heading: "Docs" }), ""],
-    ["a to-do on its own", todoIn({}), ""],
-    ["a project in an area", projectIn("Work"), "@Work"],
-    ["a project on its own", projectIn(), ""],
-  ])("renders the container of %s", (_name, item, want) => {
+  it.for<{ name: string; item: Item; want: string }>([
+    {
+      name: "a to-do under a heading",
+      item: todoIn({ project: "Launch", heading: "Docs" }),
+      want: "@Launch / Docs",
+    },
+    { name: "a to-do in a project", item: todoIn({ project: "Launch" }), want: "@Launch" },
+    { name: "a to-do in an area", item: todoIn({ area: "Work" }), want: "@Work" },
+    {
+      name: "a to-do in a project of an area",
+      item: todoIn({ project: "Launch", area: "Work" }),
+      want: "@Launch",
+    },
+    { name: "a heading without its project", item: todoIn({ heading: "Docs" }), want: "" },
+    { name: "a to-do on its own", item: todoIn({}), want: "" },
+    { name: "a project in an area", item: projectIn("Work"), want: "@Work" },
+    { name: "a project on its own", item: projectIn(), want: "" },
+  ])("renders the container of $name", ({ item, want }) => {
     expect(containerOf(item)).toBe(want);
   });
 
@@ -755,26 +763,38 @@ describe("the list pipeline", () => {
     );
   });
 
-  it.each([
-    ["the first page", ["-n", "2"], "-- 1-2 of 4 (page 1/2) | next: --page 2 | all: --all"],
-    [
-      "a middle page",
-      ["-n", "1", "--page", "2"],
-      "-- 2-2 of 4 (page 2/4) | next: --page 3 | all: --all",
-    ],
-    ["the last page", ["-n", "2", "--page", "2"], "-- 3-4 of 4 (page 2/2) | all: --all"],
-    ["a page past the end", ["-n", "2", "--page", "3"], "-- 0-0 of 4 (page 3/2) | all: --all"],
-  ])("ends %s with its footer", async (_name, args, footer) => {
+  it.for([
+    {
+      name: "the first page",
+      args: ["-n", "2"],
+      footer: "-- 1-2 of 4 (page 1/2) | next: --page 2 | all: --all",
+    },
+    {
+      name: "a middle page",
+      args: ["-n", "1", "--page", "2"],
+      footer: "-- 2-2 of 4 (page 2/4) | next: --page 3 | all: --all",
+    },
+    {
+      name: "the last page",
+      args: ["-n", "2", "--page", "2"],
+      footer: "-- 3-4 of 4 (page 2/2) | all: --all",
+    },
+    {
+      name: "a page past the end",
+      args: ["-n", "2", "--page", "3"],
+      footer: "-- 0-0 of 4 (page 3/2) | all: --all",
+    },
+  ])("ends $name with its footer", async ({ args, footer }) => {
     const ran = await cli("deadlines", ...args);
     expect(ran.code).toBe(0);
     expect(lines(ran.stdout).at(-1)).toBe(footer);
   });
 
-  it.each([
-    ["-n 0", ["-n", "0"]],
-    ["--all", ["--all"]],
-    ["--json", ["--json"]],
-  ])("prints no footer under %s", async (_name, args) => {
+  it.for([
+    { name: "-n 0", args: ["-n", "0"] },
+    { name: "--all", args: ["--all"] },
+    { name: "--json", args: ["--json"] },
+  ])("prints no footer under $name", async ({ args }) => {
     const ran = await cli("deadlines", ...args);
     expect(ran.code).toBe(0);
     expect(ran.stdout).not.toContain("(page ");
@@ -805,10 +825,10 @@ describe("the list pipeline", () => {
     expect(descending).toEqual(descending.toSorted().toReversed());
   });
 
-  it.each([
-    ["ascending", false],
-    ["descending", true],
-  ])("sorts by date %s with undated items last", async (_name, desc) => {
+  it.for([
+    { name: "ascending", desc: false },
+    { name: "descending", desc: true },
+  ])("sorts by date $name with undated items last", async ({ desc }) => {
     const args = ["anytime", "--all", "--sort", "date", "--json", ...(desc ? ["--desc"] : [])];
     const dates = envelope((await cli(...args)).stdout).items.map(sortDate);
     const dated = dates.filter((date) => date !== undefined);
@@ -838,10 +858,10 @@ describe("the list pipeline", () => {
     expect(second.items[0]?.["uuid"]).not.toBe(third.items[0]?.["uuid"]);
   });
 
-  it.each([
-    ["-n 0", ["-n", "0"]],
-    ["--all", ["--all"]],
-  ])("lists every item on one page under %s", async (_name, args) => {
+  it.for([
+    { name: "-n 0", args: ["-n", "0"] },
+    { name: "--all", args: ["--all"] },
+  ])("lists every item on one page under $name", async ({ args }) => {
     const list = envelope((await cli("deadlines", "--json", ...args)).stdout);
     expect([list.page, list.pages, list.total, list.items.length]).toEqual([
       1,
@@ -1034,11 +1054,11 @@ describe("writes", () => {
     });
   });
 
-  it.each([
-    ["a view", ["today"], "today"],
-    ["an item", ["To-Do in Today"], uuid.todoInToday],
-    ["today when given nothing", [], "today"],
-  ])("opens %s", async (_name, args, id) => {
+  it.for([
+    { name: "a view", args: ["today"], id: "today" },
+    { name: "an item", args: ["To-Do in Today"], id: uuid.todoInToday },
+    { name: "today when given nothing", args: [], id: "today" },
+  ])("opens $name", async ({ args, id }) => {
     const url = await dryRunUrl("open", ...args);
     expect(url.pathname).toBe("/show");
     expect(params(url)).toEqual({ id });
@@ -1158,36 +1178,64 @@ describe("writes", () => {
     });
   });
 
-  it.each([
-    ["--prepend-notes", ["--prepend-notes", "first"], "prepend-notes", "first"],
-    ["--clear-notes", ["--clear-notes"], "notes", ""],
-    ["an empty --notes, which also clears", ["--notes", ""], "notes", ""],
-    ["--clear-tags", ["--clear-tags"], "tags", ""],
-    ["--checklist", ["--checklist", "one", "--checklist", "two"], "checklist-items", "one\ntwo"],
-    [
-      "--append-checklist",
-      ["--append-checklist", "Passport"],
-      "append-checklist-items",
-      "Passport",
-    ],
-    ["--prepend-checklist", ["--prepend-checklist", "Keys"], "prepend-checklist-items", "Keys"],
-    ["--clear-checklist", ["--clear-checklist"], "checklist-items", ""],
-    ["--reminder, keeping the scheduled day", ["--reminder", "09:30"], "when", "2021-03-28@09:30"],
-  ])("maps %s onto the update", async (_name, flags, param, want) => {
+  it.for([
+    {
+      name: "--prepend-notes",
+      flags: ["--prepend-notes", "first"],
+      param: "prepend-notes",
+      want: "first",
+    },
+    { name: "--clear-notes", flags: ["--clear-notes"], param: "notes", want: "" },
+    {
+      name: "an empty --notes, which also clears",
+      flags: ["--notes", ""],
+      param: "notes",
+      want: "",
+    },
+    { name: "--clear-tags", flags: ["--clear-tags"], param: "tags", want: "" },
+    {
+      name: "--checklist",
+      flags: ["--checklist", "one", "--checklist", "two"],
+      param: "checklist-items",
+      want: "one\ntwo",
+    },
+    {
+      name: "--append-checklist",
+      flags: ["--append-checklist", "Passport"],
+      param: "append-checklist-items",
+      want: "Passport",
+    },
+    {
+      name: "--prepend-checklist",
+      flags: ["--prepend-checklist", "Keys"],
+      param: "prepend-checklist-items",
+      want: "Keys",
+    },
+    { name: "--clear-checklist", flags: ["--clear-checklist"], param: "checklist-items", want: "" },
+    {
+      name: "--reminder, keeping the scheduled day",
+      flags: ["--reminder", "09:30"],
+      param: "when",
+      want: "2021-03-28@09:30",
+    },
+  ])("maps $name onto the update", async ({ flags, param, want }) => {
     expect(params(await dryRunUrl("edit", "To-Do in Today", ...flags))[param]).toBe(want);
   });
 
-  it.each([
-    ["a checklist on a project", ["Project in Today", "--append-checklist", "x"]],
-    ["a reminder without a day", ["To-Do in Anytime", "--reminder", "09:00"]],
-    ["notes with clear-notes", ["To-Do in Today", "--notes", "x", "--clear-notes"]],
-    ["empty notes with clear-notes", ["To-Do in Today", "--notes", "", "--clear-notes"]],
-    [
-      "a deadline with clear-deadline",
-      ["To-Do in Today", "--deadline", "2026-08-01", "--clear-deadline"],
-    ],
-    ["a bad reminder", ["To-Do in Today", "--reminder", "9am"]],
-  ])("refuses an edit with %s without building a URL", async (_name, args) => {
+  it.for([
+    { name: "a checklist on a project", args: ["Project in Today", "--append-checklist", "x"] },
+    { name: "a reminder without a day", args: ["To-Do in Anytime", "--reminder", "09:00"] },
+    { name: "notes with clear-notes", args: ["To-Do in Today", "--notes", "x", "--clear-notes"] },
+    {
+      name: "empty notes with clear-notes",
+      args: ["To-Do in Today", "--notes", "", "--clear-notes"],
+    },
+    {
+      name: "a deadline with clear-deadline",
+      args: ["To-Do in Today", "--deadline", "2026-08-01", "--clear-deadline"],
+    },
+    { name: "a bad reminder", args: ["To-Do in Today", "--reminder", "9am"] },
+  ])("refuses an edit with $name without building a URL", async ({ args }) => {
     const ran = await cli("edit", ...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stdout).not.toContain("things://");
@@ -1227,15 +1275,20 @@ describe("writes", () => {
 });
 
 describe("resolving queries", () => {
-  it.each([
-    ["a trashed to-do from the trash", "trash", uuid.trashedTodo, "Trashed:  yes"],
-    [
-      "the repeating series from upcoming",
-      "upcoming",
-      uuid.template,
-      "Series:   the repeating series itself, read-only",
-    ],
-  ])("shows %s by the UUID the view prints", async (_name, view, id, state) => {
+  it.for([
+    {
+      name: "a trashed to-do from the trash",
+      view: "trash",
+      id: uuid.trashedTodo,
+      state: "Trashed:  yes",
+    },
+    {
+      name: "the repeating series from upcoming",
+      view: "upcoming",
+      id: uuid.template,
+      state: "Series:   the repeating series itself, read-only",
+    },
+  ])("shows $name by the UUID the view prints", async ({ view, id, state }) => {
     const short = id.slice(0, 8);
     expect((await cli(view, "--all")).stdout).toContain(short);
     const detail = await cli("show", short);
@@ -1259,7 +1312,7 @@ describe("resolving queries", () => {
       '"Repeating To-Do" is a repeating series, which only the Things app itself can change',
     ],
   ];
-  it.each(
+  it.for(
     readOnly.flatMap(([id, reason]) =>
       [
         ["done", id],
@@ -1267,9 +1320,9 @@ describe("resolving queries", () => {
         ["schedule", id, "today"],
         ["move", id, "--to", "Area 1"],
         ["edit", id, "--title", "x"],
-      ].map((args): [string, string[], string] => [args.join(" "), args, reason]),
+      ].map((args) => ({ name: args.join(" "), args, reason })),
     ),
-  )("refuses %s, explaining why", async (_name, args, reason) => {
+  )("refuses $name, explaining why", async ({ args, reason }) => {
     const ran = await cli(...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(`Error: ${reason}\n`);

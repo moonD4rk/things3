@@ -5,10 +5,10 @@ import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { CloudBackend, coalesceRuns } from "../cloud-backend.ts";
 import { ThingsCloudClient } from "../cloud/client.ts";
 import { encodeBase58, isCanonicalIdentifier } from "../cloud/identifier.ts";
+import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import { Calendar } from "../readmodel/calendar.ts";
 import { syncReplica } from "../sync/sync.ts";
 import { create, FakeThingsCloud, fullText, modify } from "../testing/fake-cloud.ts";
-import type { WireChange, WireCommit } from "../testing/fake-cloud.ts";
 import { createServer } from "../tools/server.ts";
 import { wireDay, wireNote } from "./shapes.ts";
 
@@ -30,7 +30,7 @@ function task(p: Record<string, unknown>): WireChange {
   });
 }
 
-const seed: WireCommit = {
+const seed: CommitBody = {
   Area1: create("Area3", { tt: "Home", ix: 0 }),
   Tag1: create("Tag4", { tt: "Errand", ix: 0 }),
   Tag2: create("Tag4", { tt: "Urgent", ix: 1000 }),
@@ -56,8 +56,8 @@ interface World {
   readonly call: (name: string, args: Record<string, unknown>) => Promise<Record<string, unknown>>;
   readonly tools: () => Promise<string[]>;
   readonly described: () => Promise<string>;
-  readonly posted: () => WireCommit[];
-  readonly last: () => WireCommit;
+  readonly posted: () => CommitBody[];
+  readonly last: () => CommitBody;
 }
 
 function world(
@@ -104,7 +104,7 @@ function world(
     await mcp.connect(clientTransport);
     return mcp;
   };
-  const posted = (): WireCommit[] => cloud.received.map((commit) => commit.body);
+  const posted = (): CommitBody[] => cloud.received.map((commit) => commit.body);
   return {
     cloud,
     db,
@@ -142,7 +142,7 @@ function world(
   };
 }
 
-function only(commit: WireCommit): WireChange {
+function only(commit: CommitBody): WireChange {
   const changes = Object.values(commit);
   expect(changes).toHaveLength(1);
   const [change] = changes;

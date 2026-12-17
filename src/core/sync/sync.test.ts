@@ -3,11 +3,11 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { ThingsCloudClient } from "../cloud/client.ts";
 import { CloudAuthError, CloudHttpError } from "../cloud/errors.ts";
+import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import type { Logger } from "../logger.ts";
 import { replicaVersion } from "../replica/schema.ts";
 import type { SqlDatabase, SqlRow, SqlValue } from "../sql.ts";
 import { create, delta, FakeThingsCloud, fullText, modify, remove } from "../testing/fake-cloud.ts";
-import type { WireChange, WireCommit } from "../testing/fake-cloud.ts";
 import { readSyncState, writeSyncState } from "./store.ts";
 import type { SyncState } from "./store.ts";
 import { syncReplica } from "./sync.ts";
@@ -64,7 +64,7 @@ function dump(db: SqlDatabase): Record<string, SqlRow[]> {
   };
 }
 
-const tasks = (...names: string[]): WireCommit[] =>
+const tasks = (...names: string[]): CommitBody[] =>
   names.map((name) => ({ [name]: create("Task7", { tt: name }) }));
 
 describe("syncReplica", () => {
@@ -288,10 +288,10 @@ function bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-function randomHistory(seed: number, length: number): WireCommit[] {
+function randomHistory(seed: number, length: number): CommitBody[] {
   const random = seededRandom(seed);
   const notes = new Map<string, string>();
-  const history: WireCommit[] = [];
+  const history: CommitBody[] = [];
   for (let n = 0; n < length; n += 1) {
     const commit: Record<string, WireChange> = {};
     for (let k = 0; k < 1 + Math.floor(random() * 3); k += 1) {
@@ -326,7 +326,7 @@ interface FaultyRun {
 }
 
 async function syncWithFaults(
-  history: readonly WireCommit[],
+  history: readonly CommitBody[],
   pageSize: number,
   faults: readonly number[],
   httpFaults: readonly number[],

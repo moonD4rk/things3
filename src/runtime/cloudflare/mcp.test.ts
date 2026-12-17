@@ -2,12 +2,12 @@ import { exports } from "cloudflare:workers";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { describe, expect, it, vi } from "vitest";
 import type { FetchInit } from "../../core/cloud/client.ts";
+import type { CommitBody, WireChange } from "../../core/cloud/wire.ts";
 import { isRecord } from "../../core/json.ts";
 import { create, FakeThingsCloud } from "../../core/testing/fake-cloud.ts";
-import type { WireChange, WireCommit } from "../../core/testing/fake-cloud.ts";
 
 const endpoint = "https://example.com/mcp";
-const firstCommit: WireCommit = {
+const firstCommit: CommitBody = {
   T1: create("Task6", { tt: "Plan", tp: 0, ss: 0, st: 0, tr: false, ix: 0, cd: 1, md: 1 }),
 };
 
@@ -42,10 +42,10 @@ async function connect(token: string): Promise<Client> {
 }
 
 describe("the MCP endpoint of the Worker", () => {
-  it.each([
-    ["no token", {}],
-    ["a wrong token", { Authorization: "Bearer wrong" }],
-  ])("refuses a request with %s", async (_name, headers) => {
+  it.for([
+    { name: "no token", headers: {} },
+    { name: "a wrong token", headers: { Authorization: "Bearer wrong" } },
+  ])("refuses a request with $name", async ({ headers }) => {
     const response = await exports.default.fetch(
       new Request(endpoint, { method: "POST", headers, body: "{}" }),
     );
@@ -103,7 +103,7 @@ describe("the test environment", () => {
   });
 });
 
-function bulkCommit(): WireCommit {
+function bulkCommit(): CommitBody {
   const bulk: Record<string, WireChange> = { G1: create("Tag4", { tt: "Bulk" }) };
   for (let index = 0; index < 120; index += 1) {
     bulk[`B${index}`] = create("Task6", {

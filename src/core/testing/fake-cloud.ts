@@ -2,15 +2,10 @@ import type { Fetch, FetchInit, FetchResponse } from "../cloud/client.ts";
 import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import { isRecord } from "../json.ts";
 
-export type { WireChange } from "../cloud/wire.ts";
-
-/** Maps identifiers to their changes. */
-export type WireCommit = CommitBody;
-
 /** A commit a client posted: the head it built on and its body. */
 export interface ReceivedCommit {
   readonly ancestorIndex: number;
-  readonly body: WireCommit;
+  readonly body: CommitBody;
 }
 
 /** Serves an in-memory history over the protocol's routes, for tests. */
@@ -20,7 +15,7 @@ export class FakeThingsCloud {
   historyKey = "history-key-1";
   pageSize = 2;
   schema = 301;
-  readonly commits: WireCommit[] = [];
+  readonly commits: CommitBody[] = [];
   readonly requests: string[] = [];
   /** Answers the next requests with these statuses instead of serving them. */
   readonly failures: number[] = [];
@@ -41,12 +36,12 @@ export class FakeThingsCloud {
   };
 
   /** Adds commits to the end of the history. */
-  append(...commits: WireCommit[]): void {
+  append(...commits: CommitBody[]): void {
     this.commits.push(...commits);
   }
 
   /** Starts a new history under a new key, as an account reset does. */
-  replaceHistory(...commits: WireCommit[]): void {
+  replaceHistory(...commits: CommitBody[]): void {
     this.historyKey = `${this.historyKey}-next`;
     this.commits.splice(0, this.commits.length, ...commits);
   }
@@ -123,7 +118,7 @@ export class FakeThingsCloud {
   }
 }
 
-function isCommitBody(body: unknown): body is WireCommit {
+function isCommitBody(body: unknown): body is CommitBody {
   if (!isRecord(body)) return false;
   return Object.values(body).every(
     (change) =>

@@ -162,12 +162,8 @@ export interface ItemGroup {
 
 /** Buckets rows under headers in the order the headers first appear. */
 export function groupBy(items: readonly Item[], header: (item: Item) => string): ItemGroup[] {
-  const groups = new Map<string, Item[]>();
-  for (const item of items) {
-    const key = header(item);
-    const members = groups.get(key);
-    if (members === undefined) groups.set(key, [item]);
-    else members.push(item);
-  }
-  return [...groups].map(([key, members]) => ({ header: key, items: members }));
+  return Array.from(Map.groupBy(items, header), ([key, members]) => ({
+    header: key,
+    items: members,
+  }));
 }

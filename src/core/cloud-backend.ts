@@ -54,11 +54,9 @@ export class CloudBackend implements Backend {
         client: options.writes,
         sync: options.sync,
         clock: options.clock,
-        ...(options.logger === undefined ? {} : { logger: options.logger }),
-        ...(options.createIdentifier === undefined
-          ? {}
-          : { createIdentifier: options.createIdentifier }),
-        ...(options.writeMode === undefined ? {} : { mode: options.writeMode }),
+        logger: options.logger,
+        createIdentifier: options.createIdentifier,
+        mode: options.writeMode,
       });
     }
   }

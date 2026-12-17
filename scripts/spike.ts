@@ -139,7 +139,7 @@ interface KindTally {
   readonly keys: Map<string, Map<string, number>>;
 }
 
-function newKindTally(): KindTally {
+function emptyTally(): KindTally {
   return { operations: new Map(), keys: new Map() };
 }
 
@@ -155,7 +155,7 @@ function histogram(path: string): void {
       items += 1;
       if (isCanonicalIdentifier(id)) identifiers.canonical += 1;
       else identifiers.other += 1;
-      const kind = kinds.get(item.kind) ?? newKindTally();
+      const kind = kinds.get(item.kind) ?? emptyTally();
       kinds.set(item.kind, kind);
       kind.operations.set(item.operation, (kind.operations.get(item.operation) ?? 0) + 1);
       for (const [key, value] of Object.entries(item.properties)) {

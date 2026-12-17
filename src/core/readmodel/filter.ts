@@ -1,4 +1,5 @@
 import type { SqlValue } from "../sql.ts";
+import { nonEmpty } from "../text.ts";
 import { addDays, packCalendarDay } from "./calendar.ts";
 import type { Calendar, CalendarDay } from "./calendar.ts";
 import { startCodes, statusCodes, typeCodes } from "./codes.ts";
@@ -27,42 +28,42 @@ export type DateFilter =
 
 /** Every condition a task query can carry; an unset field does not filter. */
 export interface TaskFilter {
-  readonly uuid?: string;
-  readonly uuidPrefix?: string;
-  readonly title?: string;
-  readonly types?: readonly TaskType[];
-  readonly status?: Status;
+  readonly uuid?: string | undefined;
+  readonly uuidPrefix?: string | undefined;
+  readonly title?: string | undefined;
+  readonly types?: readonly TaskType[] | undefined;
+  readonly status?: Status | undefined;
   /** Keeps completed and canceled tasks; status takes precedence. */
-  readonly closed?: boolean;
-  readonly start?: Start;
-  readonly area?: string;
-  readonly hasArea?: boolean;
-  readonly project?: string;
-  readonly hasProject?: boolean;
-  readonly heading?: string;
-  readonly hasHeading?: boolean;
-  readonly tag?: string;
-  readonly hasTags?: boolean;
-  readonly trash?: TrashScope;
-  readonly templates?: TemplateScope;
-  readonly startDate?: DateFilter;
-  readonly stopDate?: DateFilter;
-  readonly deadline?: DateFilter;
+  readonly closed?: boolean | undefined;
+  readonly start?: Start | undefined;
+  readonly area?: string | undefined;
+  readonly hasArea?: boolean | undefined;
+  readonly project?: string | undefined;
+  readonly hasProject?: boolean | undefined;
+  readonly heading?: string | undefined;
+  readonly hasHeading?: boolean | undefined;
+  readonly tag?: string | undefined;
+  readonly hasTags?: boolean | undefined;
+  readonly trash?: TrashScope | undefined;
+  readonly templates?: TemplateScope | undefined;
+  readonly startDate?: DateFilter | undefined;
+  readonly stopDate?: DateFilter | undefined;
+  readonly deadline?: DateFilter | undefined;
   /** Keeps tasks created strictly after this instant, in Unix seconds. */
-  readonly createdAfter?: number;
-  readonly search?: string;
+  readonly createdAfter?: number | undefined;
+  readonly search?: string | undefined;
   /** Keeps the tasks the app lists in Today. */
-  readonly inToday?: boolean;
+  readonly inToday?: boolean | undefined;
   /** Keeps the tasks the app files under a future day in Upcoming. */
-  readonly inUpcoming?: boolean;
+  readonly inUpcoming?: boolean | undefined;
   /** Drops tasks of a Someday project, as Anytime does. */
-  readonly containerNotSomeday?: boolean;
+  readonly containerNotSomeday?: boolean | undefined;
   /** Drops tasks of a closed project, which the Logbook folds into the project. */
-  readonly containerOpen?: boolean;
+  readonly containerOpen?: boolean | undefined;
   /** Drops tasks of a trashed project, which the Trash folds into the project. */
-  readonly containerNotTrashed?: boolean;
-  readonly order?: TaskOrder;
-  readonly limit?: number;
+  readonly containerNotTrashed?: boolean | undefined;
+  readonly order?: TaskOrder | undefined;
+  readonly limit?: number | undefined;
 }
 
 /** A SQL statement with its bound parameters. */
@@ -231,10 +232,10 @@ function taskConditions(filter: TaskFilter, context: QueryContext): Conditions {
   if (filter.start !== undefined) c.add(`TASK.start = ${integer(startCodes[filter.start])}`);
 
   c.equal("TASK.uuid", filter.uuid);
-  if (filter.uuidPrefix !== undefined && filter.uuidPrefix !== "") {
+  if (nonEmpty(filter.uuidPrefix)) {
     c.add(prefixCondition("TASK.uuid"), filter.uuidPrefix);
   }
-  if (filter.title !== undefined && filter.title !== "") {
+  if (nonEmpty(filter.title)) {
     c.add(containsCondition("TASK.title"), filter.title);
   }
 
@@ -267,7 +268,7 @@ function taskConditions(filter: TaskFilter, context: QueryContext): Conditions {
   packedDayCondition(c, "TASK.deadline", filter.deadline, context.today);
 
   if (filter.createdAfter !== undefined) c.add("TASK.creationDate > ?", filter.createdAfter);
-  if (filter.search !== undefined && filter.search !== "") {
+  if (nonEmpty(filter.search)) {
     c.add(
       `(${containsCondition("TASK.title")} OR ${containsCondition("TASK.notes")})`,
       filter.search,

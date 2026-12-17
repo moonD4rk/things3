@@ -155,17 +155,13 @@ function found<T>(query: string, match: T | undefined): T {
 }
 
 function tiered<T extends Match>(items: readonly T[], query: string): T[] {
-  const byUuid: T[] = [];
-  const byExact: T[] = [];
-  const bySubstring: T[] = [];
   const lower = query.toLowerCase();
-  for (const item of items) {
-    if (item.uuid === query) byUuid.push(item);
-    else if (equalsIgnoringCase(item.title, query)) byExact.push(item);
-    else if (item.title.toLowerCase().includes(lower)) bySubstring.push(item);
-  }
-  if (byUuid.length > 0) return byUuid;
-  return byExact.length > 0 ? byExact : bySubstring;
+  const tiers = Object.groupBy(items, (item) => {
+    if (item.uuid === query) return "uuid";
+    if (equalsIgnoringCase(item.title, query)) return "exact";
+    return item.title.toLowerCase().includes(lower) ? "substring" : "none";
+  });
+  return tiers.uuid ?? tiers.exact ?? tiers.substring ?? [];
 }
 
 /** Thrown for a write target that may not be changed: a trashed item or a repeating series. */

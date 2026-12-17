@@ -152,13 +152,16 @@ function monthName(month: number): string {
   return months[month - 1] ?? `month ${month}`;
 }
 
+const ordinalRules = new Intl.PluralRules("en-US", { type: "ordinal" });
+const ordinalSuffixes: Readonly<Record<Intl.LDMLPluralRule, string>> = {
+  zero: "th",
+  one: "st",
+  two: "nd",
+  few: "rd",
+  many: "th",
+  other: "th",
+};
+
 function ordinal(n: number): string {
-  if (n < 0) return "last";
-  let suffix = "th";
-  if (n % 100 < 11 || n % 100 > 13) {
-    if (n % 10 === 1) suffix = "st";
-    else if (n % 10 === 2) suffix = "nd";
-    else if (n % 10 === 3) suffix = "rd";
-  }
-  return `${n}${suffix}`;
+  return n < 0 ? "last" : `${n}${ordinalSuffixes[ordinalRules.select(n)]}`;
 }

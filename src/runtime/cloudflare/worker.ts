@@ -1,3 +1,5 @@
+import { nonEmpty } from "../../core/text.ts";
+
 export { ThingsAccount } from "./account.ts";
 
 const accountName = "account";
@@ -20,7 +22,7 @@ export default {
 // A shared bearer token guards every route until the deployment RFC settles how users sign in.
 async function refuse(request: Request, env: Cloudflare.Env): Promise<Response | undefined> {
   const token = env.THINGS_MCP_TOKEN;
-  if (token === undefined || token === "") return notFound();
+  if (!nonEmpty(token)) return notFound();
   if (await bearerMatches(request, token)) return undefined;
   return new Response("Unauthorized\n", {
     status: 401,

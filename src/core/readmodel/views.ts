@@ -96,21 +96,25 @@ export function trash(model: ReadModel): Item[] {
 
 /** Lists a sidebar view; days bounds upcoming and deadlines, and logbook defaults to 30 days, 0 for all. */
 export function view(model: ReadModel, name: ViewName, days?: number): Item[] {
-  if (name === "inbox") return inbox(model);
-  if (name === "today") return today(model);
-  if (name === "anytime") return anytime(model);
-  if (name === "someday") return someday(model);
-  if (name === "trash") return trash(model);
-  if (name === "upcoming") {
-    return within(upcoming(model), (item) => item.startDate ?? item.deadline, model.today(), days);
-  }
-  // Overdue items stay in deadlines: they are still due.
-  if (name === "deadlines") {
-    return within(deadlines(model), (item) => item.deadline, model.today(), days);
-  }
-  const window = days ?? 30;
-  return logbook(model, window > 0 ? addDays(model.today(), -window) : undefined);
+  return viewsByName[name](model, days);
 }
+
+const viewsByName: Readonly<
+  Record<ViewName, (model: ReadModel, days: number | undefined) => Item[]>
+> = {
+  inbox,
+  today,
+  anytime,
+  someday,
+  trash,
+  upcoming: (model, days) =>
+    within(upcoming(model), (item) => item.startDate ?? item.deadline, model.today(), days),
+  // Overdue items stay in deadlines: they are still due.
+  deadlines: (model, days) =>
+    within(deadlines(model), (item) => item.deadline, model.today(), days),
+  logbook: (model, days = 30) =>
+    logbook(model, days > 0 ? addDays(model.today(), -days) : undefined),
+};
 
 function within(
   items: Item[],

@@ -1,4 +1,5 @@
 import { isRecord } from "../json.ts";
+import { unescapeXml } from "./xml.ts";
 
 /** Replaces `length` UTF-8 bytes at byte `position`; checksum is the CRC-32 of the result. */
 export interface NotePatch {
@@ -91,18 +92,13 @@ function readPatches(value: unknown): NotePatch[] | undefined {
     const position = entry["p"];
     const length = entry["l"];
     const replacement = entry["r"] ?? "";
-    const checksum = readChecksum(entry["ch"]);
+    const checksum = entry["ch"] ?? undefined;
     if (!isByteCount(position) || !isByteCount(length) || typeof replacement !== "string")
       return undefined;
-    if (checksum === false) return undefined;
+    if (checksum !== undefined && !isByteCount(checksum)) return undefined;
     patches.push({ position, length, replacement, checksum });
   }
   return patches;
-}
-
-function readChecksum(value: unknown): number | undefined | false {
-  if (value === undefined || value === null) return undefined;
-  return isByteCount(value) ? value : false;
 }
 
 function isByteCount(value: unknown): value is number {
@@ -117,20 +113,3 @@ function legacyNoteText(value: string): string {
   const match = legacyNote.exec(value);
   return match?.[1] === undefined ? value : unescapeXml(match[1]);
 }
-
-function unescapeXml(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|lt|gt|amp|quot|apos);/giu, (entity, name: string) => {
-    const lower = name.toLowerCase();
-    if (lower.startsWith("#x")) return String.fromCodePoint(Number.parseInt(lower.slice(2), 16));
-    if (lower.startsWith("#")) return String.fromCodePoint(Number.parseInt(lower.slice(1), 10));
-    return xmlEntities[lower] ?? entity;
-  });
-}
-
-const xmlEntities: Readonly<Record<string, string>> = {
-  lt: "<",
-  gt: ">",
-  amp: "&",
-  quot: '"',
-  apos: "'",
-};

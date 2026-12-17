@@ -102,10 +102,7 @@ export function listProjects(
   const { model } = context.backend;
   const area = nonEmpty(input.area) ? resolveArea(model, input.area).uuid : undefined;
   const status = statusFilter(input.status ?? "incomplete");
-  let projects: Project[] = model.projects({
-    ...(status === undefined ? {} : { status }),
-    ...(area === undefined ? {} : { area }),
-  });
+  let projects: Project[] = model.projects({ status, area });
   if (nonEmpty(input.tag)) projects = tagged(projects, input.tag);
   return pageOf(
     projects.map((project) => itemOutput(project, model.calendar)),
@@ -129,7 +126,7 @@ export function listTags(context: ToolContext, input: PageInput): PageResult<Tag
 export function search(context: ToolContext, input: SearchInput): PageResult<ItemOutput> {
   const { model } = context.backend;
   const status = statusFilter(input.status ?? "any");
-  const filter = { search: input.query, ...(status === undefined ? {} : { status }) };
+  const filter = { search: input.query, status };
   const kind = input.type ?? "any";
   const items: Item[] = [];
   if (kind !== "project") {

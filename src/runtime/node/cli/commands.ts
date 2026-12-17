@@ -28,7 +28,7 @@ import {
   resolveOne,
 } from "../../../core/resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../../../core/scheme/url.ts";
-import { equalsIgnoringCase } from "../../../core/text.ts";
+import { equalsIgnoringCase, nonEmpty } from "../../../core/text.ts";
 import { areaOutput, itemOutput, tagOutput } from "../../../core/tools/convert.ts";
 import {
   addProjectAction,
@@ -239,11 +239,11 @@ interface ViewSpec {
   readonly container?: boolean;
 }
 
-const weekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const weekdayFormat = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" });
 
 function weekdayOf(day: CalendarDay): string {
   const [year, month, date] = splitDay(day);
-  return weekdays[new Date(Date.UTC(year, month - 1, date)).getUTCDay()] ?? "";
+  return weekdayFormat.format(Date.UTC(year, month - 1, date));
 }
 
 // Today is sectioned only when This Evening has rows; a plain list reads cleaner otherwise.
@@ -383,14 +383,8 @@ const collectionCommands: readonly Command<Call>[] = [
       const status = projectStatus(call.flags.string("status") ?? "incomplete");
       const { model } = await call.backend();
       const areaQuery = call.flags.string("area");
-      const area =
-        areaQuery === undefined || areaQuery === ""
-          ? undefined
-          : resolveArea(model, areaQuery).uuid;
-      const projects = model.projects({
-        ...(status === undefined ? {} : { status }),
-        ...(area === undefined ? {} : { area }),
-      });
+      const area = nonEmpty(areaQuery) ? resolveArea(model, areaQuery).uuid : undefined;
+      const projects = model.projects({ status, area });
       outputItems(call, model, projects);
     },
   },

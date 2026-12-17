@@ -45,12 +45,12 @@ export interface CloudWriterOptions {
   readonly db: SqlDatabase;
   readonly model: ReadModel;
   readonly client: CommitClient;
-  /** Brings the replica to the head of the history; the backend's single-flight sync. */
+  /** Brings the replica to the head of the history; the backend's coalesced sync. */
   readonly sync: () => Promise<unknown>;
   readonly clock: Clock;
-  readonly createIdentifier?: () => string;
-  readonly logger?: Logger;
-  readonly mode?: WriteMode;
+  readonly createIdentifier?: (() => string) | undefined;
+  readonly logger?: Logger | undefined;
+  readonly mode?: WriteMode | undefined;
 }
 
 type Render = (context: RenderContext, item: Item | undefined) => Plan | undefined;

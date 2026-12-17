@@ -13,6 +13,7 @@ import { readSyncState } from "../../core/sync/store.ts";
 import type { SyncState } from "../../core/sync/store.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
 import type { SyncReport } from "../../core/sync/sync.ts";
+import { nonEmpty } from "../../core/text.ts";
 import { createServer } from "../../core/tools/server.ts";
 import { version } from "../../core/version.ts";
 import { DurableObjectSqlDatabase } from "./sql.ts";
@@ -153,7 +154,7 @@ function cursorOf(state: SyncState): Cursor {
 function credentials(env: Cloudflare.Env): Credentials {
   const email = env.THINGS_EMAIL;
   const password = env.THINGS_PASSWORD;
-  if (email === undefined || email === "" || password === undefined || password === "") {
+  if (!nonEmpty(email) || !nonEmpty(password)) {
     throw new Error("THINGS_EMAIL and THINGS_PASSWORD must be set");
   }
   return { email, password };

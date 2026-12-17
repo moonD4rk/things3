@@ -226,14 +226,8 @@ function fold(char: string): string {
 /** ReadOnlyError reports a write target that may not be changed: a trashed item or a repeating series. */
 export class ReadOnlyError extends Error {}
 
-/**
- * resolveTarget resolves the target of a write: exactly one to-do or project, and one that may be changed. A
- * to-do comes back with its checklist, the state a write is later confirmed against.
- */
-export function resolveTarget(model: ReadModel, query: string, prefer: Preference): Item {
-  const match = resolveOne(model, query, prefer);
-  if (match.kind !== "todo" && match.kind !== "project") throw new NotFoundError(query);
-  const item = match.kind === "todo" ? match.todo : match.project;
+/** checkWritable refuses a write target in the Trash or one that is a repeating series. */
+export function checkWritable(item: Item): void {
   if (item.trashed) {
     throw new ReadOnlyError(
       `${goQuote(item.title)} is in the Trash; restore it in Things before changing it`,
@@ -244,6 +238,17 @@ export function resolveTarget(model: ReadModel, query: string, prefer: Preferenc
       `${goQuote(item.title)} is a repeating series, which only the Things app itself can change`,
     );
   }
+}
+
+/**
+ * resolveTarget resolves the target of a write: exactly one to-do or project, and one that may be changed. A
+ * to-do comes back with its checklist, the state a write is later confirmed against.
+ */
+export function resolveTarget(model: ReadModel, query: string, prefer: Preference): Item {
+  const match = resolveOne(model, query, prefer);
+  if (match.kind !== "todo" && match.kind !== "project") throw new NotFoundError(query);
+  const item = match.kind === "todo" ? match.todo : match.project;
+  checkWritable(item);
   if (item.type === "project") return item;
   const [todo] = model.todos(
     { uuid: item.uuid, trash: "any", templates: "any", limit: 1 },

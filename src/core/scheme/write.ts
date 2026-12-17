@@ -1,4 +1,18 @@
-import { formatTimeOfDay, InputError } from "../change/change.ts";
+import {
+  characters,
+  checklistItemWithNewline,
+  formatTimeOfDay,
+  InputError,
+  maxChecklistItems,
+  maxNotesLength,
+  maxTitleLength,
+  notesTooLong,
+  reminderNeedsDate,
+  reminderNeedsScheduledDay,
+  titleTooLong,
+  titleWithNewline,
+  tooManyChecklistItems,
+} from "../change/change.ts";
 import type {
   Destination,
   Edit,
@@ -12,26 +26,10 @@ import type {
 import type { Item } from "../readmodel/model.ts";
 import { encodeQuery } from "./url.ts";
 
-/** maxTitleLength is the longest title the URL scheme takes, in characters. */
-export const maxTitleLength = 4000;
-/** maxNotesLength is the longest note the URL scheme takes, in characters. */
-export const maxNotesLength = 10_000;
-/** maxChecklistItems is the most checklist items one URL may carry. */
-export const maxChecklistItems = 100;
-
 /** AuthToken returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
 export type AuthToken = () => string;
 
-const titleTooLong = `things3: title exceeds ${maxTitleLength} character limit`;
-const notesTooLong = `things3: notes exceed ${maxNotesLength} character limit`;
-const tooManyChecklistItems = `things3: checklist exceeds ${maxChecklistItems} item limit`;
 const tagWithComma = "things3: tag must not contain a comma";
-const checklistItemWithNewline = "things3: checklist item must not contain a newline";
-const titleWithNewline = "things3: title must not contain a newline";
-const reminderNeedsDate =
-  "things3: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)";
-const reminderNeedsScheduledDay =
-  "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today";
 
 type Command = "add" | "add-project" | "update" | "update-project";
 
@@ -105,8 +103,7 @@ class SchemeUrl {
   }
 
   #limited(key: string, value: string, limit: number, tooLong: string): this {
-    // Go counted runes, which are code points, not UTF-16 units or graphemes.
-    if (Array.from(value).length > limit) {
+    if (characters(value) > limit) {
       this.#error = tooLong;
       return this;
     }
@@ -133,7 +130,7 @@ export function addTodoUrl(todo: NewTodo): string {
   if (todo.checklist !== undefined) {
     url.checklist("checklist-items", todo.checklist, maxChecklistItems);
   }
-  if (todo.listId !== undefined) url.set("list-id", todo.listId);
+  if (todo.list !== undefined) url.set("list-id", todo.list.uuid);
   if (todo.headingId !== undefined) url.set("heading-id", todo.headingId);
   return url.build();
 }

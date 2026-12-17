@@ -167,19 +167,25 @@ export const getOutput = object(
 );
 
 /** writeOutput is the output of every write: whether it succeeded, and whether it was confirmed. */
-export const writeOutput = object(
-  {
-    success: boolean(),
-    error: toolError,
-    verified: boolean("whether the write was confirmed in the database"),
-    message: string(),
-    item: described(
-      object(itemProperties, itemRequired, true),
-      "the item as it stands after a confirmed write",
-    ),
-  },
-  ["success", "verified"],
-);
+export function writeOutput(kind: BackendKind): JsonSchema {
+  return object(
+    {
+      success: boolean(),
+      error: toolError,
+      verified: boolean(
+        kind === "local"
+          ? "whether the write was confirmed in the database"
+          : "whether the write read back from Things Cloud as it was sent",
+      ),
+      message: string(),
+      item: described(
+        object(itemProperties, itemRequired, true),
+        "the item as it stands after a confirmed write",
+      ),
+    },
+    ["success", "verified"],
+  );
+}
 
 /** openOutput is the output of open: the result of a write, with the link and whether it was followed. */
 export function openOutput(kind: BackendKind): JsonSchema {
@@ -276,37 +282,47 @@ export const openInput = object(
 
 const whenText = "today, tomorrow, evening, anytime, someday, or YYYY-MM-DD";
 
+function tagsText(kind: BackendKind): string {
+  return kind === "local"
+    ? "tag names; unknown tags are ignored by Things"
+    : "tag names; each must already exist in Things";
+}
+
 /** addTodoInput is the input of add_todo. */
-export const addTodoInput = object(
-  {
-    title: string("the todo title"),
-    notes: string("the todo notes"),
-    when: string(`schedule: ${whenText}`),
-    deadline: string("deadline date, YYYY-MM-DD"),
-    reminder: string("reminder time, HH:MM"),
-    tags: list(string(), "tag names; unknown tags are ignored by Things"),
-    checklist: list(string(), "checklist item titles"),
-    project: string("destination project (UUID, prefix, or title)"),
-    area: string("destination area (UUID, prefix, or title); mutually exclusive with project"),
-    heading: string("a heading within the destination project; requires project"),
-  },
-  ["title"],
-);
+export function addTodoInput(kind: BackendKind): JsonSchema {
+  return object(
+    {
+      title: string("the todo title"),
+      notes: string("the todo notes"),
+      when: string(`schedule: ${whenText}`),
+      deadline: string("deadline date, YYYY-MM-DD"),
+      reminder: string("reminder time, HH:MM"),
+      tags: list(string(), tagsText(kind)),
+      checklist: list(string(), "checklist item titles"),
+      project: string("destination project (UUID, prefix, or title)"),
+      area: string("destination area (UUID, prefix, or title); mutually exclusive with project"),
+      heading: string("a heading within the destination project; requires project"),
+    },
+    ["title"],
+  );
+}
 
 /** addProjectInput is the input of add_project. */
-export const addProjectInput = object(
-  {
-    title: string("the project title"),
-    notes: string("the project notes"),
-    when: string(`schedule: ${whenText}`),
-    deadline: string("deadline date, YYYY-MM-DD"),
-    reminder: string("reminder time, HH:MM"),
-    tags: list(string(), "tag names; unknown tags are ignored by Things"),
-    area: string("destination area (UUID, prefix, or title)"),
-    todos: list(string(), "initial child todo titles"),
-  },
-  ["title"],
-);
+export function addProjectInput(kind: BackendKind): JsonSchema {
+  return object(
+    {
+      title: string("the project title"),
+      notes: string("the project notes"),
+      when: string(`schedule: ${whenText}`),
+      deadline: string("deadline date, YYYY-MM-DD"),
+      reminder: string("reminder time, HH:MM"),
+      tags: list(string(), tagsText(kind)),
+      area: string("destination area (UUID, prefix, or title)"),
+      todos: list(string(), "initial child todo titles"),
+    },
+    ["title"],
+  );
+}
 
 /** completeInput is the input of complete. */
 export const completeInput = object(

@@ -15,6 +15,7 @@ declare global {
       THINGS_SPIKE?: string;
       THINGS_TIMEZONE?: string;
       THINGS_MCP_TOKEN?: string;
+      THINGS_WRITES?: string;
     }
   }
 }

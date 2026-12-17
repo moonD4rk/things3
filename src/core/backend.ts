@@ -39,6 +39,16 @@ export interface Writer {
   edit(target: Item, edit: Edit): Promise<WriteOutcome>;
 }
 
+/** WriteRefusedError is a write the backend refuses for a reason that retrying does not fix; hint says what does. */
+export class WriteRefusedError extends Error {
+  readonly hint: string;
+
+  constructor(message: string, hint: string) {
+    super(message);
+    this.hint = hint;
+  }
+}
+
 /** unchangedMessage is the message of a write that was not sent because the item already is as asked. */
 export const unchangedMessage =
   "nothing to change: the item is already as requested, so nothing was sent";

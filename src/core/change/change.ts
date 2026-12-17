@@ -13,6 +13,35 @@ import { goQuote } from "../quote.ts";
 /** InputError is a change that cannot be expressed: the request is wrong, not the environment. */
 export class InputError extends Error {}
 
+/** maxTitleLength is the longest title a write takes, in characters, a limit of the URL scheme. */
+export const maxTitleLength = 4000;
+/** maxNotesLength is the longest note a write takes, in characters, a limit of the URL scheme. */
+export const maxNotesLength = 10_000;
+/** maxChecklistItems is the most checklist items one write takes, a limit of the URL scheme. */
+export const maxChecklistItems = 100;
+
+/** titleTooLong is the error of a title over maxTitleLength. */
+export const titleTooLong = `things3: title exceeds ${maxTitleLength} character limit`;
+/** notesTooLong is the error of notes over maxNotesLength. */
+export const notesTooLong = `things3: notes exceed ${maxNotesLength} character limit`;
+/** tooManyChecklistItems is the error of a checklist over maxChecklistItems. */
+export const tooManyChecklistItems = `things3: checklist exceeds ${maxChecklistItems} item limit`;
+/** titleWithNewline is the error of a title with a line break: the app's titles are one line. */
+export const titleWithNewline = "things3: title must not contain a newline";
+/** checklistItemWithNewline is the error of a checklist item with a line break. */
+export const checklistItemWithNewline = "things3: checklist item must not contain a newline";
+/** reminderNeedsDate is the error of a reminder on an item scheduled for no particular day. */
+export const reminderNeedsDate =
+  "things3: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)";
+/** reminderNeedsScheduledDay is the error of an edit that sets a reminder on an item with no day. */
+export const reminderNeedsScheduledDay =
+  "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today";
+
+/** characters counts code points, as Go counted runes: not UTF-16 units or graphemes. */
+export function characters(text: string): number {
+  return Array.from(text).length;
+}
+
 /** TimeOfDay is a reminder's time, on the day the item is scheduled for. */
 export interface TimeOfDay {
   readonly hour: number;
@@ -41,9 +70,9 @@ export interface NewTodo {
   readonly reminder?: TimeOfDay | undefined;
   readonly tags?: readonly string[] | undefined;
   readonly checklist?: readonly string[] | undefined;
-  /** listId is the project or area the to-do goes into. */
-  readonly listId?: string | undefined;
-  /** headingId is a heading of the project in listId. */
+  /** list is the project or area the to-do goes into. */
+  readonly list?: Destination | undefined;
+  /** headingId is a heading of the project in list. */
   readonly headingId?: string | undefined;
 }
 
@@ -104,11 +133,39 @@ export function parseTimeOfDay(text: string): TimeOfDay {
   return { hour, minute };
 }
 
+/** firstWritableDay and lastWritableDay bound the days a write may set: the app reads 4001-01-01 as a sentinel. */
+export const firstWritableDay = "1970-01-01";
+/** lastWritableDay is the last day a write may set. */
+export const lastWritableDay = "4000-12-31";
+
 /** parseDate reads a YYYY-MM-DD date, naming the field in the error. */
 export function parseDate(field: string, text: string): CalendarDay {
   const day = parseDay(text);
   if (day === undefined) throw new InputError(`invalid ${field} ${goQuote(text)}: use YYYY-MM-DD`);
+  return writable(field, day);
+}
+
+function writable(field: string, day: CalendarDay): CalendarDay {
+  if (day < firstWritableDay || day > lastWritableDay) {
+    throw new InputError(
+      `invalid ${field} ${goQuote(day)}: use a day from ${firstWritableDay} to ${lastWritableDay}`,
+    );
+  }
   return day;
+}
+
+/** checkWellFormed refuses text with an unpaired surrogate or a NUL, which no store reads back as sent. */
+export function checkWellFormed(values: object): void {
+  for (const [field, value] of Object.entries(values)) {
+    const entry: unknown = value;
+    const texts: readonly unknown[] = Array.isArray(entry) ? entry : [entry];
+    for (const text of texts) {
+      if (typeof text !== "string") continue;
+      if (!text.isWellFormed() || text.includes("\u0000")) {
+        throw new InputError(`things3: ${field} must be valid Unicode text without NUL characters`);
+      }
+    }
+  }
 }
 
 /** parseWhen reads today, tomorrow, evening, anytime, someday, or a YYYY-MM-DD day. */
@@ -117,7 +174,7 @@ export function parseWhen(text: string, today: CalendarDay): When {
   if (text === "tomorrow") return { kind: "day", day: addDays(today, 1) };
   if (text === "evening" || text === "anytime" || text === "someday") return { kind: text };
   const day = parseDay(text);
-  if (day !== undefined) return { kind: "day", day };
+  if (day !== undefined) return { kind: "day", day: writable("when", day) };
   throw new InputError(
     `things3: unrecognized when value ${goQuote(text)} (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)`,
   );
@@ -211,6 +268,8 @@ export function scheduleUnchanged(item: Item, schedule: Schedule, today: Calenda
     return evening && item.start === startAnytime && item.startDate === today;
   }
   if (evening || item.startDate !== when.day || when.day < today) return false;
+  // A project's This Evening bucket is not read, so a project for today is never known to be unchanged.
+  if (item.type === "project" && when.day === today) return false;
   return item.start === (when.day === today ? startAnytime : startSomeday);
 }
 

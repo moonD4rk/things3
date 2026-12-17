@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Things Cloud sync and replica | 019 | Implemented; spike done on a test account |
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
-| Writes through Things Cloud | 021 | Planned |
+| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak on a test account is next |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
 | CLI on both backends | 018 | Planned |
 
@@ -21,7 +21,7 @@
 - Things Cloud keeps each account as an append-only history of commits. A sync pulls the commits after its cursor and folds them into a SQLite replica whose tables and columns are named and typed like the Things app's own database, so one read model serves the replica and the app's database alike.
 - The raw pages are kept beside the replica: a fix to the mapping refolds the history without downloading it again.
 - On Cloudflare each account is one Durable Object that owns its replica. The same core runs on Node over `node:sqlite`.
-- Reading an account issues only GET requests. Writes to Things Cloud wait for the gates of RFC 021.
+- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`, and stay off for real accounts until the gates of RFC 021 pass.
 
 ## Use
 
@@ -30,9 +30,9 @@ The MCP tools are those of the Go server, with the same names, parameters, and r
 | Backend | Reads | Writes | `open` |
 | --- | --- | --- | --- |
 | `local` | The Things app's database on this Mac, read-only | Through the Things URL scheme, each confirmed in the database | Brings the app forward on the item or list |
-| `cloud` | A replica of the account, synced from Things Cloud before every call | Not yet (RFC 021) | Returns the `things:///` link, which opens the app on any of the user's devices |
+| `cloud` | A replica of the account, synced from Things Cloud before every call | With `THINGS_WRITES=1`: commits to Things Cloud, each read back and compared | Returns the `things:///` link, which opens the app on any of the user's devices |
 
-A write that would change nothing is not sent, and its result says so. On the cloud backend, calls answer `execution_failed` until the first sync of an account has finished.
+A write that would change nothing is not sent, and its result says so. On the cloud backend, calls answer `execution_failed` until the first sync of an account has finished. Cloud writes take existing tags only (an unknown tag is an error), close a project only once its to-dos are closed, and leave repeating to-dos alone; deleting, trashing, and moving to the Inbox are not offered on either backend.
 
 ### On a Mac with Things
 
@@ -59,11 +59,11 @@ THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin \
   node src/runtime/node/main.ts mcp --backend cloud
 ```
 
-The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
+`THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
 
 ### On Cloudflare
 
-The Worker serves the tools at `/mcp` from the account's Durable Object. It needs the secrets `THINGS_EMAIL`, `THINGS_PASSWORD`, and `THINGS_MCP_TOKEN`, and the variable `THINGS_TIMEZONE`. Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
+The Worker serves the tools at `/mcp` from the account's Durable Object. It needs the secrets `THINGS_EMAIL`, `THINGS_PASSWORD`, and `THINGS_MCP_TOKEN`, and the variable `THINGS_TIMEZONE`; the variable `THINGS_WRITES=1` turns the write tools on. Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
 
 ## Development
 
@@ -82,10 +82,11 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vitest 5 with 
 
 | Path | Contents |
 | --- | --- |
-| `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the URL scheme, and the MCP tools |
+| `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the two write renderers (URL scheme and Things Cloud commits), and the MCP tools |
 | `src/runtime/node/` | The `things3` command, database discovery, URL execution, and the `node:sqlite` adapter |
 | `src/runtime/cloudflare/` | The Durable Object and the Worker |
 | `scripts/spike.ts` | The feasibility spike of RFC 019 |
+| `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |
 | `testdata/main.sqlite` | A Things app database, the reference for the replica schema |
 | `testdata/tapes/` | Recorded Things Cloud responses from a disposable account, with secrets scrubbed |
 | `testdata/golden/` | Answers of the Go server over the fixture, which the TypeScript tools must reproduce exactly |
@@ -99,6 +100,14 @@ pnpm spike compare /tmp/replica.sqlite /tmp/things-copy.sqlite
 ```
 
 `sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, and `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account. The spike sends only GET requests. Its replica holds the account's data: keep it outside the repository.
+
+### Write soak
+
+```bash
+THINGS_EMAIL=... THINGS_PASSWORD=... pnpm soak --rounds 3
+```
+
+The soak writes to Things Cloud, so it runs only against a disposable account: it refuses an account without an area titled `things3 soak` and writes only inside that area. It performs every write the tools offer and stops at the first one that does not verify; then the Things app, signed in to the same account, must show what it printed, also after a quit and relaunch.
 
 ## Privacy
 

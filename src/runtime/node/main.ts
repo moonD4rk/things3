@@ -178,8 +178,9 @@ function openCloud(path: string | undefined, logger: Logger): Opened {
       logger.info("synced", { commits: report.commits, head: report.headIndex });
     return report;
   });
+  const writes = process.env["THINGS_WRITES"] === "1" ? client : undefined;
   return {
-    backend: new CloudBackend({ db, clock: systemClock, calendar, sync }),
+    backend: new CloudBackend({ db, clock: systemClock, calendar, sync, writes, logger }),
     close: () => {
       db.close();
     },

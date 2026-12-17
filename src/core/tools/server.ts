@@ -165,33 +165,44 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
       input: StandardSchemaWithJSON<In, In>,
       run: (input: In) => Promise<WriteResult>,
     ): void => {
-      tool({ name, description, input, output: writeOutput, run, fail: writeFailure });
+      tool({
+        name,
+        description,
+        input,
+        output: writeOutput(backend.kind),
+        run,
+        fail: writeFailure,
+      });
     };
-    write("add_todo", descriptions.addTodo, fromJsonSchema<AddTodoInput>(addTodoInput), (input) =>
-      addTodo(context, input),
+    const about = (text: string): string => (backend.kind === "local" ? text : cloudWrite(text));
+    write(
+      "add_todo",
+      about(descriptions.addTodo),
+      fromJsonSchema<AddTodoInput>(addTodoInput(backend.kind)),
+      (input) => addTodo(context, input),
     );
     write(
       "add_project",
-      descriptions.addProject,
-      fromJsonSchema<AddProjectInput>(addProjectInput),
+      about(descriptions.addProject),
+      fromJsonSchema<AddProjectInput>(addProjectInput(backend.kind)),
       (input) => addProject(context, input),
     );
     write(
       "complete",
-      descriptions.complete,
+      about(descriptions.complete),
       fromJsonSchema<CompleteInput>(completeInput),
       (input) => complete(context, input),
     );
     write(
       "schedule",
-      descriptions.schedule,
+      about(descriptions.schedule),
       fromJsonSchema<ScheduleInput>(scheduleInput),
       (input) => schedule(context, input),
     );
-    write("move", descriptions.move, fromJsonSchema<MoveInput>(moveInput), (input) =>
+    write("move", about(descriptions.move), fromJsonSchema<MoveInput>(moveInput), (input) =>
       move(context, input),
     );
-    write("edit", descriptions.edit, fromJsonSchema<EditInput>(editInput), (input) =>
+    write("edit", about(descriptions.edit), fromJsonSchema<EditInput>(editInput), (input) =>
       edit(context, input),
     );
   }
@@ -206,6 +217,14 @@ export function createServer(backend: Backend, options: ServerOptions): McpServe
     });
   }
   return server;
+}
+
+// The write descriptions are Go's, written for the URL scheme; on the cloud three of their sentences differ.
+function cloudWrite(description: string): string {
+  return description
+    .replace("Unknown tags are ignored by Things.", "Tags must already exist in Things.")
+    .replace("The URL scheme cannot move items to the Inbox", "Items cannot move to the Inbox")
+    .replace(/verified in the database\.$/u, "verified by reading it back from Things Cloud.");
 }
 
 function writeFailure(error: ToolError): WriteResult {
@@ -231,16 +250,22 @@ export function instructions(kind: BackendKind, offers: InstructionOptions): str
     kind === "local"
       ? "Reads (list_todos, list_projects, list_areas, list_tags, search, get) query the local database."
       : "Reads (list_todos, list_projects, list_areas, list_tags, search, get) query a copy of the account that syncs from Things Cloud before every call.";
-  const writes = offers.writes
-    ? " Writes (add_todo, add_project, complete, schedule, move, edit) go through the Things URL scheme and are confirmed against the database; each result reports verified true or false. A write that would change nothing is not sent and reports verified true with the item as it stands. A schedule, move, or edit that Things ignores, such as one naming only unknown tags, reports false; complete is confirmed by the status itself."
-    : "";
+  const writes = !offers.writes
+    ? ""
+    : kind === "local"
+      ? " Writes (add_todo, add_project, complete, schedule, move, edit) go through the Things URL scheme and are confirmed against the database; each result reports verified true or false. A write that would change nothing is not sent and reports verified true with the item as it stands. A schedule, move, or edit that Things ignores, such as one naming only unknown tags, reports false; complete is confirmed by the status itself."
+      : " Writes (add_todo, add_project, complete, schedule, move, edit) are commits to the account's Things Cloud history, which every device then syncs; each is read back from Things Cloud and compared property by property, and the result reports verified true when the item reads back as written. A write that would change nothing is not sent and reports verified true with the item as it stands.";
   const opens = !offers.open
     ? ""
     : kind === "local"
       ? " open reveals an item or list in the Things app."
       : " open returns a things:/// link to an item or list, which opens it in the Things app on any of the user's devices.";
+  const limits =
+    kind === "local"
+      ? "Inherited URL-scheme limits: no delete or trash, no move to Inbox, checklist items can be replaced or added but not checked off or changed one by one, and unknown tags are ignored by Things. Trashed items and repeating series (template true) can be read and opened by UUID but not changed; repeat says how a series recurs."
+      : "Limits: no delete or trash, no move to Inbox, checklist items can be replaced or added but not checked off or changed one by one, tags must already exist (an unknown tag is an error), and a project closes only once its todos are closed. Trashed items and repeating todos, series and occurrences alike (repeating true), can be read and opened by UUID but not changed; repeat says how a series recurs.";
   const resolution = offers.writes
-    ? "Wherever a tool accepts an id, target, or destination it resolves a full UUID, a UUID prefix of four or more characters, an exact title, or a title substring. When a title names several items the single open one wins (the single closed one when reopening); a match that is still ambiguous returns candidate UUIDs to retry with. A todo reports the project and area it belongs to even when it sits under a heading or inside a project. Dates use YYYY-MM-DD; when also accepts today, tomorrow, evening, anytime, and someday; reminder uses HH:MM. Inherited URL-scheme limits: no delete or trash, no move to Inbox, checklist items can be replaced or added but not checked off or changed one by one, and unknown tags are ignored by Things. Trashed items and repeating series (template true) can be read and opened by UUID but not changed; repeat says how a series recurs."
+    ? `Wherever a tool accepts an id, target, or destination it resolves a full UUID, a UUID prefix of four or more characters, an exact title, or a title substring. When a title names several items the single open one wins (the single closed one when reopening); a match that is still ambiguous returns candidate UUIDs to retry with. A todo reports the project and area it belongs to even when it sits under a heading or inside a project. Dates use YYYY-MM-DD; when also accepts today, tomorrow, evening, anytime, and someday; reminder uses HH:MM. ${limits}`
     : "Wherever a tool accepts an id or target it resolves a full UUID, a UUID prefix of four or more characters, an exact title, or a title substring. When a title names several items the single open one wins; a match that is still ambiguous returns candidate UUIDs to retry with. A todo reports the project and area it belongs to even when it sits under a heading or inside a project. Dates use YYYY-MM-DD. Trashed items and repeating series (template true) can be read and opened by UUID; repeat says how a series recurs.";
   return [
     "things3 exposes the Things 3 task manager as verb-shaped tools that mirror its command line.",

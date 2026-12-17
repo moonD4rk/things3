@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019, implemented), read model and tools on the replica (RFC 020), cloud writes (RFC 021), local backend (RFC 022).
+Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, awaiting the soak), and local backend (RFC 022) are implemented; the CLI (phase 4) is next.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -20,6 +20,7 @@ pnpm run lint         # Oxlint with type-aware rules
 pnpm run format       # Oxfmt
 pnpm run build        # bundle the Worker (wrangler deploy --dry-run)
 pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
+pnpm soak             # the RFC 021 write soak; writes, so a disposable account only
 pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
 ```
 
@@ -33,6 +34,7 @@ pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
 - `src/core/readmodel/`: the port of the Go read model: filters to SQL, the eight views of RFC 016, and repeat rules. `src/core/resolve/` resolves ids and titles, and refuses trashed items and repeating series as write targets.
 - `src/core/change/`: a write in terms no backend owns (`NewTodo`, `Schedule`, `Edit`, ...), its parsers and rules, and the checks that a change would leave an item as it is. Each backend's `Writer` renders it.
 - `src/core/scheme/`: the local renderer. `write.ts` builds `things:///` URLs as the Go builders did, `confirm.ts` polls the database for the result, and `SchemeWriter` sends one write at a time.
+- `src/core/commit/`: the cloud renderer (RFC 021). `shapes.ts` builds the only payloads ever sent, each tested against the app's own commits in `testdata/tapes/`; `render.ts` turns a change into one commit; `CloudWriter` commits on top of the replica's head, retries a conflict once after a sync, and verifies by syncing back and comparing each property (`compare.ts`). `CloudBackend` gets a writer only with `THINGS_WRITES=1`.
 - `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with Go's JSON Schemas, and generates the instructions from the backend.
 - `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
 
@@ -50,6 +52,8 @@ Facts that are easy to get wrong:
 - Durable Object SQL caps a `LIKE` pattern at 50 bytes and a statement at 100 bound parameters: the read model matches with `instr(lower(...))` and chunks tag lookups. Values are always bound.
 - An instant's day comes from `Calendar` in the account's zone, never from SQLite's `localtime`, which is UTC in a Worker.
 - Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `singleFlight`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
+- A cloud write never assembles properties freely: a new key or entity kind needs a native capture, a builder, a shape test, and a soak step. A new identifier is validated as canonical Base58 before it is sent, since a malformed one poisons the history for every client.
+- A cloud commit is checked again right before it is sent, after a conflict too: the target and every object it points at must still be live, and each modify keeps only the properties the replica does not already hold.
 - A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
 - The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` after the lookups of a call, as the Go builders did.
 
@@ -57,7 +61,7 @@ Facts that are easy to get wrong:
 
 - Never log, print, or commit credentials, the account email, or the history key, which reads a history without a password.
 - A real account's history is private data and is never committed. Tests use synthesized histories (`src/core/testing/fake-cloud.ts`) and scrubbed tapes from a disposable test account (`testdata/tapes/`, refreshed with `pnpm spike tapes`).
-- Against a real account, only GET requests until the gates of RFC 021 pass.
+- Against a real account, only GET requests until the gates of RFC 021 pass. `pnpm soak` writes, so it is run by hand against the disposable account only.
 
 ## Development Workflow
 

@@ -14,6 +14,16 @@ export interface WireItem {
 /** Commit maps the identifier of each object a commit touches to its change, in wire order. */
 export type Commit = ReadonlyMap<string, WireItem>;
 
+/** WireChange is one change as a commit body carries it: operation `t`, entity kind `e`, properties `p`. */
+export interface WireChange {
+  readonly t: number;
+  readonly e: string;
+  readonly p: Readonly<Record<string, unknown>>;
+}
+
+/** CommitBody maps each identifier a commit touches to its change; a map, so an object appears once. */
+export type CommitBody = Readonly<Record<string, WireChange>>;
+
 /** Account is the part of the account record the client uses. */
 export interface Account {
   readonly status: string;
@@ -58,6 +68,11 @@ export function parseHead(body: unknown): HistoryHead {
     latestSchemaVersion: requireIndex(record, "latest-schema-version", "history"),
     isEmpty,
   };
+}
+
+/** parseCommitResult reads the response to `POST /history/{key}/commit`: the new head of the history. */
+export function parseCommitResult(body: unknown): number {
+  return requireIndex(requireRecord(body, "commit result"), "server-head-index", "commit result");
 }
 
 /** parseItemsPage reads the response to `GET /history/{key}/items`. */

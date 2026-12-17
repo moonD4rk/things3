@@ -68,6 +68,7 @@ export class ThingsAccount extends DurableObject {
         clock: systemClock,
         calendar,
         sync: this.#sync,
+        writes: this.env.THINGS_WRITES === "1" ? this.#client() : undefined,
       });
       this.#mcp = createMcpHandler(() => createServer(backend, { version }));
     }
@@ -88,14 +89,18 @@ export class ThingsAccount extends DurableObject {
     };
   }
 
+  #client(): ThingsCloudClient {
+    return new ThingsCloudClient({
+      fetch: (url, init) => fetch(url, init),
+      appInstanceId: this.ctx.id.toString(),
+    });
+  }
+
   async #syncStep(): Promise<SyncReport> {
     const report = await syncReplica(
       {
         db: this.#db,
-        client: new ThingsCloudClient({
-          fetch: (url, init) => fetch(url, init),
-          appInstanceId: this.ctx.id.toString(),
-        }),
+        client: this.#client(),
         credentials: () => credentials(this.env),
         clock: systemClock,
       },

@@ -16,6 +16,7 @@
     "dev": "wrangler dev",
     "build": "wrangler deploy --dry-run",
     "spike": "node scripts/spike.ts",
+    "soak": "node scripts/soak.ts",
     "things3": "node src/runtime/node/main.ts"
   },
   "dependencies": {

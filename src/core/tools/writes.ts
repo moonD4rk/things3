@@ -1,6 +1,8 @@
+import { WriteRefusedError } from "../backend.ts";
 import type { BackendKind, WriteOutcome, Writer } from "../backend.ts";
 import {
   checkEdit,
+  checkWellFormed,
   editIsEmpty,
   InputError,
   parseDate,
@@ -96,6 +98,7 @@ const whenKeywords = new Set(["today", "tomorrow", "evening", "anytime", "someda
 /** addTodo creates a to-do, placed in a project, under one of its headings, or in an area. */
 export function addTodo(context: ToolContext, input: AddTodoInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     if (nonEmpty(input.project) && nonEmpty(input.area)) {
       throw new InputError("project and area are mutually exclusive");
     }
@@ -119,6 +122,7 @@ export function addTodo(context: ToolContext, input: AddTodoInput): Promise<Writ
 /** addProject creates a project, optionally in an area and with initial to-dos. */
 export function addProject(context: ToolContext, input: AddProjectInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     const notes = nonEmpty(input.notes) ? input.notes : undefined;
     const when = nonEmpty(input.when) ? parseWhen(input.when, model.today()) : undefined;
     const deadline = nonEmpty(input.deadline) ? parseDate("deadline", input.deadline) : undefined;
@@ -141,6 +145,7 @@ export function addProject(context: ToolContext, input: AddProjectInput): Promis
 /** complete completes, cancels, or reopens a to-do or project; reopening prefers the closed item of a title. */
 export function complete(context: ToolContext, input: CompleteInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     const prefer = input.status === "incomplete" ? "closed" : "open";
     return writer.complete(resolveTarget(model, input.target, prefer), input.status);
   });
@@ -149,6 +154,7 @@ export function complete(context: ToolContext, input: CompleteInput): Promise<Wr
 /** schedule sets when a to-do or project is scheduled, optionally with a reminder on that day. */
 export function schedule(context: ToolContext, input: ScheduleInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     const reminder = nonEmpty(input.reminder) ? parseTimeOfDay(input.reminder) : undefined;
     const target = resolveTarget(model, input.target, "open");
     return writer.schedule(target, { when: parseWhen(input.when, model.today()), reminder });
@@ -158,6 +164,7 @@ export function schedule(context: ToolContext, input: ScheduleInput): Promise<Wr
 /** move moves a to-do into a project or area, or a project into an area. */
 export function move(context: ToolContext, input: MoveInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     if (equalFold(input.to, "inbox")) {
       throw new InputError(
         context.backend.kind === "local"
@@ -176,6 +183,7 @@ export function move(context: ToolContext, input: MoveInput): Promise<WriteResul
 /** edit changes a to-do's or project's attributes. */
 export function edit(context: ToolContext, input: EditInput): Promise<WriteResult> {
   return writing(context, (writer, model) => {
+    checkWellFormed(input);
     const change: Edit = {
       title: nonEmpty(input.title) ? input.title : undefined,
       notes: nonEmpty(input.notes) ? input.notes : undefined,
@@ -203,15 +211,19 @@ export function edit(context: ToolContext, input: EditInput): Promise<WriteResul
 function placeTodo(
   model: ReadModel,
   input: AddTodoInput,
-): { readonly listId?: string; readonly headingId?: string } {
+): { readonly list?: Destination; readonly headingId?: string } {
   if (nonEmpty(input.heading)) {
     if (!nonEmpty(input.project)) throw new InputError("heading requires project");
     const project = resolveProject(model, input.project);
     const heading = resolveHeading(model, project.uuid, input.heading);
-    return { listId: project.uuid, headingId: heading.uuid };
+    return { list: { kind: "project", uuid: project.uuid }, headingId: heading.uuid };
   }
-  if (nonEmpty(input.project)) return { listId: resolveProject(model, input.project).uuid };
-  if (nonEmpty(input.area)) return { listId: resolveArea(model, input.area).uuid };
+  if (nonEmpty(input.project)) {
+    return { list: { kind: "project", uuid: resolveProject(model, input.project).uuid } };
+  }
+  if (nonEmpty(input.area)) {
+    return { list: { kind: "area", uuid: resolveArea(model, input.area).uuid } };
+  }
   return {};
 }
 
@@ -271,6 +283,7 @@ function writeError(error: unknown, kind: BackendKind): ToolError {
   if (error instanceof NotFoundError || error instanceof AmbiguousError) {
     return resolutionError(error.query, error);
   }
+  if (error instanceof WriteRefusedError) return executionFailed(error, error.hint);
   return executionFailed(error, kind === "local" ? localFailureHint : cloudFailureHint);
 }
 

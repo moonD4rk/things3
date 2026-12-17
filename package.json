@@ -16,7 +16,7 @@
     "dev": "cf dev",
     "build": "cf build",
     "deploy": "cf deploy",
-    "spike": "node scripts/spike.ts",
+    "protocol": "node scripts/protocol.ts",
     "soak": "node scripts/soak.ts",
     "things3": "node src/runtime/node/main.ts"
   },

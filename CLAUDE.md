@@ -14,16 +14,16 @@ The single most important architectural fact: **the replica is the app's databas
 
 ```bash
 pnpm install
-pnpm run check        # type check (Node and Workers), lint, format check, tests
-pnpm test             # Vitest: the node and workers projects
-pnpm run lint         # Oxlint with type-aware rules
-pnpm run format       # Oxfmt
-pnpm run build        # bundle the Worker with Vite (cf build)
-pnpm run dev          # serve the Worker locally (cf dev)
-pnpm spike <command>  # protocol tooling: replica sync, key counts, app comparison, test tapes
-pnpm soak             # the RFC 021 write soak; writes, so a disposable account only
-pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
-pnpm things3 today    # the command line; --backend cloud reaches Things Cloud instead
+pnpm run check           # type check (Node and Workers), lint, format check, tests
+pnpm test                # Vitest: the node and workers projects
+pnpm run lint            # Oxlint with type-aware rules
+pnpm run format          # Oxfmt
+pnpm run build           # bundle the Worker with Vite (cf build)
+pnpm run dev             # serve the Worker locally (cf dev)
+pnpm protocol <command>  # replica sync, key counts, app comparison, test tapes
+pnpm soak                # the RFC 021 write soak; writes, so a disposable account only
+pnpm things3 mcp         # the stdio MCP server over this Mac's Things database
+pnpm things3 today       # the command line; --backend cloud reaches Things Cloud instead
 ```
 
 ## Architecture
@@ -69,7 +69,7 @@ Facts that are easy to get wrong:
 ## Privacy and the Test Account
 
 - Never log, print, or commit credentials, the account email, or the history key, which reads a history without a password.
-- A real account's history is private data and is never committed. Tests use synthesized histories (`src/core/testing/fake-cloud.ts`) and scrubbed tapes from a disposable test account (`testdata/tapes/`, refreshed with `pnpm spike tapes`).
+- A real account's history is private data and is never committed. Tests use synthesized histories (`src/core/testing/fake-cloud.ts`) and scrubbed tapes from a disposable test account (`testdata/tapes/`, refreshed with `pnpm protocol tapes`).
 - A real account is written only when its owner asks, with `THINGS_WRITES=1`; the gates of RFC 021 passed on 2026-12-17. `pnpm soak` writes, so it is run by hand against the disposable account only.
 
 ## Development Workflow
@@ -89,7 +89,7 @@ Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexed
 - `testdata/main.sqlite` is a real Things database. The replica schema is checked against it column by column.
 - `testdata/golden/` holds the Go server's answers over the fixture, generated on `main` and since edited only to drop the `things3: ` prefix of error messages; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
 - Each view test names the RFC 016 rule it protects; cases the fixture lacks run on a changed copy (`fixtureCopy`).
-- Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the spike, the soak, and the cloud backend reach Things Cloud, run by hand with credentials from the environment.
+- Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the protocol tooling, the soak, and the cloud backend reach Things Cloud, run by hand with credentials from the environment.
 
 ## Reference
 

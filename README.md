@@ -120,7 +120,7 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with th
 | `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the two write renderers (URL scheme and Things Cloud commits), and the MCP tools |
 | `src/runtime/node/` | The `things3` command and its command line (`cli/`), database discovery, URL execution, and the `node:sqlite` adapter |
 | `src/runtime/cloudflare/` | The Durable Object and the Worker |
-| `scripts/spike.ts` | Protocol tooling from the RFC 019 spike: a GET-only sync into a replica, key counts, a comparison with the app's database, and the scrubbed tapes the tests replay |
+| `scripts/protocol.ts` | Protocol tooling, grown from the RFC 019 spike: a GET-only sync into a replica, key counts, a comparison with the app's database, and the scrubbed tapes the tests replay |
 | `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |
 | `testdata/main.sqlite` | A Things app database, the reference for the replica schema |
 | `testdata/tapes/` | Recorded Things Cloud responses from a disposable account, with secrets scrubbed |
@@ -129,13 +129,13 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with th
 ### Protocol tooling
 
 ```bash
-THINGS_EMAIL=... THINGS_PASSWORD=... pnpm spike sync /tmp/replica.sqlite --latency 5
-pnpm spike histogram /tmp/replica.sqlite
-pnpm spike compare /tmp/replica.sqlite /tmp/things-copy.sqlite
-pnpm spike tapes /tmp/replica.sqlite testdata/tapes
+THINGS_EMAIL=... THINGS_PASSWORD=... pnpm protocol sync /tmp/replica.sqlite --latency 5
+pnpm protocol histogram /tmp/replica.sqlite
+pnpm protocol compare /tmp/replica.sqlite /tmp/things-copy.sqlite
+pnpm protocol tapes /tmp/replica.sqlite testdata/tapes
 ```
 
-`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account, and `tapes` writes the scrubbed responses the tests replay, from a disposable account only. A new cloud write needs a capture made this way (RFC 021). The spike sends only GET requests. Its replica holds the account's data: keep it outside the repository.
+`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account, and `tapes` writes the scrubbed responses the tests replay, from a disposable account only. A new cloud write needs a capture made this way (RFC 021). The tooling sends only GET requests. Its replica holds the account's data: keep it outside the repository.
 
 ### Write soak
 

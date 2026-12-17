@@ -18,7 +18,7 @@ import { syncReplica } from "../src/core/sync/sync.ts";
 import { stderrLogger } from "../src/runtime/node/logger.ts";
 import { NodeSqlDatabase } from "../src/runtime/node/sqlite.ts";
 
-const usage = `usage: node scripts/spike.ts <command> [arguments]
+const usage = `usage: node scripts/protocol.ts <command> [arguments]
 
   sync <replica> [--pages N] [--latency N]
       Pull the account's history into a replica with GET requests only, then time N no-change syncs.

@@ -19,7 +19,7 @@ RFC 018 left two questions to the end: how a client proves it may use a deployme
 
 The Worker as built requires `Authorization: Bearer <THINGS_MCP_TOKEN>` on every route, compares digests in constant time, and serves nothing at all while the secret is unset. That stays, as the default:
 
-- The owner generates the token (32 random bytes, for example `openssl rand -base64 32`) and stores it with `wrangler secret put`. Guessing it is infeasible, so no rate limit is needed for it.
+- The owner generates the token (32 random bytes, for example `openssl rand -base64 32`) and stores it as a secret of the Worker. Guessing it is infeasible, so no rate limit is needed for it.
 - Every client this project targets can send it: Claude's custom connectors send a fixed request header on personal plans (their `static_headers` authentication), and Claude Code and the desktop clients take headers in their MCP configuration.
 - A second, optional secret, `THINGS_MCP_READ_TOKEN`, grants the read tools only: the server built for it is the read-only server of the `--read-only` flag, without the writes and `open`. A client the owner trusts less, or one that should never write, gets that token.
 - Rotation replaces the secret; clients are updated by hand. A grace period with two accepted tokens is not built until someone needs it.
@@ -39,7 +39,7 @@ OAuth is the second step, not the first: it adds a KV namespace, an Access appli
 
 ### 4. Deploying the Worker
 
-- From a checkout: `pnpm install`, `wrangler login`, the three secrets with `wrangler secret put` (`THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`), `THINGS_TIMEZONE` in `wrangler.jsonc`, then `pnpm exec wrangler deploy`. A "Deploy to Cloudflare" button on the repository page may replace the first steps, if it can prompt for the secrets without writing them anywhere else.
+- From a checkout: `pnpm install`, `pnpm exec cf auth login`, then `pnpm exec cf deploy --secrets-file <file>`, where the file is a dotenv file outside the repository with `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`, and `THINGS_WRITES=1` for writes. `cloudflare.config.ts` declares the four as required secrets, so the repository holds no deployer's setting. A "Deploy to Cloudflare" button on the repository page may replace the first steps, if it can prompt for the secrets without writing them anywhere else.
 - The Workers free plan is the target: SQLite-backed Durable Objects are on it, and the first sync is chained through alarms so each invocation stays inside its limits (RFC 019 section 6). Whether a large real history fits is still unmeasured (RFC 019 amendment 1); the documentation recommends the free plan only once a real account's full sync has been measured from Cloudflare's network.
 - The address is the `workers.dev` one unless the owner adds a custom domain. The spike routes are removed from the Worker before the switch, so a deployment has one route, `/mcp`.
 - Writes stay off in the documented setup until the gates of RFC 021 pass on a real account. The documentation says how to turn them on and what that risks.
@@ -56,5 +56,6 @@ OAuth is the second step, not the first: it adds a KV namespace, an Access appli
 ## Implementation Notes
 
 - Order: the read token and the removal of the spike routes first, since both are small and needed before any deployment; then the deployment documentation and a measured full sync of a real account; then the single executable and the release workflow at the switch; OAuth last, when a client needs it.
+- Tooling (2026-12-17): the Worker is deployed with `cf`, Cloudflare's command line, and bundled by Vite with the Cloudflare Vite plugin. `cloudflare.config.ts` replaced `wrangler.jsonc`; the Durable Object is an export with SQLite storage, reached through `ctx.exports`. `THINGS_TIMEZONE` became a secret: `cf` has no `keep_vars`, and the configuration holds no deployer's setting.
 - Facts about clients and libraries that this RFC relies on (Claude's header and OAuth support, the provider library's support for Client ID Metadata Documents, the button's handling of secrets, the executable builder of Node 26) are checked against their documentation when each step is built, and this RFC is amended where they differ.
 - Tests: the Worker's authentication is tested in the workers project, as the bearer token is today: missing, wrong, read-only, and full tokens, and the read-only server's tool list.

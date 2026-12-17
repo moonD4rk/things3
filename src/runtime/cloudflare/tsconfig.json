@@ -1,8 +1,10 @@
 {
   "extends": "../../../tsconfig.json",
   "compilerOptions": {
-    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
+    "module": "preserve",
+    "moduleResolution": "bundler",
+    "types": ["@cloudflare/vitest-plugin/types"]
   },
-  "include": [".", "../../core"],
+  "include": [".", "../../core", "../../../cloudflare.config.ts", "../../../.cloudflare/types"],
   "exclude": ["../../core/**/*.test.ts"]
 }

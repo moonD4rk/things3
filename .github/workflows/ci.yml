@@ -10,6 +10,9 @@ on:
 permissions:
   contents: read
 
+env:
+  CF_SEND_TELEMETRY: "false"
+
 jobs:
   # The job names are the required status checks of the repository's ruleset: rename them only together.
   checks:

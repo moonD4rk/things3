@@ -7,14 +7,15 @@
   "type": "module",
   "scripts": {
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
-    "typecheck": "tsc -p tsconfig.json && tsc -p src/runtime/cloudflare/tsconfig.json",
+    "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p src/runtime/cloudflare/tsconfig.json",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "test": "vitest run",
     "coverage": "vitest run --project node --coverage",
-    "dev": "wrangler dev",
-    "build": "wrangler deploy --dry-run",
+    "dev": "cf dev",
+    "build": "cf build",
+    "deploy": "cf deploy",
     "spike": "node scripts/spike.ts",
     "soak": "node scripts/soak.ts",
     "things3": "node src/runtime/node/main.ts"
@@ -23,18 +24,19 @@
     "@modelcontextprotocol/server": "^2.5.0"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
     "@cloudflare/vitest-plugin": "^1.11.3",
-    "@cloudflare/workers-types": "^5.20261214.1",
     "@modelcontextprotocol/client": "^2.5.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
+    "cf": "^1.1.0",
     "fast-check": "^4.11.0",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2",
-    "wrangler": "^4.173.1"
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   },
   "engines": {
     "node": ">=26"

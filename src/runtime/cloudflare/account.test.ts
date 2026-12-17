@@ -1,5 +1,5 @@
 import { runInDurableObject } from "cloudflare:test";
-import { env, exports } from "cloudflare:workers";
+import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { ThingsCloudClient } from "../../core/cloud/client.ts";
 import { readSyncState } from "../../core/sync/store.ts";
@@ -23,7 +23,7 @@ function cloudWithHistory(): FakeThingsCloud {
 
 describe("the replica in a Durable Object", () => {
   it("syncs through Durable Object storage with the same result as on Node", async () => {
-    const stub = env.ACCOUNT.getByName("sync");
+    const stub = exports.ThingsAccount.getByName("sync");
     await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
       const cloud = cloudWithHistory();
       const db = new DurableObjectSqlDatabase(state.storage);
@@ -45,7 +45,7 @@ describe("the replica in a Durable Object", () => {
   });
 
   it("rolls a failed page back completely", async () => {
-    const stub = env.ACCOUNT.getByName("rollback");
+    const stub = exports.ThingsAccount.getByName("rollback");
     await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
       const cloud = cloudWithHistory();
       cloud.pageSize = 1;
@@ -77,7 +77,7 @@ describe("the replica in a Durable Object", () => {
   });
 
   it("reports row counts without item content", async () => {
-    const stub = env.ACCOUNT.getByName("stats");
+    const stub = exports.ThingsAccount.getByName("stats");
     const stats = await stub.stats();
     expect(stats.rows).toMatchObject({ TMTask: 0, TMTag: 0 });
     expect(stats.state).toBeNull();
@@ -91,7 +91,7 @@ describe("the replica in a Durable Object", () => {
   });
 
   it("keeps the history key inside the object", async () => {
-    const stub = env.ACCOUNT.getByName("history-key");
+    const stub = exports.ThingsAccount.getByName("history-key");
     await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
       const cloud = cloudWithHistory();
       await syncReplica({

@@ -122,5 +122,5 @@
       }
     }
   ],
-  "ignorePatterns": ["node_modules", ".wrangler", "coverage", "dist", "docs", "testdata"]
+  "ignorePatterns": ["node_modules", ".cloudflare", "coverage", "dist", "docs", "testdata"]
 }

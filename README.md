@@ -88,7 +88,14 @@ Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, 
 
 ### On Cloudflare
 
-The Worker serves the tools at `/mcp` from the account's Durable Object. It needs the secrets `THINGS_EMAIL`, `THINGS_PASSWORD`, and `THINGS_MCP_TOKEN`, and the variable `THINGS_TIMEZONE`; the variable `THINGS_WRITES=1` turns the write tools on. Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
+The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
+
+```bash
+pnpm exec cf auth login
+pnpm exec cf deploy --secrets-file <file>
+```
+
+Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
 
 ## Development
 
@@ -99,11 +106,12 @@ pnpm install
 pnpm run check     # type check (Node and Workers), lint, format check, tests
 pnpm test          # Vitest: the node and workers projects
 pnpm run coverage  # node project with V8 coverage
-pnpm run build     # bundle the Worker without deploying it
+pnpm run build     # bundle the Worker with Vite into .cloudflare/output
+pnpm run dev       # serve the Worker locally
 pnpm things3 mcp   # serve the tools over stdio from this Mac's Things database
 ```
 
-The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vitest 5 with the Cloudflare Vitest plugin, and Wrangler 4. Node runs the sources directly, so scripts need no build step.
+The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with the Cloudflare Vite plugin, Vitest 5 with the Cloudflare Vitest plugin, and `cf`, which reads `cloudflare.config.ts`, builds and deploys the Worker, and generates its types. Node runs the sources directly, so scripts need no build step.
 
 | Path | Contents |
 | --- | --- |

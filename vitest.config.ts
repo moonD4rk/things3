@@ -24,7 +24,7 @@ export default defineConfig({
       {
         plugins: [
           cloudflareTest({
-            wrangler: { configPath: "./wrangler.jsonc" },
+            config: true,
             miniflare: {
               bindings: {
                 THINGS_EMAIL: "user@example.com",

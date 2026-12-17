@@ -18,7 +18,8 @@ pnpm run check        # type check (Node and Workers), lint, format check, tests
 pnpm test             # Vitest: the node and workers projects
 pnpm run lint         # Oxlint with type-aware rules
 pnpm run format       # Oxfmt
-pnpm run build        # bundle the Worker (wrangler deploy --dry-run)
+pnpm run build        # bundle the Worker with Vite (cf build)
+pnpm run dev          # serve the Worker locally (cf dev)
 pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
 pnpm soak             # the RFC 021 write soak; writes, so a disposable account only
 pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
@@ -29,6 +30,7 @@ pnpm things3 today    # the command line; --backend cloud reaches Things Cloud i
 
 - `src/core/` imports nothing platform-specific, and the linter enforces it: no `node:*`, no `cloudflare:*`, no `process` or `Buffer`. Runtimes inject `SqlDatabase` (synchronous `exec` and `transaction`), `Clock`, `Fetch`, and `Logger`.
 - `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
+- `cloudflare.config.ts` declares the Worker for `cf`: its required secrets and the `ThingsAccount` Durable Object, an export with SQLite storage that the Worker reaches through `ctx.exports`, not an `env` binding. Vite bundles the Worker, so its tsconfig resolves modules as a bundler does. `cf workers types` (run by `typecheck`) writes `Env` and the runtime types to `.cloudflare/types`; `env.d.ts` adds only the optional settings.
 - `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
 - `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
 - `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page.
@@ -48,6 +50,7 @@ Facts that are easy to get wrong:
 - Notes arrive as full text (`t: 1`) or as patches at UTF-8 byte offsets (`t: 2`), each checked with CRC-32. A patch that does not apply keeps the stored text and records a `sync_issues` row. The app stores an empty note as `''`, not NULL.
 - The app stores a repeat rule as an XML property list; the replica stores the wire's JSON. Decoders take the parsed object.
 - No wire key carries a series' next start day: the app keeps it in the template's `tir`, and the replica derives `rt1_nextInstanceStartDate` from it as a generated column, NULL while the series is paused (`icp`), as the app clears it.
+- A secret that `cloudflare.config.ts` declares is typed `string` but arrives undefined when the deployer never set it: check it with `nonEmpty`.
 - Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
 - A modify of a row the replica does not have is recorded, never turned into a create.
 - Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.

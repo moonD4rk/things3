@@ -5,13 +5,13 @@ export { ThingsAccount } from "./account.ts";
 const accountName = "account";
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const { pathname } = new URL(request.url);
     const spike = pathname.startsWith("/spike/") && env.THINGS_SPIKE === "1";
     if (pathname !== "/mcp" && !spike) return notFound();
     const refusal = await refuse(request, env);
     if (refusal !== undefined) return refusal;
-    const account = env.ACCOUNT.getByName(accountName);
+    const account = ctx.exports.ThingsAccount.getByName(accountName);
     if (pathname === "/mcp") return account.fetch(request);
     if (pathname === "/spike/sync") return Response.json(await account.sync());
     if (pathname === "/spike/stats") return Response.json(await account.stats());

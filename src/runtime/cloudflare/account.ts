@@ -52,11 +52,8 @@ export class ThingsAccount extends DurableObject {
   /** Serves the MCP tools over the replica, syncing it before every call. */
   override async fetch(request: Request): Promise<Response> {
     if (this.#mcp === undefined) {
-      const zone = this.env.THINGS_TIMEZONE;
-      let calendar: Calendar;
-      try {
-        calendar = new Calendar(zone ?? "");
-      } catch {
+      const calendar = calendarIn(this.env.THINGS_TIMEZONE);
+      if (calendar === undefined) {
         return new Response(
           "THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin\n",
           {
@@ -149,6 +146,16 @@ function cursorOf(state: SyncState): Cursor {
     replicaVersion: state.replicaVersion,
     syncedAt: state.syncedAt,
   };
+}
+
+// A secret the deployer never set arrives as undefined, whatever type the config declares.
+function calendarIn(zone: string | undefined): Calendar | undefined {
+  if (!nonEmpty(zone)) return undefined;
+  try {
+    return new Calendar(zone);
+  } catch {
+    return undefined;
+  }
 }
 
 function credentials(env: Cloudflare.Env): Credentials {

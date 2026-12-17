@@ -1,10 +1,32 @@
 {
-  "name": "things3",
+  "name": "@moond4rk/things3",
   "version": "0.0.0",
-  "private": true,
-  "description": "Things 3 for AI assistants: MCP tools over the Mac app's database or a Things Cloud replica",
+  "description": "Things 3 for AI agents: MCP tools and a command line over the Mac app or Things Cloud",
+  "keywords": [
+    "cli",
+    "cloudflare-workers",
+    "mcp",
+    "model-context-protocol",
+    "things",
+    "things3"
+  ],
+  "homepage": "https://github.com/moonD4rk/things3#readme",
+  "bugs": "https://github.com/moonD4rk/things3/issues",
   "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moonD4rk/things3.git"
+  },
+  "bin": {
+    "things3": "dist/things3.js"
+  },
+  "files": [
+    "dist/things3.js"
+  ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "check": "pnpm run typecheck && pnpm run lint && pnpm run format:check && pnpm run test",
     "typecheck": "cf workers types && tsc -p tsconfig.json && tsc -p src/runtime/cloudflare/tsconfig.json",
@@ -18,7 +40,9 @@
     "deploy": "cf deploy",
     "protocol": "node scripts/protocol.ts",
     "soak": "node scripts/soak.ts",
-    "things3": "node src/runtime/node/main.ts"
+    "things3": "node src/runtime/node/main.ts",
+    "bundle": "node scripts/bundle.ts",
+    "prepack": "node scripts/bundle.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.5.0"

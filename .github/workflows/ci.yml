@@ -48,6 +48,12 @@ jobs:
       - run: pnpm run coverage
       - run: pnpm exec vitest run --project workers
       - run: pnpm run build
+      - name: Install and run the npm package
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP"/moond4rk-things3-*.tgz
+          "$RUNNER_TEMP/global/bin/things3" --version
+          "$RUNNER_TEMP/global/bin/things3" --db testdata/main.sqlite today --json > /dev/null
       - name: Upload coverage
         if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v7

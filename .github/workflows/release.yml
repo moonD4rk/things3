@@ -1,0 +1,150 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g., v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read # read the CI run conclusion for the commit being released
+  id-token: write # publish to npm as a trusted publisher, which also signs the provenance
+
+env:
+  VERSION: ${{ inputs.version }}
+  PRERELEASE: ${{ contains(inputs.version, '-') }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate version format
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "Error: Version must be in format v0.0.0 or v0.0.0-suffix"
+            exit 1
+          fi
+
+      # The release is triggered by hand, so nothing else stops a red commit from being tagged and published.
+      - name: Require green CI on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          CONCLUSION=$(gh run list \
+            --repo "$GITHUB_REPOSITORY" \
+            --commit "$GITHUB_SHA" \
+            --workflow ci.yml \
+            --json conclusion \
+            --jq '.[0].conclusion // ""')
+          if [ "$CONCLUSION" != "success" ]; then
+            echo "Error: CI on $GITHUB_SHA concluded '${CONCLUSION:-no run found}', refusing to release."
+            exit 1
+          fi
+
+      # A moond4rk-ci token, so the tag and the release are attributed to the app.
+      - name: Mint release token
+        id: release-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.MOOND4RK_CI_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MOOND4RK_CI_RELEASE_APP_PRIVATE_KEY }}
+          owner: moonD4rk
+          repositories: things3
+
+      - uses: actions/checkout@v7
+        with:
+          token: ${{ steps.release-token.outputs.token }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+
+      # The sources say 0.0.0; the release writes its version into the manifest and the code alike.
+      - name: Stamp the version
+        run: |
+          npm version "${VERSION#v}" --no-git-tag-version
+          sed -i "s/^export const version = \".*\";$/export const version = \"${VERSION#v}\";/" src/core/version.ts
+          grep -q "\"${VERSION#v}\"" src/core/version.ts
+
+      - name: Pack and check the package
+        run: |
+          npm pack --pack-destination "$RUNNER_TEMP"
+          npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz"
+          test "$("$RUNNER_TEMP/global/bin/things3" --version)" = "${VERSION#v}"
+          for shell in bash zsh fish; do
+            "$RUNNER_TEMP/global/bin/things3" completion "$shell" > "$RUNNER_TEMP/things3.$shell"
+          done
+
+      - name: Tag the release commit
+        run: |
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push origin "$VERSION"
+
+      # npm requires a dist-tag other than latest for a prerelease.
+      - name: Publish to npm
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then TAG=next; else TAG=latest; fi
+          npm publish "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz" --tag "$TAG"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+        run: |
+          gh release create "$VERSION" \
+            --verify-tag \
+            --generate-notes \
+            --prerelease="$PRERELEASE" \
+            "$RUNNER_TEMP/things3.bash" "$RUNNER_TEMP/things3.zsh" "$RUNNER_TEMP/things3.fish"
+
+      - name: Mint homebrew-tap token
+        if: env.PRERELEASE == 'false'
+        id: tap-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.MOOND4RK_CI_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MOOND4RK_CI_RELEASE_APP_PRIVATE_KEY }}
+          owner: moonD4rk
+          repositories: homebrew-tap
+
+      # The formula installs the published package with Homebrew's Node; the contents API signs the commit.
+      - name: Update the Homebrew formula
+        if: env.PRERELEASE == 'false'
+        env:
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
+        run: |
+          SHA256=$(sha256sum "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz" | cut -d ' ' -f 1)
+          cat > "$RUNNER_TEMP/things3.rb" <<EOF
+          # typed: strict
+          # frozen_string_literal: true
+
+          class Things3 < Formula
+            desc "MCP server and CLI for Things 3, on a Mac or through Things Cloud"
+            homepage "https://github.com/moonD4rk/things3"
+            url "https://registry.npmjs.org/@moond4rk/things3/-/things3-${VERSION#v}.tgz"
+            sha256 "${SHA256}"
+            license "Apache-2.0"
+
+            depends_on "node"
+
+            def install
+              system "npm", "install", *std_npm_args
+              bin.install_symlink libexec.glob("bin/*")
+              generate_completions_from_executable(bin/"things3", "completion")
+            end
+
+            test do
+              assert_equal version.to_s, shell_output("#{bin}/things3 --version").strip
+            end
+          end
+          EOF
+          FORMULA=Formula/things3.rb
+          gh api --method PUT "repos/moonD4rk/homebrew-tap/contents/$FORMULA" \
+            -f message="brew formula update for things3 version $VERSION" \
+            -f content="$(base64 -w 0 "$RUNNER_TEMP/things3.rb")" \
+            -f sha="$(gh api "repos/moonD4rk/homebrew-tap/contents/$FORMULA" --jq .sha)"

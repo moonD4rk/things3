@@ -53,6 +53,7 @@ Facts that are easy to get wrong:
 - The CI job names are required status checks of a Terraform-managed ruleset: rename them only together with it.
 - Durable Object SQL caps a `LIKE` pattern at 50 bytes and a statement at 100 bound parameters: the read model matches with `instr(lower(...))` and chunks tag lookups. Values are always bound.
 - An instant's day comes from `Calendar` in the account's zone, never from SQLite's `localtime`, which is UTC in a Worker.
+- A replica belongs to one account: `sync_state` keeps a digest of the email, never the email. A sync under another email first asks Things Cloud for that account's history key, even inside the freshness window, and rebuilds the replica when the key differs, since the history key alone reads and writes a history.
 - Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `singleFlight`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
 - A cloud write never assembles properties freely: a new key or entity kind needs a native capture, a builder, a shape test, and a soak step. A new identifier is validated as canonical Base58 before it is sent, since a malformed one poisons the history for every client.
 - A cloud commit is checked again right before it is sent, after a conflict too: the target and every object it points at must still be live, and each modify keeps only the properties the replica does not already hold.

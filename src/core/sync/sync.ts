@@ -64,17 +64,16 @@ export async function syncReplica(
   const logger = deps.logger ?? silentLogger;
   ensureReplicaSchema(db);
 
+  const digest = await digestOf(deps.credentials());
   let state = readSyncState(db);
-  if (state !== undefined && isFresh(state, clock.now(), options.freshForMs)) {
-    return report(state, { done: true, skipped: true });
+  let reset = false;
+  if (state === undefined || state.accountDigest !== digest) {
+    const bound = await bindAccount(deps, state, digest, logger);
+    reset = state !== undefined && bound.historyKey !== state.historyKey;
+    state = bound;
   }
-  if (state === undefined) {
-    const account = await client.account(deps.credentials());
-    state = startState(account.historyKey);
-    const first = state;
-    db.transaction(() => {
-      writeSyncState(db, first);
-    });
+  if (isFresh(state, clock.now(), options.freshForMs)) {
+    return report(state, { done: true, skipped: true });
   }
   if (state.replicaVersion !== replicaVersion) {
     const refold: SyncState = { ...state, foldedIndex: 0, replicaVersion };
@@ -86,7 +85,7 @@ export async function syncReplica(
     logger.info("replica format changed; refolding the stored history");
   }
 
-  const tally = { pagesFetched: 0, pagesFolded: 0, commits: 0, bytes: 0, issues: 0, reset: false };
+  const tally = { pagesFetched: 0, pagesFolded: 0, commits: 0, bytes: 0, issues: 0, reset };
   let budget = options.maxPages ?? Number.POSITIVE_INFINITY;
 
   while (budget > 0 && state.foldedIndex < state.nextIndex) {
@@ -188,9 +187,10 @@ export async function syncReplica(
   return { ...report(state, { done, skipped: false }), ...tally };
 }
 
-function startState(historyKey: string): SyncState {
+function startState(historyKey: string, accountDigest: string): SyncState {
   return {
     historyKey,
+    accountDigest,
     nextIndex: 0,
     foldedIndex: 0,
     headIndex: 0,
@@ -198,6 +198,35 @@ function startState(historyKey: string): SyncState {
     replicaVersion,
     syncedAt: null,
   };
+}
+
+// The history key alone reads and writes a history, so a replica follows the account its credentials name.
+async function bindAccount(
+  deps: SyncDependencies,
+  state: SyncState | undefined,
+  digest: string,
+  logger: Logger,
+): Promise<SyncState> {
+  const account = await deps.client.account(deps.credentials());
+  if (state !== undefined && account.historyKey !== state.historyKey) {
+    logger.warn("the replica was synced with another account; rebuilding it");
+    return rebuild(deps.db, account.historyKey, digest);
+  }
+  const bound: SyncState =
+    state === undefined
+      ? startState(account.historyKey, digest)
+      : { ...state, accountDigest: digest };
+  deps.db.transaction(() => {
+    writeSyncState(deps.db, bound);
+  });
+  return bound;
+}
+
+async function digestOf(credentials: Credentials): Promise<string> {
+  // A prefix keeps it unlike the plain email hashes that services such as Gravatar publish.
+  const text = new TextEncoder().encode(`things3 account ${credentials.email}`);
+  const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", text));
+  return Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
 function isFresh(state: SyncState, now: number, freshForMs: number | undefined): boolean {
@@ -244,20 +273,20 @@ async function recoverCursor(
     const account = await deps.client.account(deps.credentials());
     if (account.historyKey === state.historyKey) throw error;
     logger.warn("the account's history was replaced; rebuilding the replica");
-    return rebuild(deps.db, account.historyKey);
+    return rebuild(deps.db, account.historyKey, state.accountDigest);
   }
   if (state.nextIndex > head.latestServerIndex) {
     logger.warn("the cursor is past the head of the history; rebuilding the replica", {
       cursor: state.nextIndex,
       head: head.latestServerIndex,
     });
-    return rebuild(deps.db, state.historyKey);
+    return rebuild(deps.db, state.historyKey, state.accountDigest);
   }
   throw error;
 }
 
-function rebuild(db: SqlDatabase, historyKey: string): SyncState {
-  const state = startState(historyKey);
+function rebuild(db: SqlDatabase, historyKey: string, accountDigest: string): SyncState {
+  const state = startState(historyKey, accountDigest);
   db.transaction(() => {
     clearReplica(db);
     writeSyncState(db, state);

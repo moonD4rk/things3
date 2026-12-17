@@ -115,6 +115,7 @@ Failures:
 
 - A start index beyond the head is reported by one reference as an HTTP 500. The client re-reads the head and corrects the cursor rather than retrying blindly.
 - A changed history key means the account was reset. The replica is cleared and rebuilt.
+- Credentials of another account must not reach a replica built for the first one, since the history key alone reads and writes a history. The replica keeps a digest of the email it was synced with, never the email. When the digest differs, the sync asks the service for the account's history key before anything else, a freshness skip included, and rebuilds the replica if the key differs; the same key, as after a change of email, only updates the digest.
 - A schema version above the highest validated one does not stop reads. It disables writes (RFC 021) and is logged.
 - An authentication failure is surfaced as it is; the service never retries a rejected password.
 

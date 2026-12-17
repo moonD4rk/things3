@@ -61,7 +61,7 @@ THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin \
   node src/runtime/node/main.ts mcp --backend cloud
 ```
 
-`THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
+`THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; credentials of another account rebuild it from that account's history, and the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
 
 ### On the command line
 

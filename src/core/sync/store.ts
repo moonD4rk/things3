@@ -5,6 +5,8 @@ import type { FoldIssue } from "./fold.ts";
 /** SyncState is the replica's cursor into the history, stored in `sync_state`. */
 export interface SyncState {
   readonly historyKey: string;
+  /** accountDigest identifies the account the replica was synced with, without holding its email. */
+  readonly accountDigest: string;
   /** nextIndex is the start index of the next page to fetch. */
   readonly nextIndex: number;
   /** foldedIndex is where folding stopped; below nextIndex it means raw pages wait to be folded. */
@@ -28,6 +30,7 @@ export function readSyncState(db: SqlDatabase): SyncState | undefined {
   if (row === undefined) return undefined;
   return {
     historyKey: textColumn(row, "history_key") ?? "",
+    accountDigest: textColumn(row, "account_digest") ?? "",
     nextIndex: numberColumn(row, "next_index") ?? 0,
     foldedIndex: numberColumn(row, "folded_index") ?? 0,
     headIndex: numberColumn(row, "head_index") ?? 0,
@@ -41,9 +44,11 @@ export function readSyncState(db: SqlDatabase): SyncState | undefined {
 export function writeSyncState(db: SqlDatabase, state: SyncState): void {
   db.exec(
     `INSERT OR REPLACE INTO sync_state
-      (id, history_key, next_index, folded_index, head_index, schema_version, replica_version, synced_at)
-      VALUES (1, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, history_key, account_digest, next_index, folded_index, head_index, schema_version, replica_version,
+        synced_at)
+      VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?)`,
     state.historyKey,
+    state.accountDigest,
     state.nextIndex,
     state.foldedIndex,
     state.headIndex,

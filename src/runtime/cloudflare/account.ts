@@ -27,10 +27,10 @@ export interface AccountSyncReport extends SyncReport {
   readonly rowsWritten: number;
 }
 
-/** ReplicaStats counts the rows of each replicated table, with the cursor but not the history key. */
+/** ReplicaStats counts the rows of each replicated table, with the cursor but not the history key or account. */
 export interface ReplicaStats {
   readonly rows: Readonly<Record<string, number>>;
-  readonly state: Omit<SyncState, "historyKey"> | null;
+  readonly state: Cursor | null;
   readonly issues: number;
 }
 
@@ -136,8 +136,10 @@ export class ThingsAccount extends DurableObject {
   }
 }
 
-// The history key reads the account without a password, so it never leaves the object.
-function cursorOf(state: SyncState): Omit<SyncState, "historyKey"> {
+/** Cursor is the sync state without the history key, which reads the account without a password, or the account. */
+export type Cursor = Omit<SyncState, "historyKey" | "accountDigest">;
+
+function cursorOf(state: SyncState): Cursor {
   return {
     nextIndex: state.nextIndex,
     foldedIndex: state.foldedIndex,

@@ -133,6 +133,61 @@ describe("syncReplica", () => {
     expect(readSyncState(h.db)?.historyKey).toBe("history-key-1-next");
   });
 
+  it("rebuilds the replica for another account's credentials, before any freshness skip", async () => {
+    const db = memory();
+    const first = harness(db);
+    first.cloud.append(...tasks("mine"));
+    await first.sync();
+    const other = new FakeThingsCloud();
+    other.email = "other@example.com";
+    other.historyKey = "history-key-2";
+    other.append(...tasks("theirs"));
+    const second = harness(db, other);
+    expect(await second.sync({ freshForMs: 60_000 })).toMatchObject({
+      done: true,
+      reset: true,
+      nextIndex: 1,
+    });
+    expect(titles(db)).toEqual(["theirs"]);
+    expect(readSyncState(db)?.historyKey).toBe("history-key-2");
+    expect(second.warnings).toContain("the replica was synced with another account; rebuilding it");
+    expect(other.requests[0]).toBe("GET /account/other%40example.com");
+    expect(JSON.stringify(db.exec("SELECT * FROM sync_state"))).not.toContain("example.com");
+  });
+
+  it("keeps the replica when the account's email changes but its history does not", async () => {
+    const h = harness();
+    h.cloud.append(...tasks("a"));
+    await h.sync();
+    h.cloud.email = "renamed@example.com";
+    h.cloud.requests.length = 0;
+    expect(await h.sync()).toMatchObject({ done: true, reset: false, pagesFetched: 1 });
+    expect(titles(h.db)).toEqual(["a"]);
+    expect(h.cloud.requests).toEqual([
+      "GET /account/renamed%40example.com",
+      "GET /history/history-key-1/items?start-index=1",
+    ]);
+    h.cloud.requests.length = 0;
+    await h.sync();
+    expect(h.cloud.requests).toEqual(["GET /history/history-key-1/items?start-index=1"]);
+  });
+
+  it("leaves the replica as it is when another account's credentials are rejected", async () => {
+    const h = harness();
+    h.cloud.append(...tasks("a"));
+    await h.sync();
+    await expect(
+      syncReplica({
+        db: h.db,
+        client: new ThingsCloudClient({ fetch: h.cloud.fetch, appInstanceId: "test" }),
+        credentials: () => ({ email: "other@example.com", password: "wrong" }),
+        clock: { now: () => h.now },
+      }),
+    ).rejects.toBeInstanceOf(CloudAuthError);
+    expect(titles(h.db)).toEqual(["a"]);
+    expect(readSyncState(h.db)?.historyKey).toBe("history-key-1");
+  });
+
   it("rebuilds the replica when its cursor is past the head", async () => {
     const h = harness();
     h.cloud.append(...tasks("a", "b", "c"));

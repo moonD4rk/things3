@@ -15,7 +15,7 @@ export interface ReceivedCommit {
 
 /** FakeThingsCloud serves an in-memory history over the protocol's routes, for tests. */
 export class FakeThingsCloud {
-  readonly email = "user@example.com";
+  email = "user@example.com";
   readonly password = "correct horse";
   historyKey = "history-key-1";
   pageSize = 2;

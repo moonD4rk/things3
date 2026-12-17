@@ -91,6 +91,7 @@ const syncSchema = [
   `CREATE TABLE IF NOT EXISTS sync_state (
     "id" INTEGER PRIMARY KEY CHECK ("id" = 1),
     "history_key" TEXT NOT NULL,
+    "account_digest" TEXT NOT NULL,
     "next_index" INTEGER NOT NULL,
     "folded_index" INTEGER NOT NULL,
     "head_index" INTEGER NOT NULL,

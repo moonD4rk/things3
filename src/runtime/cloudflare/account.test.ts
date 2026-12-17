@@ -104,6 +104,7 @@ describe("the replica in a Durable Object", () => {
     const stats = await stub.stats();
     expect(stats.state).toMatchObject({ nextIndex: 3, headIndex: 3 });
     expect(JSON.stringify(stats)).not.toContain("historyKey");
+    expect(JSON.stringify(stats)).not.toContain("accountDigest");
     expect(JSON.stringify(stats)).not.toContain("history-key-1");
   });
 });

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { fixtureCopy } from "../../runtime/node/fixture.ts";
-import type { FixtureCopy } from "../../runtime/node/fixture.ts";
+import type { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { outcomeItem } from "../backend.ts";
 import { Calendar } from "../readmodel/calendar.ts";
 import { ReadModel } from "../readmodel/store.ts";
@@ -12,12 +12,6 @@ import { readAuthToken, SchemeWriter } from "./writer.ts";
 const now = Date.parse("2025-04-01T12:00:00-04:00");
 const todoAnytime = "QqhVksfbsAVaNnwB1x3CuD";
 const todoChecklist = "3Eva4XFof6zWb9iSfYy4ej";
-
-let copy: FixtureCopy | undefined;
-afterEach(() => {
-  copy?.remove();
-  copy = undefined;
-});
 
 // A clock that moves only when confirmation sleeps, so a budget is spent in exact steps.
 function steppedConfirm(budget: number): ConfirmOptions & { readonly looks: () => number } {
@@ -38,10 +32,13 @@ function steppedConfirm(budget: number): ConfirmOptions & { readonly looks: () =
 
 // The app is played by a statement run against the copy when the URL arrives.
 function writer(
-  app: (url: string) => void,
+  app: (arrived: { readonly url: string; readonly db: NodeSqlDatabase }) => void,
   confirm: ConfirmOptions,
 ): { writer: SchemeWriter; model: ReadModel; sent: string[] } {
-  copy = fixtureCopy();
+  const copy = fixtureCopy();
+  onTestFinished(() => {
+    copy[Symbol.dispose]();
+  });
   const { db } = copy;
   const model = new ReadModel(db, { now: () => now }, new Calendar("America/New_York"));
   const sent: string[] = [];
@@ -53,7 +50,7 @@ function writer(
       token: () => readAuthToken(db),
       run: (url) => {
         sent.push(url);
-        app(url);
+        app({ url, db });
         return Promise.resolve();
       },
       confirm,
@@ -61,23 +58,18 @@ function writer(
   };
 }
 
-function run(sql: string, ...params: (string | number)[]): void {
-  if (copy === undefined) throw new Error("no fixture copy");
-  copy.db.exec(sql, ...params);
-}
-
 describe("confirming a write in the database", () => {
   it("confirms complete by the status itself", async () => {
-    const { writer: w, model } = writer(() => {
-      run("UPDATE TMTask SET status = 3, stopDate = ? WHERE uuid = ?", now / 1000, todoAnytime);
+    const { writer: w, model } = writer(({ db }) => {
+      db.exec("UPDATE TMTask SET status = 3, stopDate = ? WHERE uuid = ?", now / 1000, todoAnytime);
     }, steppedConfirm(2000));
     const outcome = await w.complete(resolveTarget(model, todoAnytime, "open"), "completed");
     expect(outcome).toMatchObject({ status: "verified", item: { status: "completed" } });
   });
 
   it("confirms an edit by an advanced modification date or a changed checklist", async () => {
-    const edited = writer(() => {
-      run(
+    const edited = writer(({ db }) => {
+      db.exec(
         "UPDATE TMTask SET title = 'Renamed', userModificationDate = ? WHERE uuid = ?",
         now / 1000,
         todoAnytime,
@@ -86,10 +78,9 @@ describe("confirming a write in the database", () => {
     const target = resolveTarget(edited.model, todoAnytime, "open");
     const outcome = await edited.writer.edit(target, { title: "Renamed" });
     expect(outcome).toMatchObject({ status: "verified", item: { title: "Renamed" } });
-    copy?.remove();
 
-    const listed = writer(() => {
-      run("DELETE FROM TMChecklistItem WHERE task = ?", todoChecklist);
+    const listed = writer(({ db }) => {
+      db.exec("DELETE FROM TMChecklistItem WHERE task = ?", todoChecklist);
     }, steppedConfirm(2000));
     const checklist = resolveTarget(listed.model, todoChecklist, "open");
     const cleared = await listed.writer.edit(checklist, { clearChecklist: true });
@@ -99,8 +90,8 @@ describe("confirming a write in the database", () => {
   });
 
   it("confirms a create by its title among items created since the write", async () => {
-    const { writer: w } = writer(() => {
-      run(
+    const { writer: w } = writer(({ db }) => {
+      db.exec(
         "UPDATE TMTask SET title = 'Fresh', creationDate = ? WHERE uuid = ?",
         now / 1000,
         todoAnytime,
@@ -111,8 +102,8 @@ describe("confirming a write in the database", () => {
   });
 
   it("cannot tell which of two same-title creates is the new one", async () => {
-    const { writer: w } = writer(() => {
-      run(
+    const { writer: w } = writer(({ db }) => {
+      db.exec(
         "UPDATE TMTask SET title = 'Twin', creationDate = ? WHERE uuid IN (?, ?)",
         now / 1000,
         todoAnytime,
@@ -158,7 +149,7 @@ describe("confirming a write in the database", () => {
         await stepped.sleep(milliseconds);
       },
     };
-    const { writer: w } = writer((url) => {
+    const { writer: w } = writer(({ url }) => {
       events.push(new URL(url).searchParams.get("title") ?? "");
     }, confirm);
     await Promise.all([w.addTodo({ title: "first" }), w.addTodo({ title: "second" })]);

@@ -75,28 +75,24 @@ describe("recorded Things Cloud responses", () => {
   });
 
   it("fold into a replica without issues", () => {
-    const db = new NodeSqlDatabase(":memory:");
-    try {
-      ensureReplicaSchema(db);
-      const issues: FoldIssue[] = [];
-      for (const { start, page } of pages()) {
-        issues.push(...db.transaction(() => foldPage(db, page.commits, start)).issues);
-      }
-      expect(issues).toEqual([]);
-      const rows = Object.fromEntries(
-        appTables.map((table) => [table, db.exec(`SELECT COUNT(*) AS n FROM ${table}`)[0]?.["n"]]),
-      );
-      expect(rows).toEqual({
-        TMTask: 59,
-        TMChecklistItem: 13,
-        TMArea: 1,
-        TMTag: 7,
-        TMTaskTag: 6,
-        TMAreaTag: 1,
-      });
-    } finally {
-      db.close();
+    using db = new NodeSqlDatabase(":memory:");
+    ensureReplicaSchema(db);
+    const issues: FoldIssue[] = [];
+    for (const { start, page } of pages()) {
+      issues.push(...db.transaction(() => foldPage(db, page.commits, start)).issues);
     }
+    expect(issues).toEqual([]);
+    const rows = Object.fromEntries(
+      appTables.map((table) => [table, db.exec(`SELECT COUNT(*) AS n FROM ${table}`)[0]?.["n"]]),
+    );
+    expect(rows).toEqual({
+      TMTask: 59,
+      TMChecklistItem: 13,
+      TMArea: 1,
+      TMTag: 7,
+      TMTaskTag: 6,
+      TMAreaTag: 1,
+    });
   });
 
   it("keep the property shapes the codecs were written against", async () => {

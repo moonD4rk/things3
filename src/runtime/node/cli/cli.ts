@@ -2,7 +2,7 @@ import type { Backend, WriteMode } from "../../../core/backend.ts";
 import { emptyToUndefined } from "../../../core/text.ts";
 import { version } from "../../../core/version.ts";
 import { checkGlobals, commands, globalFlags } from "./commands.ts";
-import type { Call, Environment, Opened, Selection } from "./commands.ts";
+import type { Call, Environment, Selection } from "./commands.ts";
 import { completionScript, shells } from "./completion.ts";
 import { helpText, parse, switchesOf, unknownCommand, UsageError } from "./parse.ts";
 import type { Command, FlagValues } from "./parse.ts";
@@ -57,7 +57,7 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
   // A command line that fails to parse still has its errors printed in the format it asks for.
   const switches = switchesOf(argv, globalFlags);
   let format = formatOf((name) => switches.has(name));
-  let opened: Opened | undefined;
+  using opened = new DisposableStack();
   try {
     const parsed = parse(tree, globalFlags, argv);
     format = formatOf((name) => parsed.flags.boolean(name));
@@ -85,9 +85,9 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
       selection,
       backend: () => {
         ready ??= (async () => {
-          opened = env.open(selection);
-          await opened.backend.prepare();
-          return opened.backend;
+          const { backend } = opened.use(env.open(selection));
+          await backend.prepare();
+          return backend;
         })();
         return ready;
       },
@@ -97,8 +97,6 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
   } catch (error) {
     env.stderr(errorText(error, format));
     return exitCodeOf(error);
-  } finally {
-    opened?.close();
   }
 }
 

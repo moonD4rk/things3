@@ -46,7 +46,7 @@ function openBackend(selection: Selection, logger: Logger): Opened {
 
 async function serve(selection: Selection, options: ServeOptions): Promise<void> {
   const logger = leveledLogger(options.logLevel);
-  const opened = openBackend(selection, logger);
+  using opened = openBackend(selection, logger);
   const { readOnly, maxLimit } = options;
   const handle = serveStdio(
     () =>
@@ -58,20 +58,20 @@ async function serve(selection: Selection, options: ServeOptions): Promise<void>
     },
   );
   logger.info("serving MCP over stdio", { backend: opened.backend.kind, readOnly });
-  await new Promise<void>((resolve) => {
-    const stop = (): void => {
-      void handle.close().finally(() => {
-        process.stdin.destroy();
-        resolve();
-      });
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-    // A pipe closes at end of input; a file or /dev/null only ends.
-    process.stdin.once("end", resolve);
-    process.stdin.once("close", resolve);
-  });
-  opened.close();
+  await stopped();
+  await handle.close();
+  process.stdin.destroy();
+}
+
+// A signal stops the server, and so does the end of input: a pipe closes, a file or /dev/null only ends.
+function stopped(): Promise<undefined> {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  const stop = (): void => {
+    resolve(undefined);
+  };
+  process.once("SIGINT", stop).once("SIGTERM", stop);
+  process.stdin.once("end", stop).once("close", stop);
+  return promise;
 }
 
 function openLocal(selection: Selection): Opened {
@@ -94,7 +94,7 @@ function openLocal(selection: Selection): Opened {
         mode: selection.writeMode,
       }),
     },
-    close: () => {
+    [Symbol.dispose]: () => {
       db.close();
     },
   };
@@ -136,7 +136,7 @@ function openCloud(selection: Selection, logger: Logger): Opened {
       writeMode: selection.writeMode,
       logger,
     }),
-    close: () => {
+    [Symbol.dispose]: () => {
       db.close();
     },
   };

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -11,7 +11,8 @@ import {
 import { fixturePath } from "./fixture.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
-const root = mkdtempSync(join(tmpdir(), "things3-database-"));
+const folder = mkdtempDisposableSync(join(tmpdir(), "things3-database-"));
+const root = folder.path;
 const container = "Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac";
 const databaseFile = "Things Database.thingsdatabase/main.sqlite";
 
@@ -30,15 +31,14 @@ function homeNamed(name: string): string {
 
 function databaseWithVersion(name: string, value: string): string {
   const path = join(root, `${name}.sqlite`);
-  const db = new NodeSqlDatabase(path);
+  using db = new NodeSqlDatabase(path);
   db.exec("CREATE TABLE Meta (key TEXT PRIMARY KEY, value TEXT)");
   db.exec("INSERT INTO Meta (key, value) VALUES ('databaseVersion', ?)", value);
-  db.close();
   return path;
 }
 
 afterAll(() => {
-  rmSync(root, { recursive: true, force: true });
+  folder.remove();
 });
 
 describe("findDatabase", () => {
@@ -80,15 +80,13 @@ describe("findDatabase", () => {
 
 describe("openAppDatabase", () => {
   it("opens a database of a supported version read-only", () => {
-    const db = openAppDatabase(fixturePath);
+    using db = openAppDatabase(fixturePath);
     expect(() => db.exec("DELETE FROM TMTask")).toThrow(/readonly/u);
-    db.close();
   });
 
   it("accepts the version as a plain number", () => {
-    const db = openAppDatabase(databaseWithVersion("plain", "22"));
+    using db = openAppDatabase(databaseWithVersion("plain", "22"));
     expect(db.exec("SELECT COUNT(*) AS count FROM Meta")).toEqual([{ count: 1 }]);
-    db.close();
   });
 
   it.each([

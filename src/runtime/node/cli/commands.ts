@@ -65,9 +65,8 @@ export interface Selection {
 }
 
 /** A backend with what must be closed when the command ends. */
-export interface Opened {
+export interface Opened extends Disposable {
   readonly backend: Backend;
-  close(): void;
 }
 
 /** The flags of the mcp command. */

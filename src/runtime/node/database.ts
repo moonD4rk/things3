@@ -57,13 +57,10 @@ export function findDatabase(search: DatabaseSearch): string {
 
 /** Opens the app's database read-only, once its version shows a schema the read model speaks. */
 export function openAppDatabase(path: string): NodeSqlDatabase {
-  const db = new NodeSqlDatabase(path, { readOnly: true });
-  try {
-    checkVersion(db);
-  } catch (error) {
-    db.close();
-    throw error;
-  }
+  using opening = new DisposableStack();
+  const db = opening.use(new NodeSqlDatabase(path, { readOnly: true }));
+  checkVersion(db);
+  opening.move();
   return db;
 }
 

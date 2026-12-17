@@ -7,8 +7,8 @@ export interface NodeSqlDatabaseOptions {
   readonly readOnly?: boolean;
 }
 
-/** A SqlDatabase over a SQLite file, through Node's built-in driver. */
-export class NodeSqlDatabase implements SqlDatabase {
+/** A SqlDatabase over a SQLite file, through Node's built-in driver; disposing it closes the file. */
+export class NodeSqlDatabase implements SqlDatabase, Disposable {
   readonly #db: DatabaseSync;
   #depth = 0;
   /** Counts rows changed by statements, for measuring what a sync writes. */
@@ -52,6 +52,10 @@ export class NodeSqlDatabase implements SqlDatabase {
 
   close(): void {
     this.#db.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 }
 

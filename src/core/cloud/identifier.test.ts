@@ -52,18 +52,14 @@ describe("identifiers", () => {
   });
 
   it("agrees with the identifiers the Things app wrote into the fixture", () => {
-    const db = new NodeSqlDatabase(fixturePath, { readOnly: true });
-    try {
-      const ids = db
-        .exec(
-          "SELECT uuid FROM TMTask UNION ALL SELECT uuid FROM TMArea UNION ALL SELECT uuid FROM TMTag",
-        )
-        .map((row) => requiredText(row, "uuid"))
-        .filter((id) => !id.includes("TestFixture"));
-      expect(ids.length).toBeGreaterThan(50);
-      for (const id of ids) expect(isCanonicalIdentifier(id), id).toBe(true);
-    } finally {
-      db.close();
-    }
+    using db = new NodeSqlDatabase(fixturePath, { readOnly: true });
+    const ids = db
+      .exec(
+        "SELECT uuid FROM TMTask UNION ALL SELECT uuid FROM TMArea UNION ALL SELECT uuid FROM TMTag",
+      )
+      .map((row) => requiredText(row, "uuid"))
+      .filter((id) => !id.includes("TestFixture"));
+    expect(ids.length).toBeGreaterThan(50);
+    for (const id of ids) expect(isCanonicalIdentifier(id), id).toBe(true);
   });
 });

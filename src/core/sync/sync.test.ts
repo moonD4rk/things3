@@ -1,5 +1,5 @@
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { ThingsCloudClient } from "../cloud/client.ts";
 import { CloudAuthError, CloudHttpError } from "../cloud/errors.ts";
@@ -13,15 +13,11 @@ import type { SyncState } from "./store.ts";
 import { syncReplica } from "./sync.ts";
 import type { SyncOptions, SyncReport } from "./sync.ts";
 
-const open: NodeSqlDatabase[] = [];
-
-afterEach(() => {
-  for (const db of open.splice(0)) db.close();
-});
-
 function memory(): NodeSqlDatabase {
   const db = new NodeSqlDatabase(":memory:");
-  open.push(db);
+  onTestFinished(() => {
+    db.close();
+  });
   return db;
 }
 

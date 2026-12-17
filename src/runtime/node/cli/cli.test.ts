@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 import type { WriteMode } from "../../../core/backend.ts";
 import { isRecord } from "../../../core/json.ts";
 import { Calendar } from "../../../core/readmodel/calendar.ts";
@@ -27,7 +27,6 @@ import { containerOf, errorText } from "./render.ts";
 const now = Date.parse("2025-04-01T12:00:00-04:00");
 const clock = { now: () => now };
 const calendar = new Calendar("America/New_York");
-const copies: FixtureCopy[] = [];
 
 // Fixture rows and counts.
 const uuid = {
@@ -43,10 +42,6 @@ const count = { inbox: 2, deadlines: 4, areas: 3, tags: 5 };
 const authToken = "vKkylosuSuGwxrz7qcklOw";
 const hint =
   "hint: rerun with a UUID from the list as the query (a prefix of 4 or more characters also works)";
-
-afterAll(() => {
-  for (const copy of copies) copy.remove();
-});
 
 /** What one command line printed and how it exited. */
 interface Ran {
@@ -69,7 +64,9 @@ async function cli(...args: string[]): Promise<Ran> {
 
 function fixture(...statements: string[]): FixtureCopy {
   const copy = fixtureCopy(...statements);
-  copies.push(copy);
+  onTestFinished(() => {
+    copy[Symbol.dispose]();
+  });
   return copy;
 }
 
@@ -114,7 +111,7 @@ async function cliOn(copy: FixtureCopy, ...args: string[]): Promise<Ran> {
             mode,
           }),
         },
-        close: () => undefined,
+        [Symbol.dispose]: () => undefined,
       };
     },
     serve: (selection, options) => {
@@ -1512,10 +1509,10 @@ describe("the command line", () => {
 });
 
 describe("shell completion", () => {
-  const folder = mkdtempSync(join(tmpdir(), "things3-completion-"));
-  writeFileSync(join(folder, "main.sqlite"), "");
+  const folder = mkdtempDisposableSync(join(tmpdir(), "things3-completion-"));
+  writeFileSync(join(folder.path, "main.sqlite"), "");
   afterAll(() => {
-    rmSync(folder, { recursive: true, force: true });
+    folder.remove();
   });
 
   async function offered(...words: string[]): Promise<string[]> {
@@ -1528,7 +1525,7 @@ describe("shell completion", () => {
       'printf "%s\\n" "${COMPREPLY[@]}"',
     ].join("\n");
     const run = spawnSync("bash", ["-c", probe, "bash", "things3", ...words], {
-      cwd: folder,
+      cwd: folder.path,
       encoding: "utf8",
     });
     return run.stdout.split("\n").filter((line) => line !== "");

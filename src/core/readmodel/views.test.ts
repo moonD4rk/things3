@@ -1,6 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { fixtureCopy, fixturePath } from "../../runtime/node/fixture.ts";
-import type { FixtureCopy } from "../../runtime/node/fixture.ts";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { addDays, Calendar } from "./calendar.ts";
 import { stoppedAt } from "./model.ts";
@@ -53,19 +52,19 @@ const uuid = {
 
 const fixtureNow = Date.parse("2025-04-01T12:00:00-04:00");
 const calendar = new Calendar("America/New_York");
-const copies: FixtureCopy[] = [];
-
 function fixture(now = fixtureNow): ReadModel {
-  return new ReadModel(
-    new NodeSqlDatabase(fixturePath, { readOnly: true }),
-    { now: () => now },
-    calendar,
-  );
+  const db = new NodeSqlDatabase(fixturePath, { readOnly: true });
+  onTestFinished(() => {
+    db.close();
+  });
+  return new ReadModel(db, { now: () => now }, calendar);
 }
 
 function mutated(...statements: string[]): ReadModel {
   const copy = fixtureCopy(...statements);
-  copies.push(copy);
+  onTestFinished(() => {
+    copy[Symbol.dispose]();
+  });
   return new ReadModel(copy.db, { now: () => fixtureNow }, calendar);
 }
 
@@ -78,10 +77,6 @@ function find(items: readonly Item[], target: string): Item {
   if (item === undefined) throw new Error(`${target} is not in the view`);
   return item;
 }
-
-afterEach(() => {
-  for (const copy of copies.splice(0)) copy.remove();
-});
 
 describe("RFC 016 views", () => {
   it("Inbox: open todos in the Inbox bucket", () => {

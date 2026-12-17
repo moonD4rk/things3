@@ -83,7 +83,7 @@ function account(writes: boolean): Account {
             writeMode: selection.writeMode,
             createIdentifier,
           }),
-          close: () => undefined,
+          [Symbol.dispose]: () => undefined,
         }),
         serve: () => Promise.resolve(),
       };

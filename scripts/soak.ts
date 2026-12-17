@@ -52,7 +52,7 @@ async function main(): Promise<void> {
 
   const path =
     values.replica ?? join(mkdtempSync(join(tmpdir(), "things3-soak-")), "replica.sqlite");
-  const db = new NodeSqlDatabase(path);
+  using db = new NodeSqlDatabase(path);
   const client = new ThingsCloudClient({
     fetch: (url, init) => fetch(url, init),
     appInstanceId: "things3-soak",
@@ -85,18 +85,15 @@ async function main(): Promise<void> {
   await createServer(backend, { version: "soak" }).connect(serverTransport);
   const mcp = new Client({ name: "things3-soak", version: "0" });
   await mcp.connect(clientTransport);
-  try {
-    const area = (await everything(mcp, "list_areas")).find((item) => item["title"] === soakArea);
-    if (area === undefined) {
-      throw new Error(`refusing to write: the account has no area titled "${soakArea}"`);
-    }
-    const tagged = (await everything(mcp, "list_tags")).some((item) => item["title"] === soakTag);
-    for (let round = 1; round <= rounds; round += 1) await soak(mcp, round, tagged, backend);
-    console.log(`soak passed: ${rounds} round(s), ${made} identifiers created`);
-  } finally {
-    await mcp.close();
-    db.close();
+  await using session = new AsyncDisposableStack();
+  session.defer(() => mcp.close());
+  const area = (await everything(mcp, "list_areas")).find((item) => item["title"] === soakArea);
+  if (area === undefined) {
+    throw new Error(`refusing to write: the account has no area titled "${soakArea}"`);
   }
+  const tagged = (await everything(mcp, "list_tags")).some((item) => item["title"] === soakTag);
+  for (let round = 1; round <= rounds; round += 1) await soak(mcp, round, tagged, backend);
+  console.log(`soak passed: ${rounds} round(s), ${made} identifiers created`);
 }
 
 // Lists page at 100 items at most, so a long list takes several calls.

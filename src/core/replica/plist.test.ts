@@ -60,20 +60,16 @@ describe("parsePlist", () => {
   });
 
   it("decodes every repeat rule in the fixture as a dictionary with a frequency unit", () => {
-    const db = new NodeSqlDatabase(fixturePath, { readOnly: true });
-    try {
-      const rules = db
-        .exec(
-          "SELECT CAST(rt1_recurrenceRule AS TEXT) AS rule FROM TMTask WHERE rt1_recurrenceRule IS NOT NULL",
-        )
-        .map((row) => parsePlist(String(row["rule"])));
-      expect(rules.length).toBeGreaterThan(0);
-      const shapes = rules.map((rule) =>
-        isRecord(rule) ? `${typeof rule["fu"]} ${Array.isArray(rule["of"])}` : "not a dictionary",
-      );
-      expect(new Set(shapes)).toEqual(new Set(["number true"]));
-    } finally {
-      db.close();
-    }
+    using db = new NodeSqlDatabase(fixturePath, { readOnly: true });
+    const rules = db
+      .exec(
+        "SELECT CAST(rt1_recurrenceRule AS TEXT) AS rule FROM TMTask WHERE rt1_recurrenceRule IS NOT NULL",
+      )
+      .map((row) => parsePlist(String(row["rule"])));
+    expect(rules.length).toBeGreaterThan(0);
+    const shapes = rules.map((rule) =>
+      isRecord(rule) ? `${typeof rule["fu"]} ${Array.isArray(rule["of"])}` : "not a dictionary",
+    );
+    expect(new Set(shapes)).toEqual(new Set(["number true"]));
   });
 });

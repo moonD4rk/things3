@@ -1,8 +1,8 @@
 import { spawnSync } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import { describe, expect, it } from "vitest";
@@ -10,7 +10,7 @@ import { isRecord } from "../../core/json.ts";
 import { version } from "../../core/version.ts";
 import { fixturePath } from "./fixture.ts";
 
-const entry = fileURLToPath(new URL("main.ts", import.meta.url));
+const entry = join(import.meta.dirname, "main.ts");
 const initialize = {
   protocolVersion: "2025-06-18",
   capabilities: {},
@@ -48,7 +48,7 @@ describe("the things3 command", () => {
   it("prints its version, the one package.json declares", () => {
     const result = run("--version");
     const manifest: unknown = JSON.parse(
-      readFileSync(new URL("../../../package.json", import.meta.url), "utf8"),
+      readFileSync(join(import.meta.dirname, "../../../package.json"), "utf8"),
     );
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(`${version}\n`);
@@ -98,33 +98,28 @@ describe("the things3 command", () => {
   });
 
   // A file ends without closing, unlike a pipe; an empty TZ means UTC.
-  it("answers a file of requests and exits cleanly at its end", () => {
+  it("answers a file of requests and exits cleanly at its end", async () => {
     const requests = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: initialize },
       { jsonrpc: "2.0", method: "notifications/initialized" },
       { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "list_tags", arguments: {} } },
     ];
-    const folder = mkdtempSync(join(tmpdir(), "things3-stdin-"));
-    const path = join(folder, "requests.jsonl");
+    using folder = mkdtempDisposableSync(join(tmpdir(), "things3-stdin-"));
+    const path = join(folder.path, "requests.jsonl");
     writeFileSync(path, requests.map((request) => JSON.stringify(request)).join("\n") + "\n");
-    const input = openSync(path, "r");
-    try {
-      const result = spawnSync(process.execPath, [entry, "mcp", "--db", fixturePath], {
-        encoding: "utf8",
-        stdio: [input, "pipe", "pipe"],
-        env: { ...process.env, THINGSDB: "", THINGS_BACKEND: "", TZ: "" },
-        timeout: 20_000,
-      });
-      expect(result.status).toBe(0);
-      const answers = result.stdout
-        .trim()
-        .split("\n")
-        .map((line): unknown => JSON.parse(line));
-      expect(answers).toHaveLength(2);
-      expect(answers[1]).toMatchObject({ id: 2, result: { structuredContent: { success: true } } });
-    } finally {
-      closeSync(input);
-      rmSync(folder, { recursive: true, force: true });
-    }
+    await using input = await open(path, "r");
+    const result = spawnSync(process.execPath, [entry, "mcp", "--db", fixturePath], {
+      encoding: "utf8",
+      stdio: [input.fd, "pipe", "pipe"],
+      env: { ...process.env, THINGSDB: "", THINGS_BACKEND: "", TZ: "" },
+      timeout: 20_000,
+    });
+    expect(result.status).toBe(0);
+    const answers = result.stdout
+      .trim()
+      .split("\n")
+      .map((line): unknown => JSON.parse(line));
+    expect(answers).toHaveLength(2);
+    expect(answers[1]).toMatchObject({ id: 2, result: { structuredContent: { success: true } } });
   });
 });

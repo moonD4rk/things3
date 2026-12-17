@@ -1,5 +1,4 @@
 import type { WriteMode, WriteOutcome, Writer } from "../backend.ts";
-import { skippedMessage, unchangedMessage } from "../backend.ts";
 import {
   editUnchanged,
   moveUnchanged,
@@ -55,7 +54,7 @@ export class SchemeWriter implements Writer {
   async complete(target: Item, status: Status): Promise<WriteOutcome> {
     const { model, confirm, token } = this.#options;
     const url = completeUrl(target, status, token);
-    if (this.#previewing()) return { verified: false, url };
+    if (this.#previewing()) return { status: "preview", url };
     if (statusUnchanged(target, status)) return unchanged(target);
     return this.#send(url, () => confirmStatus(model, target, status, confirm));
   }
@@ -63,21 +62,21 @@ export class SchemeWriter implements Writer {
   async schedule(target: Item, schedule: Schedule): Promise<WriteOutcome> {
     const { model, token } = this.#options;
     const url = scheduleUrl(target, schedule, token);
-    if (this.#previewing()) return { verified: false, url };
+    if (this.#previewing()) return { status: "preview", url };
     if (scheduleUnchanged(target, schedule, model.today())) return unchanged(target);
     return this.#modify(url, target);
   }
 
   async move(target: Item, destination: Destination): Promise<WriteOutcome> {
     const url = moveUrl(target, destination, this.#options.token);
-    if (this.#previewing()) return { verified: false, url };
+    if (this.#previewing()) return { status: "preview", url };
     if (moveUnchanged(target, destination)) return unchanged(target);
     return this.#modify(url, target);
   }
 
   async edit(target: Item, edit: Edit): Promise<WriteOutcome> {
     const url = editUrl(target, edit, this.#options.token);
-    if (this.#previewing()) return { verified: false, url };
+    if (this.#previewing()) return { status: "preview", url };
     if (editUnchanged(target, edit)) return unchanged(target);
     return this.#modify(url, target);
   }
@@ -94,12 +93,10 @@ export class SchemeWriter implements Writer {
   // One write at a time, sent and confirmed, so two creates of one title cannot confirm each other.
   #send(url: string, confirm: () => Promise<Confirmation>): Promise<WriteOutcome> {
     const { mode, run } = this.#options;
-    if (mode === "preview") return Promise.resolve({ verified: false, url });
-    const step = this.#last.then(async () => {
+    if (mode === "preview") return Promise.resolve({ status: "preview", url });
+    const step = this.#last.then(async (): Promise<WriteOutcome> => {
       await run(url);
-      return mode === "send"
-        ? { verified: false, message: skippedMessage }
-        : outcome(await confirm());
+      return mode === "send" ? { status: "sent" } : outcome(await confirm());
     });
     this.#last = step.catch(() => undefined);
     return step;
@@ -120,23 +117,16 @@ export function readAuthToken(db: SqlDatabase): string {
 const settingsUuid = "RhAzEf6qDxCD5PmnZVtBZR";
 
 function unchanged(item: Item): WriteOutcome {
-  return { verified: true, item, message: unchangedMessage };
+  return { status: "unchanged", item };
 }
 
 function outcome(confirmation: Confirmation): WriteOutcome {
-  if (confirmation.kind === "confirmed") return { verified: true, item: confirmation.item };
-  if (confirmation.kind === "ambiguous") {
-    return {
-      verified: false,
-      message: "sent to Things; several same-title items exist, cannot identify the created one",
-    };
-  }
-  const reason = confirmation.error === undefined ? "" : `: ${errorMessage(confirmation.error)}`;
-  return { verified: false, message: `${unconfirmedMessage}${reason}` };
+  if (confirmation.kind === "confirmed") return { status: "verified", item: confirmation.item };
+  if (confirmation.kind === "ambiguous") return { status: "ambiguous" };
+  return confirmation.error === undefined
+    ? { status: "unconfirmed" }
+    : { status: "unconfirmed", detail: errorMessage(confirmation.error) };
 }
-
-/** The message for a URL that was sent but did not show in the app's database in time. */
-export const unconfirmedMessage = "sent to Things, not yet confirmed";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

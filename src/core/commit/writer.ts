@@ -1,5 +1,5 @@
 import type { WriteMode, WriteOutcome, Writer } from "../backend.ts";
-import { skippedMessage, unchangedMessage, WriteRefusedError } from "../backend.ts";
+import { WriteRefusedError } from "../backend.ts";
 import {
   editUnchanged,
   moveUnchanged,
@@ -125,16 +125,12 @@ export class CloudWriter implements Writer {
       const rendered = render(this.#context(), item);
       const body = rendered === undefined ? undefined : prune(db, rendered.body);
       if (rendered === undefined || body === undefined) {
-        return {
-          verified: true,
-          ...(item === undefined ? {} : { item }),
-          message: unchangedMessage,
-        };
+        return { status: "unchanged", item };
       }
       const plan: Plan = { ...rendered, body };
       this.#facts.checkReferences(plan.body);
       checkIdentifiers(plan.body);
-      if (this.#options.mode === "preview") return { verified: false, commit: plan.body };
+      if (this.#options.mode === "preview") return { status: "preview", commit: plan.body };
       try {
         await client.commit(state.historyKey, state.nextIndex, plan.body);
       } catch (error) {
@@ -161,14 +157,11 @@ export class CloudWriter implements Writer {
           "the change may still have been made: look for it with get or a list before trying again",
         );
       }
-      if (this.#options.mode === "send") return { verified: false, message: skippedMessage };
+      if (this.#options.mode === "send") return { status: "sent" };
       try {
         await this.#options.sync();
       } catch (error) {
-        return {
-          verified: false,
-          message: `committed to Things Cloud, not yet read back: ${messageOf(error)}`,
-        };
+        return { status: "unconfirmed", detail: messageOf(error) };
       }
       return this.#outcome(plan);
     }
@@ -219,17 +212,12 @@ export class CloudWriter implements Writer {
     const { db, model } = this.#options;
     const found = differences(db, plan.body);
     const item = readItem(model, plan.item);
-    const reported = item === undefined ? {} : { item };
-    if (found.length === 0) return { verified: true, ...reported };
+    if (found.length === 0) return { status: "verified", item };
     (this.#options.logger ?? silentLogger).warn("a commit read back differently", {
       objects: Object.keys(plan.body).length,
       properties: describe(found),
     });
-    return {
-      verified: false,
-      ...reported,
-      message: `committed to Things Cloud, but it reads back differently (${describe(found)}); another device may have changed the item at the same moment`,
-    };
+    return { status: "differs", item, detail: describe(found) };
   }
 
   #writable(target: Item): Item {

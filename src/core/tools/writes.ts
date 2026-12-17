@@ -1,4 +1,4 @@
-import { WriteRefusedError } from "../backend.ts";
+import { isVerified, outcomeItem, outcomeMessage, WriteRefusedError } from "../backend.ts";
 import type { Backend, BackendKind, WriteOutcome, Writer } from "../backend.ts";
 import {
   checkEdit,
@@ -304,11 +304,13 @@ async function writing(context: ToolContext, run: WriteAction): Promise<WriteRes
   } catch (error) {
     return failed(writeError(error, kind));
   }
+  const message = outcomeMessage(outcome, kind);
+  const item = outcomeItem(outcome);
   return {
     success: true,
-    verified: outcome.verified,
-    ...(outcome.message === undefined ? {} : { message: outcome.message }),
-    ...(outcome.item === undefined ? {} : { item: itemOutput(outcome.item, model.calendar) }),
+    verified: isVerified(outcome),
+    ...(message === undefined ? {} : { message }),
+    ...(item === undefined ? {} : { item: itemOutput(item, model.calendar) }),
   };
 }
 

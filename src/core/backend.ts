@@ -24,21 +24,53 @@ export interface Backend {
  */
 export type WriteMode = "preview" | "send" | "verify";
 
-/** What a backend reports once it has carried out a change. */
-export interface WriteOutcome {
-  /** True once the change is seen in the database, or when nothing needed to change. */
-  readonly verified: boolean;
-  /** The item as it stands after a confirmed write. */
-  readonly item?: Item;
-  readonly message?: string;
-  /** The things:/// link a preview of the local backend would send. */
-  readonly url?: string;
-  /** The commit a preview of the cloud backend would send. */
-  readonly commit?: CommitBody;
+/**
+ * What a writer did with a change: verified once it is seen in the database, unchanged when the item
+ * already was as asked, sent when it was not read back as asked, unconfirmed or ambiguous when it was
+ * sent but not seen, differs when it reads back otherwise, and preview when it was only rendered.
+ */
+export type WriteOutcome =
+  | { readonly status: "verified" | "unchanged"; readonly item: Item | undefined }
+  | { readonly status: "sent" | "ambiguous" }
+  | { readonly status: "unconfirmed"; readonly detail?: string }
+  | { readonly status: "differs"; readonly item: Item | undefined; readonly detail: string }
+  | { readonly status: "preview"; readonly url?: string; readonly commit?: CommitBody };
+
+/** Whether an outcome leaves the item as asked: seen in the database, or already as it was. */
+export function isVerified(outcome: WriteOutcome): boolean {
+  return outcome.status === "verified" || outcome.status === "unchanged";
 }
 
-/** The message of a write that was sent but, as asked, not read back. */
-export const skippedMessage = "verification skipped";
+/** Returns the item as it stands after a write, when the writer read it back. */
+export function outcomeItem(outcome: WriteOutcome): Item | undefined {
+  return "item" in outcome ? outcome.item : undefined;
+}
+
+/** Words an outcome for the tools and the command line; a plain verified write or a preview needs none. */
+export function outcomeMessage(outcome: WriteOutcome, kind: BackendKind): string | undefined {
+  switch (outcome.status) {
+    case "verified":
+    case "preview":
+      return undefined;
+    case "unchanged":
+      return "nothing to change: the item is already as requested, so nothing was sent";
+    case "sent":
+      return "verification skipped";
+    case "ambiguous":
+      return "sent to Things; several same-title items exist, cannot identify the created one";
+    case "unconfirmed": {
+      const caveat =
+        kind === "local"
+          ? "sent to Things, not yet confirmed"
+          : "committed to Things Cloud, not yet read back";
+      return outcome.detail === undefined ? caveat : `${caveat}: ${outcome.detail}`;
+    }
+    case "differs":
+      return `committed to Things Cloud, but it reads back differently (${outcome.detail}); another device may have changed the item at the same moment`;
+    default:
+      return outcome satisfies never;
+  }
+}
 
 /**
  * Carries out the changes of the write tools, each backend in its own way. Targets arrive resolved and
@@ -63,7 +95,3 @@ export class WriteRefusedError extends Error {
     this.hint = hint;
   }
 }
-
-/** The message of a write that was not sent because the item already is as asked. */
-export const unchangedMessage =
-  "nothing to change: the item is already as requested, so nothing was sent";

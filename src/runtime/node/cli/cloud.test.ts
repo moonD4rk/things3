@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { unchangedMessage } from "../../../core/backend.ts";
 import { ThingsCloudClient } from "../../../core/cloud/client.ts";
 import { encodeBase58 } from "../../../core/cloud/identifier.ts";
 import { isRecord } from "../../../core/json.ts";
@@ -114,7 +113,9 @@ describe("the command line on the cloud backend", () => {
     const a = account(false);
     const ran = await a.run("edit", "Buy seeds", "--title", "Buy seeds", "--dry-run");
     expect(ran.code).toBe(0);
-    expect(ran.stderr).toBe(`${unchangedMessage}\n`);
+    expect(ran.stderr).toBe(
+      "nothing to change: the item is already as requested, so nothing was sent\n",
+    );
     expect(ran.stdout).toMatch(/^edit: \[ \] +Todo1 +Buy seeds /u);
     expect(a.cloud.received).toEqual([]);
   });

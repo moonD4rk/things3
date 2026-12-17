@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { fixtureCopy } from "../../runtime/node/fixture.ts";
 import type { FixtureCopy } from "../../runtime/node/fixture.ts";
-import { unchangedMessage } from "../backend.ts";
+import { outcomeItem } from "../backend.ts";
 import { Calendar } from "../readmodel/calendar.ts";
 import { ReadModel } from "../readmodel/store.ts";
 import { resolveTarget } from "../resolve/resolve.ts";
@@ -72,8 +72,7 @@ describe("confirming a write in the database", () => {
       run("UPDATE TMTask SET status = 3, stopDate = ? WHERE uuid = ?", now / 1000, todoAnytime);
     }, steppedConfirm(2000));
     const outcome = await w.complete(resolveTarget(model, todoAnytime, "open"), "completed");
-    expect(outcome.verified).toBe(true);
-    expect(outcome.item?.status).toBe("completed");
+    expect(outcome).toMatchObject({ status: "verified", item: { status: "completed" } });
   });
 
   it("confirms an edit by an advanced modification date or a changed checklist", async () => {
@@ -86,7 +85,7 @@ describe("confirming a write in the database", () => {
     }, steppedConfirm(2000));
     const target = resolveTarget(edited.model, todoAnytime, "open");
     const outcome = await edited.writer.edit(target, { title: "Renamed" });
-    expect(outcome).toMatchObject({ verified: true, item: { title: "Renamed" } });
+    expect(outcome).toMatchObject({ status: "verified", item: { title: "Renamed" } });
     copy?.remove();
 
     const listed = writer(() => {
@@ -94,8 +93,9 @@ describe("confirming a write in the database", () => {
     }, steppedConfirm(2000));
     const checklist = resolveTarget(listed.model, todoChecklist, "open");
     const cleared = await listed.writer.edit(checklist, { clearChecklist: true });
-    expect(cleared.verified).toBe(true);
-    expect(cleared.item?.type === "todo" ? cleared.item.checklist : undefined).toEqual([]);
+    expect(cleared.status).toBe("verified");
+    const item = outcomeItem(cleared);
+    expect(item?.type === "todo" ? item.checklist : undefined).toEqual([]);
   });
 
   it("confirms a create by its title among items created since the write", async () => {
@@ -107,7 +107,7 @@ describe("confirming a write in the database", () => {
       );
     }, steppedConfirm(2000));
     const outcome = await w.addTodo({ title: "fresh" });
-    expect(outcome).toMatchObject({ verified: true, item: { uuid: todoAnytime } });
+    expect(outcome).toMatchObject({ status: "verified", item: { uuid: todoAnytime } });
   });
 
   it("cannot tell which of two same-title creates is the new one", async () => {
@@ -119,10 +119,7 @@ describe("confirming a write in the database", () => {
         todoChecklist,
       );
     }, steppedConfirm(2000));
-    expect(await w.addTodo({ title: "Twin" })).toEqual({
-      verified: false,
-      message: "sent to Things; several same-title items exist, cannot identify the created one",
-    });
+    expect(await w.addTodo({ title: "Twin" })).toEqual({ status: "ambiguous" });
   });
 
   it("gives up when the budget runs out, having looked every interval", async () => {
@@ -131,7 +128,7 @@ describe("confirming a write in the database", () => {
     const outcome = await w.schedule(resolveTarget(model, todoAnytime, "open"), {
       when: { kind: "someday" },
     });
-    expect(outcome).toEqual({ verified: false, message: "sent to Things, not yet confirmed" });
+    expect(outcome).toEqual({ status: "unconfirmed" });
     expect(sent).toHaveLength(1);
     expect(confirm.looks()).toBe(4);
   });
@@ -141,7 +138,7 @@ describe("confirming a write in the database", () => {
     const outcome = await w.schedule(resolveTarget(model, todoAnytime, "open"), {
       when: { kind: "anytime" },
     });
-    expect(outcome).toMatchObject({ verified: true, message: unchangedMessage });
+    expect(outcome).toMatchObject({ status: "unchanged" });
     expect(sent).toEqual([]);
   });
 

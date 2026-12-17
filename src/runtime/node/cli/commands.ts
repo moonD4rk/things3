@@ -1,5 +1,10 @@
 import type { Backend, BackendKind, WriteMode, WriteOutcome } from "../../../core/backend.ts";
-import { WriteRefusedError } from "../../../core/backend.ts";
+import {
+  isVerified,
+  outcomeItem,
+  outcomeMessage,
+  WriteRefusedError,
+} from "../../../core/backend.ts";
 import {
   firstWritableDay,
   InputError,
@@ -24,7 +29,6 @@ import {
   resolveOne,
 } from "../../../core/resolve/resolve.ts";
 import { listIds, searchUrl, showUrl } from "../../../core/scheme/url.ts";
-import { unconfirmedMessage } from "../../../core/scheme/writer.ts";
 import { areaOutput, itemOutput, tagOutput } from "../../../core/tools/convert.ts";
 import {
   addProjectAction,
@@ -586,42 +590,45 @@ async function write(call: Call, action: string, run: WriteAction): Promise<void
 
 function report(call: Call, action: string, outcome: WriteOutcome, backend: Backend): void {
   const dryRun = call.selection.writeMode === "preview";
-  const { item } = outcome;
+  const item = outcomeItem(outcome);
+  const message = outcomeMessage(outcome, backend.kind);
+  const verified = isVerified(outcome);
   const calendar = backend.model.calendar;
   if (call.format !== "text") {
     const result = {
       action,
       ...(dryRun ? { dry_run: true } : {}),
-      verified: outcome.verified,
-      ...(outcome.url === undefined ? {} : { url: outcome.url }),
-      ...(outcome.commit === undefined ? {} : { commit: outcome.commit }),
+      verified,
+      ...(outcome.status === "preview" && outcome.url !== undefined ? { url: outcome.url } : {}),
+      ...(outcome.status === "preview" && outcome.commit !== undefined
+        ? { commit: outcome.commit }
+        : {}),
       ...(item === undefined
         ? {}
         : { type: item.type, item: itemOutput(item, calendar), uuid: item.uuid }),
-      ...(outcome.message === undefined ? {} : { message: outcome.message }),
+      ...(message === undefined ? {} : { message }),
     };
     call.env.stdout(encode(result, call.format));
     return;
   }
-  if (dryRun && outcome.url !== undefined) {
-    call.env.stdout(`${outcome.url}\n`);
+  if (outcome.status === "preview") {
+    if (outcome.url !== undefined) call.env.stdout(`${outcome.url}\n`);
+    if (outcome.commit !== undefined) {
+      call.env.stdout(`${JSON.stringify(outcome.commit, null, 2)}\n`);
+    }
     return;
   }
-  if (dryRun && outcome.commit !== undefined) {
-    call.env.stdout(`${JSON.stringify(outcome.commit, null, 2)}\n`);
-    return;
-  }
-  // The plain caveat adds nothing to the line on stdout, so only a detailed one is shown.
-  if (outcome.message !== undefined && !outcome.verified && outcome.message !== unconfirmedMessage)
-    call.env.stderr(`${outcome.message}\n`);
-  if (!outcome.verified) {
+  if (!verified) {
+    // The plain caveat adds nothing to the line on stdout, so only a detailed one is shown.
+    const plain = outcome.status === "unconfirmed" && outcome.detail === undefined;
+    if (message !== undefined && !plain) call.env.stderr(`${message}\n`);
     const sent = backend.kind === "local" ? "sent to Things" : "committed to Things Cloud";
     call.env.stdout(`${action}: ${sent} (not yet confirmed)\n`);
     return;
   }
-  if (outcome.message !== undefined) call.env.stderr(`${outcome.message}\n`);
+  if (message !== undefined) call.env.stderr(`${message}\n`);
   call.env.stdout(
-    `${action}: ${item === undefined ? (outcome.message ?? "") : itemLine(item, calendar)}\n`,
+    `${action}: ${item === undefined ? (message ?? "") : itemLine(item, calendar)}\n`,
   );
 }
 

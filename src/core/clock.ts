@@ -1,8 +1,8 @@
-/** Clock supplies the current instant, so tests and every runtime agree on what "now" is. */
+/** Supplies the current instant, so tests and every runtime agree on what "now" is. */
 export interface Clock {
-  /** now returns milliseconds since the Unix epoch. */
+  /** Returns milliseconds since the Unix epoch. */
   now(): number;
 }
 
-/** systemClock reads the platform clock. */
+/** Reads the platform clock. */
 export const systemClock: Clock = { now: () => Date.now() };

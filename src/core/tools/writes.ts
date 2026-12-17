@@ -27,7 +27,7 @@ import { executionFailed, invalidInput, localFailureHint, resolutionError } from
 import type { ToolError, WriteResult } from "./result.ts";
 import type { ToolContext } from "./handlers.ts";
 
-/** AddTodoInput is the input of add_todo. */
+/** The input of add_todo. */
 export interface AddTodoInput {
   readonly title: string;
   readonly notes?: string | undefined;
@@ -41,7 +41,7 @@ export interface AddTodoInput {
   readonly heading?: string | undefined;
 }
 
-/** AddProjectInput is the input of add_project. */
+/** The input of add_project. */
 export interface AddProjectInput {
   readonly title: string;
   readonly notes?: string | undefined;
@@ -53,26 +53,26 @@ export interface AddProjectInput {
   readonly todos?: readonly string[] | null | undefined;
 }
 
-/** CompleteInput is the input of complete. */
+/** The input of complete. */
 export interface CompleteInput {
   readonly target: string;
   readonly status: Status;
 }
 
-/** ScheduleInput is the input of schedule. */
+/** The input of schedule. */
 export interface ScheduleInput {
   readonly target: string;
   readonly when: string;
   readonly reminder?: string | undefined;
 }
 
-/** MoveInput is the input of move. */
+/** The input of move. */
 export interface MoveInput {
   readonly target: string;
   readonly to: string;
 }
 
-/** EditInput is the input of edit. */
+/** The input of edit. */
 export interface EditInput {
   readonly target: string;
   readonly title?: string | undefined;
@@ -92,13 +92,13 @@ export interface EditInput {
   readonly clear_checklist?: boolean | undefined;
 }
 
-/** WriteAction is one write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */
+/** One write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */
 export type WriteAction = (writer: Writer, backend: Backend) => Promise<WriteOutcome>;
 
 const cloudFailureHint = "the change did not reach Things Cloud; retry shortly";
 const whenKeywords = new Set(["today", "tomorrow", "evening", "anytime", "someday"]);
 
-/** addTodoAction creates a to-do, placed in a project, under one of its headings, or in an area. */
+/** Creates a to-do, placed in a project, under one of its headings, or in an area. */
 export function addTodoAction(input: AddTodoInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -123,12 +123,12 @@ export function addTodoAction(input: AddTodoInput): WriteAction {
   };
 }
 
-/** addTodo is the add_todo tool. */
+/** The add_todo tool. */
 export function addTodo(context: ToolContext, input: AddTodoInput): Promise<WriteResult> {
   return writing(context, addTodoAction(input));
 }
 
-/** addProjectAction creates a project, optionally in an area and with initial to-dos. */
+/** Creates a project, optionally in an area and with initial to-dos. */
 export function addProjectAction(input: AddProjectInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -152,12 +152,12 @@ export function addProjectAction(input: AddProjectInput): WriteAction {
   };
 }
 
-/** addProject is the add_project tool. */
+/** The add_project tool. */
 export function addProject(context: ToolContext, input: AddProjectInput): Promise<WriteResult> {
   return writing(context, addProjectAction(input));
 }
 
-/** completeAction completes, cancels, or reopens a to-do or project; reopening prefers the closed item of a title. */
+/** Completes, cancels, or reopens a to-do or project; reopening prefers the closed item of a title. */
 export function completeAction(input: CompleteInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -167,12 +167,12 @@ export function completeAction(input: CompleteInput): WriteAction {
   };
 }
 
-/** complete is the complete tool. */
+/** The complete tool. */
 export function complete(context: ToolContext, input: CompleteInput): Promise<WriteResult> {
   return writing(context, completeAction(input));
 }
 
-/** scheduleAction sets when a to-do or project is scheduled, optionally with a reminder on that day. */
+/** Sets when a to-do or project is scheduled, optionally with a reminder on that day. */
 export function scheduleAction(input: ScheduleInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -183,12 +183,12 @@ export function scheduleAction(input: ScheduleInput): WriteAction {
   };
 }
 
-/** schedule is the schedule tool. */
+/** The schedule tool. */
 export function schedule(context: ToolContext, input: ScheduleInput): Promise<WriteResult> {
   return writing(context, scheduleAction(input));
 }
 
-/** moveAction moves a to-do into a project or area, or a project into an area. */
+/** Moves a to-do into a project or area, or a project into an area. */
 export function moveAction(input: MoveInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -208,12 +208,12 @@ export function moveAction(input: MoveInput): WriteAction {
   };
 }
 
-/** move is the move tool. */
+/** The move tool. */
 export function move(context: ToolContext, input: MoveInput): Promise<WriteResult> {
   return writing(context, moveAction(input));
 }
 
-/** editAction changes a to-do's or project's attributes. */
+/** Changes a to-do's or project's attributes. */
 export function editAction(input: EditInput): WriteAction {
   return (writer, backend) => {
     const { model } = backend;
@@ -242,7 +242,7 @@ export function editAction(input: EditInput): WriteAction {
   };
 }
 
-/** edit is the edit tool. */
+/** The edit tool. */
 export function edit(context: ToolContext, input: EditInput): Promise<WriteResult> {
   return writing(context, editAction(input));
 }

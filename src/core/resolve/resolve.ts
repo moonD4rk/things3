@@ -4,18 +4,19 @@ import { statusOpen } from "../readmodel/model.ts";
 import type { Area, Heading, Item, Project, Todo } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 
-/** Match is one item a query names: a to-do, a project, an area, or a heading. */
+/** One item a query names: a to-do, a project, an area, or a heading. */
 export type Match =
   | { readonly kind: "todo"; readonly todo: Todo }
   | { readonly kind: "project"; readonly project: Project }
   | { readonly kind: "area"; readonly area: Area }
   | { readonly kind: "heading"; readonly heading: Heading };
 
-/** Preference picks between open and closed matches of the same title: reopening looks for the closed one. */
+/** Picks between open and closed matches of the same title: reopening looks for the closed one. */
 export type Preference = "open" | "closed";
 
-/** NotFoundError reports a query that names nothing. */
+/** Thrown when a query names nothing. */
 export class NotFoundError extends Error {
+  override name = "NotFoundError";
   readonly query: string;
 
   constructor(query: string) {
@@ -24,8 +25,9 @@ export class NotFoundError extends Error {
   }
 }
 
-/** AmbiguousError reports a query that names several items, after narrowing. */
+/** Thrown when a query still names several items after narrowing. */
 export class AmbiguousError extends Error {
+  override name = "AmbiguousError";
   readonly query: string;
   readonly matches: readonly Match[];
 
@@ -39,12 +41,12 @@ export class AmbiguousError extends Error {
 const uuidPrefixMinBytes = 4;
 const encoder = new TextEncoder();
 
-/** matchUuid returns the identifier of a match. */
+/** Returns the identifier of a match. */
 export function matchUuid(match: Match): string {
   return matchEntity(match).uuid;
 }
 
-/** matchTitle returns the title of a match. */
+/** Returns the title of a match. */
 export function matchTitle(match: Match): string {
   return matchEntity(match).title;
 }
@@ -56,34 +58,34 @@ function matchEntity(match: Match): { readonly uuid: string; readonly title: str
   return match.heading;
 }
 
-/** isOpen reports an incomplete to-do or project; areas and headings are always open. */
+/** Whether a match is an incomplete to-do or project; areas and headings are always open. */
 export function isOpen(match: Match): boolean {
   if (match.kind === "todo") return match.todo.status === statusOpen;
   if (match.kind === "project") return match.project.status === statusOpen;
   return true;
 }
 
-/** isTrashed reports a to-do or project in the Trash. */
+/** Whether a match is a to-do or project in the Trash. */
 export function isTrashed(match: Match): boolean {
   if (match.kind === "todo") return match.todo.trashed;
   if (match.kind === "project") return match.project.trashed;
   return false;
 }
 
-/** isTemplate reports a repeating series. */
+/** Whether a match is a repeating series. */
 export function isTemplate(match: Match): boolean {
   if (match.kind === "todo") return match.todo.template;
   if (match.kind === "project") return match.project.template;
   return false;
 }
 
-/** isLive reports an item that can be changed: neither trashed nor a repeating series. */
+/** Whether a match can be changed: neither trashed nor a repeating series. */
 export function isLive(match: Match): boolean {
   return !isTrashed(match) && !isTemplate(match);
 }
 
 /**
- * resolve returns every to-do and project a query names, best first. The tiers stop at the first that matches:
+ * Returns every to-do and project a query names, best first. The tiers stop at the first that matches:
  * a full identifier, a prefix of four or more bytes, then titles, where exact titles beat substrings.
  * Identifiers also reach trashed items and series; titles reach live items only.
  */
@@ -100,12 +102,12 @@ export function resolve(model: ReadModel, query: string): Match[] {
   return rank(exact.length > 0 ? exact : all);
 }
 
-/** resolveOne narrows resolve to one match: live items first, then the preferred state. */
+/** Narrows resolve to one match: live items first, then the preferred state. */
 export function resolveOne(model: ReadModel, query: string, prefer: Preference): Match {
   return pick(query, resolve(model, query), prefer);
 }
 
-/** resolveProject resolves a query to one live project, open or closed. */
+/** Resolves a query to one live project, open or closed. */
 export function resolveProject(model: ReadModel, query: string): Project {
   let projects = model.projects({ uuid: query });
   if (projects.length === 0 && encoder.encode(query).length >= uuidPrefixMinBytes) {
@@ -122,7 +124,7 @@ export function resolveProject(model: ReadModel, query: string): Project {
   return match.project;
 }
 
-/** resolveArea resolves a query to one area by identifier, exact title, or title substring. */
+/** Resolves a query to one area by identifier, exact title, or title substring. */
 export function resolveArea(model: ReadModel, query: string): Area {
   const hits = tiered(model.areas(), query);
   const match = pick(
@@ -134,7 +136,7 @@ export function resolveArea(model: ReadModel, query: string): Area {
   return match.area;
 }
 
-/** resolveHeading resolves a query to one heading of a project. */
+/** Resolves a query to one heading of a project. */
 export function resolveHeading(model: ReadModel, projectUuid: string, query: string): Heading {
   const hits = tiered(model.headings({ project: projectUuid }), query);
   const match = pick(
@@ -203,7 +205,7 @@ function tiered<T extends { readonly uuid: string; readonly title: string }>(
   return byExact.length > 0 ? byExact : bySubstring;
 }
 
-/** equalFold compares two strings ignoring case, one code point at a time, as Go's strings.EqualFold does. */
+/** Compares two strings ignoring case, one code point at a time, as Go's strings.EqualFold does. */
 export function equalFold(a: string, b: string): boolean {
   const left = Array.from(a);
   const right = Array.from(b);
@@ -223,10 +225,12 @@ function fold(char: string): string {
       : char;
 }
 
-/** ReadOnlyError reports a write target that may not be changed: a trashed item or a repeating series. */
-export class ReadOnlyError extends Error {}
+/** Thrown for a write target that may not be changed: a trashed item or a repeating series. */
+export class ReadOnlyError extends Error {
+  override name = "ReadOnlyError";
+}
 
-/** checkWritable refuses a write target in the Trash or one that is a repeating series. */
+/** Refuses a write target in the Trash or one that is a repeating series. */
 export function checkWritable(item: Item): void {
   if (item.trashed) {
     throw new ReadOnlyError(
@@ -241,7 +245,7 @@ export function checkWritable(item: Item): void {
 }
 
 /**
- * resolveTarget resolves the target of a write: exactly one to-do or project, and one that may be changed. A
+ * Resolves the target of a write: exactly one to-do or project, and one that may be changed. A
  * to-do comes back with its checklist, the state a write is later confirmed against.
  */
 export function resolveTarget(model: ReadModel, query: string, prefer: Preference): Item {

@@ -1,9 +1,9 @@
-/** CloudError is the base of every failure in talking to Things Cloud; messages never carry credentials. */
+/** The base of every failure in talking to Things Cloud; messages never carry credentials. */
 export class CloudError extends Error {
   override name = "CloudError";
 }
 
-/** CloudAuthError reports credentials Things Cloud rejected; they are never retried. */
+/** Thrown when Things Cloud rejects the credentials, which are never retried. */
 export class CloudAuthError extends CloudError {
   override name = "CloudAuthError";
   readonly status: number;
@@ -14,7 +14,7 @@ export class CloudAuthError extends CloudError {
   }
 }
 
-/** CloudHttpError reports an unexpected HTTP status; route names the request with its secrets redacted. */
+/** Thrown for an unexpected HTTP status; `route` names the request with its secrets redacted. */
 export class CloudHttpError extends CloudError {
   override name = "CloudHttpError";
   readonly status: number;
@@ -27,12 +27,12 @@ export class CloudHttpError extends CloudError {
   }
 }
 
-/** CloudProtocolError reports a response whose shape this client does not understand. */
+/** Thrown for a response whose shape this client does not understand. */
 export class CloudProtocolError extends CloudError {
   override name = "CloudProtocolError";
 }
 
-/** CloudConflictError reports a commit refused because the history moved past its ancestor. */
+/** Thrown when a commit is refused because the history moved past its ancestor. */
 export class CloudConflictError extends CloudError {
   override name = "CloudConflictError";
 

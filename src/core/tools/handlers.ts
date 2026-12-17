@@ -27,19 +27,19 @@ import type {
 } from "./result.ts";
 import type { PageLimits } from "./schemas.ts";
 
-/** ToolContext is what every handler runs against. */
+/** What every handler runs against. */
 export interface ToolContext {
   readonly backend: Backend;
   readonly limits: PageLimits;
 }
 
-/** PageInput is the paging every list accepts. */
+/** The paging every list accepts. */
 export interface PageInput {
   readonly limit?: number;
   readonly page?: number;
 }
 
-/** ListTodosInput is the input of list_todos. */
+/** The input of list_todos. */
 export interface ListTodosInput extends PageInput {
   readonly view: ViewName;
   readonly project?: string;
@@ -48,14 +48,14 @@ export interface ListTodosInput extends PageInput {
   readonly days?: number | null;
 }
 
-/** ListProjectsInput is the input of list_projects. */
+/** The input of list_projects. */
 export interface ListProjectsInput extends PageInput {
   readonly area?: string;
   readonly tag?: string;
   readonly status?: string;
 }
 
-/** SearchInput is the input of search. */
+/** The input of search. */
 export interface SearchInput extends PageInput {
   readonly query: string;
   readonly type?: string;
@@ -63,19 +63,19 @@ export interface SearchInput extends PageInput {
   readonly tag?: string;
 }
 
-/** GetInput is the input of get. */
+/** The input of get. */
 export interface GetInput {
   readonly id: string;
 }
 
-/** OpenInput is the input of open; exactly one field must be set. */
+/** The input of open; exactly one field must be set. */
 export interface OpenInput {
   readonly target?: string;
   readonly view?: ListName;
   readonly query?: string;
 }
 
-/** listTodos lists a sidebar view, narrowed to a project, an area, or a tag. */
+/** Lists a sidebar view, narrowed to a project, an area, or a tag. */
 export function listTodos(context: ToolContext, input: ListTodosInput): PageResult<ItemOutput> {
   const days = input.days ?? undefined;
   if (days !== undefined) {
@@ -116,7 +116,7 @@ export function listTodos(context: ToolContext, input: ListTodosInput): PageResu
   );
 }
 
-/** listProjects lists projects by status, narrowed to an area or a tag. */
+/** Lists projects by status, narrowed to an area or a tag. */
 export function listProjects(
   context: ToolContext,
   input: ListProjectsInput,
@@ -143,17 +143,17 @@ export function listProjects(
   );
 }
 
-/** listAreas lists the areas in sidebar order. */
+/** Lists the areas in sidebar order. */
 export function listAreas(context: ToolContext, input: PageInput): PageResult<AreaOutput> {
   return pageOf(context.backend.model.areas().map(areaOutput), input, context.limits);
 }
 
-/** listTags lists the tags in sidebar order. */
+/** Lists the tags in sidebar order. */
 export function listTags(context: ToolContext, input: PageInput): PageResult<TagOutput> {
   return pageOf(context.backend.model.tags().map(tagOutput), input, context.limits);
 }
 
-/** search finds to-dos, then projects, whose title or notes contain the query. */
+/** Finds to-dos, then projects, whose title or notes contain the query. */
 export function search(context: ToolContext, input: SearchInput): PageResult<ItemOutput> {
   const { model } = context.backend;
   const status = statusFilter(input.status ?? "any");
@@ -176,7 +176,7 @@ export function search(context: ToolContext, input: SearchInput): PageResult<Ite
   );
 }
 
-/** get looks up one to-do or project; a project brings its open to-dos and headings. */
+/** Looks up one to-do or project; a project brings its open to-dos and headings. */
 export function get(context: ToolContext, input: GetInput): GetResult {
   const { model } = context.backend;
   const resolved = attempt(input.id, () => resolveOne(model, input.id, "open"));
@@ -207,7 +207,7 @@ export function get(context: ToolContext, input: GetInput): GetResult {
   return { success: true, item: itemOutput(todo, model.calendar) };
 }
 
-/** open builds the link to an item, a list, or a search, and follows it where the backend can. */
+/** Builds the link to an item, a list, or a search, and follows it where the backend can. */
 export async function open(context: ToolContext, input: OpenInput): Promise<OpenResult> {
   const given = [input.target, input.view, input.query].filter((value) => nonEmpty(value));
   if (given.length !== 1) {
@@ -283,7 +283,7 @@ function attempt<T>(query: string, run: () => T): { value: T } | { error: ToolEr
   }
 }
 
-/** pageError is the result of a list that failed: the error, and an empty first page. */
+/** The result of a list that failed: the error, and an empty first page. */
 export function pageError<T>(error: ToolError): PageResult<T> {
   return { success: false, error, items: [], total: 0, page: 1, pages: 1 };
 }

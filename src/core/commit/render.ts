@@ -48,16 +48,16 @@ import {
 } from "./shapes.ts";
 import type { TaskPatch } from "./shapes.ts";
 
-/** RenderContext is what rendering a change needs besides the change: the replica, the time, and identifiers. */
+/** What rendering a change needs besides the change: the replica, the time, and identifiers. */
 export interface RenderContext {
   readonly facts: ReplicaFacts;
-  /** now is the wire time of the write, in fractional seconds. */
+  /** The wire time of the write, in fractional seconds. */
   readonly now: number;
   readonly today: CalendarDay;
   readonly newId: () => string;
 }
 
-/** Plan is one commit ready to send, and the item the tool reports once it has landed. */
+/** One commit ready to send, and the item the tool reports once it has landed. */
 export interface Plan {
   readonly body: CommitBody;
   readonly item: string;
@@ -69,7 +69,7 @@ interface Start {
   readonly evening: boolean;
 }
 
-/** renderAddTodo renders a new to-do, and its checklist, as one commit. */
+/** Renders a new to-do, and its checklist, as one commit. */
 export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   checkTitle(todo.title);
   if (todo.notes !== undefined) checkNotes(todo.notes);
@@ -108,7 +108,7 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   return { body: body.build(), item: id };
 }
 
-/** renderAddProject renders a new project, and its initial to-dos, as one commit. */
+/** Renders a new project, and its initial to-dos, as one commit. */
 export function renderAddProject(context: RenderContext, project: NewProject): Plan {
   checkTitle(project.title);
   if (project.notes !== undefined) checkNotes(project.notes);
@@ -156,7 +156,7 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
 }
 
 /**
- * renderComplete renders a status change. A project closes only once its to-dos are closed, as the URL scheme
+ * Renders a status change. A project closes only once its to-dos are closed, as the URL scheme
  * requires; its open headings are archived with it, as the app does.
  */
 export function renderComplete(context: RenderContext, item: Item, status: Status): Plan {
@@ -177,7 +177,7 @@ export function renderComplete(context: RenderContext, item: Item, status: Statu
   return { body: body.build(), item: item.uuid };
 }
 
-/** renderSchedule renders a schedule: the start bucket, day, and evening flag, and the reminder or its absence. */
+/** Renders a schedule: the start bucket, day, and evening flag, and the reminder or its absence. */
 export function renderSchedule(context: RenderContext, item: Item, schedule: Schedule): Plan {
   const start = startOf(checkReminderDay(schedule.when, schedule.reminder), context.today);
   return modifying(context, item, {
@@ -189,7 +189,7 @@ export function renderSchedule(context: RenderContext, item: Item, schedule: Sch
   });
 }
 
-/** renderMove renders a move. A to-do leaves its old place entirely, and one that leaves the Inbox starts Anytime. */
+/** Renders a move. A to-do leaves its old place entirely, and one that leaves the Inbox starts Anytime. */
 export function renderMove(context: RenderContext, item: Item, destination: Destination): Plan {
   const { facts } = context;
   if (item.type === "project") {
@@ -210,7 +210,7 @@ export function renderMove(context: RenderContext, item: Item, destination: Dest
 }
 
 /**
- * renderEdit renders an edit. Notes go as the whole resulting text; tags as the whole resulting set of
+ * Renders an edit. Notes go as the whole resulting text; tags as the whole resulting set of
  * identifiers; a checklist replacement deletes the old lines and creates the new ones in the same commit.
  */
 export function renderEdit(context: RenderContext, item: Item, edit: Edit): Plan {

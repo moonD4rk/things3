@@ -18,7 +18,7 @@ import type {
 } from "./model.ts";
 import { decodeRepeatRule, describeRepeat } from "./repeat.ts";
 
-/** AreaFilter narrows an area query. */
+/** Narrows an area query. */
 export interface AreaFilter {
   readonly uuid?: string;
   readonly title?: string;
@@ -27,14 +27,14 @@ export interface AreaFilter {
   readonly hasTags?: boolean;
 }
 
-/** TagFilter narrows a tag query. */
+/** Narrows a tag query. */
 export interface TagFilter {
   readonly uuid?: string;
   readonly title?: string;
   readonly parent?: string;
 }
 
-/** TodoOptions asks a to-do query for more than the row. */
+/** Asks a to-do query for more than the row. */
 export interface TodoOptions {
   readonly checklist?: boolean;
 }
@@ -42,9 +42,9 @@ export interface TodoOptions {
 // Durable Object SQLite binds at most 100 parameters per statement.
 const maxParams = 90;
 
-/** ReadModel reads a database in the Things schema: the app's own, the fixture, or a replica. */
+/** Reads a database in the Things schema: the app's own, the fixture, or a replica. */
 export class ReadModel {
-  /** calendar holds the account's time zone, which decides what today is. */
+  /** Holds the account's time zone, which decides what today is. */
   readonly calendar: Calendar;
   readonly #db: SqlDatabase;
   readonly #clock: Clock;
@@ -55,22 +55,22 @@ export class ReadModel {
     this.calendar = calendar;
   }
 
-  /** now returns the current instant in Unix seconds. */
+  /** Returns the current instant in Unix seconds. */
   now(): number {
     return this.#clock.now() / 1000;
   }
 
-  /** today returns the current day in the account's time zone. */
+  /** Returns the current day in the account's time zone. */
   today(): CalendarDay {
     return this.calendar.dayOf(this.now());
   }
 
-  /** items runs each filter in turn and returns the to-dos and projects they find, in that order. */
+  /** Runs each filter in turn and returns the to-dos and projects they find, in that order. */
   items(...filters: TaskFilter[]): Item[] {
     return filters.flatMap((filter) => this.#tasks(filter).map((row) => toItem(row)));
   }
 
-  /** todos returns the to-dos a filter finds, whatever types it names. */
+  /** Returns the to-dos a filter finds, whatever types it names. */
   todos(filter: TaskFilter, options: TodoOptions = {}): Todo[] {
     const rows = this.#tasks({ ...filter, types: [todoType] });
     return rows.map((row) => {
@@ -80,12 +80,12 @@ export class ReadModel {
     });
   }
 
-  /** projects returns the projects a filter finds, whatever types it names. */
+  /** Returns the projects a filter finds, whatever types it names. */
   projects(filter: TaskFilter): Project[] {
     return this.#tasks({ ...filter, types: [projectType] }).map((row) => toProject(row));
   }
 
-  /** headings returns the headings a filter finds, whatever types it names. */
+  /** Returns the headings a filter finds, whatever types it names. */
   headings(filter: TaskFilter): Heading[] {
     return this.#rows({ ...filter, types: [headingType] }).map((row) => ({
       uuid: row.uuid,
@@ -95,7 +95,7 @@ export class ReadModel {
     }));
   }
 
-  /** areas returns the areas a filter finds, in sidebar order, with their tags. */
+  /** Returns the areas a filter finds, in sidebar order, with their tags. */
   areas(filter: AreaFilter = {}): Area[] {
     const c = new Conditions();
     c.equal("AREA.uuid", filter.uuid);
@@ -116,7 +116,7 @@ export class ReadModel {
     }));
   }
 
-  /** tags returns the tags a filter finds, in sidebar order. */
+  /** Returns the tags a filter finds, in sidebar order. */
   tags(filter: TagFilter = {}): Tag[] {
     const c = new Conditions();
     c.equal("uuid", filter.uuid);
@@ -134,7 +134,7 @@ export class ReadModel {
       }));
   }
 
-  /** checklist returns a to-do's checklist in order. */
+  /** Returns a to-do's checklist in order. */
   checklist(taskUuid: string): ChecklistItem[] {
     return this.#db
       .exec(

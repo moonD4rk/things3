@@ -36,17 +36,17 @@ import {
 import type { Plan, RenderContext } from "./render.ts";
 import { validatedWrites, wireInstant } from "./shapes.ts";
 
-/** CommitClient posts commits; ThingsCloudClient is one. */
+/** Posts commits; ThingsCloudClient is one. */
 export interface CommitClient {
   commit(historyKey: string, ancestorIndex: number, body: CommitBody): Promise<number>;
 }
 
-/** CloudWriterOptions are what writing to Things Cloud needs. */
+/** What writing to Things Cloud needs. */
 export interface CloudWriterOptions {
   readonly db: SqlDatabase;
   readonly model: ReadModel;
   readonly client: CommitClient;
-  /** sync brings the replica to the head of the history; the backend's single-flight sync. */
+  /** Brings the replica to the head of the history; the backend's single-flight sync. */
   readonly sync: () => Promise<unknown>;
   readonly clock: Clock;
   readonly newIdentifier?: () => string;
@@ -57,7 +57,7 @@ export interface CloudWriterOptions {
 type Render = (context: RenderContext, item: Item | undefined) => Plan | undefined;
 
 /**
- * CloudWriter writes by committing to the account's Things Cloud history, one write at a time. Each write is
+ * Writes by committing to the account's Things Cloud history, one write at a time. Each write is
  * rendered against the replica as it stands when the write's turn comes, committed on top of the head the replica
  * has seen, and verified by syncing the commit back and comparing every property it set.
  */
@@ -266,7 +266,7 @@ export class CloudWriter implements Writer {
   }
 }
 
-/** readItem reads a to-do, with its checklist, or a project by identifier, wherever it is. */
+/** Reads a to-do, with its checklist, or a project by identifier, wherever it is. */
 export function readItem(model: ReadModel, uuid: string): Item | undefined {
   const filter: TaskFilter = { uuid, trash: "any", templates: "any", limit: 1 };
   return model.todos(filter, { checklist: true })[0] ?? model.projects(filter)[0];

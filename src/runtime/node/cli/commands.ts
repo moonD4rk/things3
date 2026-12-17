@@ -65,7 +65,7 @@ import {
 } from "./render.ts";
 import type { Format } from "./render.ts";
 
-/** Selection is the backend the global flags select, and how far its writer carries a change. */
+/** The backend the global flags select, and how far its writer carries a change. */
 export interface Selection {
   readonly backend: string | undefined;
   readonly db: string | undefined;
@@ -73,42 +73,42 @@ export interface Selection {
   readonly writeMode: WriteMode;
 }
 
-/** Opened is a backend with what must be closed when the command ends. */
+/** A backend with what must be closed when the command ends. */
 export interface Opened {
   readonly backend: Backend;
   close(): void;
 }
 
-/** ServeOptions are the flags of the mcp command. */
+/** The flags of the mcp command. */
 export interface ServeOptions {
   readonly readOnly: boolean;
   readonly maxLimit: number;
   readonly logLevel: LogLevel;
 }
 
-/** Environment is what the command line reaches outside the core: its streams and its backends. */
+/** What the command line reaches outside the core: its streams and its backends. */
 export interface Environment {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
-  /** open opens the backend a selection names; it throws UsageError for a selection it cannot serve. */
+  /** Opens the backend a selection names; it throws UsageError for a selection it cannot serve. */
   readonly open: (selection: Selection) => Opened;
-  /** serve runs the MCP server over standard input and output until its client goes away. */
+  /** Runs the MCP server over standard input and output until its client goes away. */
   readonly serve: (selection: Selection, options: ServeOptions) => Promise<void>;
 }
 
-/** Call is one run of a command. */
+/** One run of a command. */
 export interface Call {
   readonly args: readonly string[];
   readonly flags: FlagValues;
   readonly format: Format;
   readonly env: Environment;
-  /** selection is the backend the global flags select, before it is opened. */
+  /** The backend the global flags select, before it is opened. */
   readonly selection: Selection;
-  /** backend opens the selected backend once and makes it current. */
+  /** Opens the selected backend once and makes it current. */
   backend(): Promise<Backend>;
 }
 
-/** globalFlags are accepted by every command; the list flags are honored by the list commands only. */
+/** Accepted by every command; the list flags are honored by the list commands only. */
 export const globalFlags: readonly Flag[] = [
   { name: "text", kind: "boolean", usage: "output as plain text (default)" },
   { name: "json", short: "j", kind: "boolean", usage: "output as JSON" },
@@ -554,7 +554,7 @@ const areaPlacement: Flag = {
   usage: "place in an area (name, prefix, or UUID)",
 };
 
-/** splitTags splits a comma-separated tag list, trimming each tag and dropping empty ones. */
+/** Splits a comma-separated tag list, trimming each tag and dropping empty ones. */
 export function splitTags(text: string | undefined): string[] {
   return (text ?? "")
     .split(",")
@@ -1075,7 +1075,7 @@ the protocol. The server stops at the end of standard input or on SIGINT/SIGTERM
   },
 };
 
-/** commands are the subcommands of things3, in help order. */
+/** The subcommands of things3, in help order. */
 export const commands: readonly Command<Call>[] = [
   ...viewSpecs.map(viewCommand),
   ...collectionCommands,
@@ -1084,7 +1084,7 @@ export const commands: readonly Command<Call>[] = [
   mcpCommand,
 ];
 
-/** candidatesOf lists the matches of an ambiguous query as the error report shows them. */
+/** Lists the matches of an ambiguous query as the error report shows them. */
 export function candidatesOf(
   error: AmbiguousError,
 ): { uuid: string; type: string; title: string }[] {
@@ -1095,7 +1095,7 @@ export function candidatesOf(
   }));
 }
 
-/** toCliError gives any failure its message and exit code. */
+/** Gives any failure its message and exit code. */
 export function toCliError(error: unknown): CliError {
   if (error instanceof CliError) return error;
   if (error instanceof NotFoundError) return notFoundError(error.query);

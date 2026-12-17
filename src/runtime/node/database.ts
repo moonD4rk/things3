@@ -9,8 +9,10 @@ const databaseFile = "Things Database.thingsdatabase/main.sqlite";
 // Version 21 and older predate the schema the read model speaks.
 const newestUnsupportedVersion = 21;
 
-/** DatabaseNotFoundError says no Things database is where it was looked for. */
+/** Thrown when no Things database is where it was looked for. */
 export class DatabaseNotFoundError extends Error {
+  override name = "DatabaseNotFoundError";
+
   constructor(path?: string) {
     super(
       path === undefined ? "things3: database not found" : `things3: database not found: ${path}`,
@@ -18,8 +20,10 @@ export class DatabaseNotFoundError extends Error {
   }
 }
 
-/** DatabaseVersionError says the database is older than the schema the read model speaks. */
+/** Thrown when the database is older than the schema the read model speaks. */
 export class DatabaseVersionError extends Error {
+  override name = "DatabaseVersionError";
+
   constructor(found: string) {
     super(
       `things3: database version ${found} is not supported (version ${newestUnsupportedVersion + 1} or newer is required)`,
@@ -27,16 +31,16 @@ export class DatabaseVersionError extends Error {
   }
 }
 
-/** DatabaseSearch says where to look for the app's database. */
+/** Where to look for the app's database. */
 export interface DatabaseSearch {
-  /** path is given on the command line and wins over everything else. */
+  /** Given on the command line and wins over everything else. */
   readonly path?: string | undefined;
-  /** environment is the THINGSDB variable. */
+  /** The THINGSDB variable. */
   readonly environment?: string | undefined;
   readonly home: string;
 }
 
-/** findDatabase locates the app's database: an explicit path, then THINGSDB, then the app's container. */
+/** Locates the app's database: an explicit path, then THINGSDB, then the app's container. */
 export function findDatabase(search: DatabaseSearch): string {
   const given = nonEmpty(search.path) ?? nonEmpty(search.environment);
   if (given !== undefined) {
@@ -52,7 +56,7 @@ export function findDatabase(search: DatabaseSearch): string {
   throw new DatabaseNotFoundError();
 }
 
-/** openAppDatabase opens the app's database read-only, once its version shows a schema the read model speaks. */
+/** Opens the app's database read-only, once its version shows a schema the read model speaks. */
 export function openAppDatabase(path: string): NodeSqlDatabase {
   const db = new NodeSqlDatabase(path, { readOnly: true });
   try {

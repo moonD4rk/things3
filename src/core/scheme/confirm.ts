@@ -4,17 +4,17 @@ import type { Item } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import { equalFold } from "../resolve/resolve.ts";
 
-/** ConfirmOptions tunes how long a write sent through the URL scheme is looked for in the database. */
+/** Tunes how long a write sent through the URL scheme is looked for in the database. */
 export interface ConfirmOptions {
-  /** budget is how long to keep looking, in milliseconds; the first look always happens. */
+  /** How long to keep looking, in milliseconds; the first look always happens. */
   readonly budget: number;
-  /** interval is the pause between looks, in milliseconds. */
+  /** The pause between looks, in milliseconds. */
   readonly interval: number;
   readonly clock: Clock;
   readonly sleep: (milliseconds: number) => Promise<void>;
 }
 
-/** defaultConfirmOptions looks for two seconds, every 150 milliseconds, on the system clock. */
+/** Looks for two seconds, every 150 milliseconds, on the system clock. */
 export function defaultConfirmOptions(clock: Clock): ConfirmOptions {
   return {
     budget: 2000,
@@ -27,13 +27,13 @@ export function defaultConfirmOptions(clock: Clock): ConfirmOptions {
   };
 }
 
-/** Confirmation is what looking for a write found: the item as it now stands, or why it is not known. */
+/** What looking for a write found: the item as it now stands, or why it is not known. */
 export type Confirmation =
   | { readonly kind: "confirmed"; readonly item: Item }
   | { readonly kind: "unconfirmed"; readonly error?: unknown }
   | { readonly kind: "ambiguous" };
 
-/** poll runs check until it answers or the budget runs out; a check that throws is retried. */
+/** Runs check until it answers or the budget runs out; a check that throws is retried. */
 export async function poll<T>(
   options: ConfirmOptions,
   check: () => T | undefined,
@@ -53,7 +53,7 @@ export async function poll<T>(
   }
 }
 
-/** confirmAdded looks for the one item of a title created since an instant, in Unix seconds. */
+/** Looks for the one item of a title created since an instant, in Unix seconds. */
 export async function confirmAdded(
   model: ReadModel,
   type: Item["type"],
@@ -74,7 +74,7 @@ export async function confirmAdded(
   return { kind: "confirmed", item: current(model, match) ?? match };
 }
 
-/** confirmStatus waits for an item to reach a status; complete is confirmed by the status itself. */
+/** Waits for an item to reach a status; complete is confirmed by the status itself. */
 export async function confirmStatus(
   model: ReadModel,
   item: Item,
@@ -88,7 +88,7 @@ export async function confirmStatus(
   return "found" in outcome ? { kind: "confirmed", item: outcome.found } : unconfirmed(outcome);
 }
 
-/** confirmModified waits for an item's modification date to advance, or its checklist to change. */
+/** Waits for an item's modification date to advance, or its checklist to change. */
 export async function confirmModified(
   model: ReadModel,
   before: Item,
@@ -103,7 +103,7 @@ export async function confirmModified(
   return "found" in outcome ? { kind: "confirmed", item: outcome.found } : unconfirmed(outcome);
 }
 
-/** current reads an item again, with its checklist when it is a to-do; it is undefined once gone. */
+/** Reads an item again, with its checklist when it is a to-do; it is undefined once gone. */
 export function current(model: ReadModel, item: Item): Item | undefined {
   const filter: TaskFilter = { uuid: item.uuid, trash: "any", templates: "any", limit: 1 };
   if (item.type === "project") return model.projects(filter)[0];

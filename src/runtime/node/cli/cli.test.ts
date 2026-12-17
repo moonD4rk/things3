@@ -47,21 +47,21 @@ afterAll(() => {
   for (const copy of copies) copy.remove();
 });
 
-/** Ran is what one command line printed and how it exited. */
+/** What one command line printed and how it exited. */
 interface Ran {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
-  /** sent are the things:/// URLs handed to the app, in order. */
+  /** The things:/// URLs handed to the app, in order. */
   readonly sent: readonly string[];
   readonly opened: readonly string[];
-  /** selections are the backends the command line asked for, in order. */
+  /** The backends the command line asked for, in order. */
   readonly selections: readonly Selection[];
-  /** served are the options of the MCP servers the command line started. */
+  /** The options of the MCP servers the command line started. */
   readonly served: readonly ServeOptions[];
 }
 
-/** cli runs a command line over a copy of the fixture, with the clock of the golden files. */
+/** Runs a command line over a copy of the fixture, with the clock of the golden files. */
 async function cli(...args: string[]): Promise<Ran> {
   return cliOn(fixture(), ...args);
 }
@@ -126,12 +126,12 @@ async function cliOn(copy: FixtureCopy, ...args: string[]): Promise<Ran> {
   return { code, stdout, stderr, sent, opened, selections, served };
 }
 
-/** fixtureModel reads a fresh copy of the fixture as the commands do, for expectations taken from the core. */
+/** Reads a fresh copy of the fixture as the commands do, for expectations taken from the core. */
 function fixtureModel(): ReadModel {
   return new ReadModel(fixture().db, clock, calendar);
 }
 
-/** uuidOf finds the entity of an exact title among those read from the fixture. */
+/** Finds the entity of an exact title among those read from the fixture. */
 function uuidOf(
   entities: readonly { readonly uuid: string; readonly title: string }[],
   title: string,
@@ -145,26 +145,26 @@ function lines(text: string): string[] {
   return text.split("\n").filter((line) => line !== "");
 }
 
-/** lineContaining is the first line of text that contains needle. */
+/** The first line of text that contains needle. */
 function lineContaining(text: string, needle: string): string {
   const line = text.split("\n").find((entry) => entry.includes(needle));
   if (line === undefined) throw new Error(`no line contains ${needle} in:\n${text}`);
   return line;
 }
 
-/** rows are the item rows of a text list: a square mark for a to-do, a round one for a project. */
+/** The item rows of a text list: a square mark for a to-do, a round one for a project. */
 function rows(text: string): string[] {
   return lines(text).filter((line) => line.startsWith("[") || line.startsWith("("));
 }
 
-/** headers are the lines of a text list that are neither rows, the column header, nor the footer. */
+/** The lines of a text list that are neither rows, the column header, nor the footer. */
 function headers(text: string): string[] {
   return lines(text).filter(
     (line) => !/^[[(]/u.test(line) && !line.startsWith("STATUS") && !line.startsWith("-- "),
   );
 }
 
-/** Envelope is the JSON of a list command: one page of items and where it sits in the whole list. */
+/** The JSON of a list command: one page of items and where it sits in the whole list. */
 interface Envelope {
   readonly items: readonly Readonly<Record<string, unknown>>[];
   readonly total: number;
@@ -172,7 +172,7 @@ interface Envelope {
   readonly pages: number;
 }
 
-/** envelope parses the JSON a list command prints. */
+/** Parses the JSON a list command prints. */
 function envelope(text: string): Envelope {
   const value = record(text);
   const items = value["items"];
@@ -192,26 +192,26 @@ function envelope(text: string): Envelope {
   return { items: objects, total, page, pages };
 }
 
-/** record parses JSON that must be an object. */
+/** Parses JSON that must be an object. */
 function record(text: string): Readonly<Record<string, unknown>> {
   const value: unknown = JSON.parse(text);
   if (!isRecord(value)) throw new Error(`not a JSON object:\n${text}`);
   return value;
 }
 
-/** stringField is a string field of a decoded item, or undefined when it is absent. */
+/** A string field of a decoded item, or undefined when it is absent. */
 function stringField(item: Readonly<Record<string, unknown>>, key: string): string | undefined {
   const value = item[key];
   return typeof value === "string" ? value : undefined;
 }
 
-/** yamlNumber reads a top-level whole number from YAML output. */
+/** Reads a top-level whole number from YAML output. */
 function yamlNumber(yaml: string, key: string): number | undefined {
   const match = new RegExp(`^${key}: (\\d+)$`, "mu").exec(yaml);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-/** sortDate is the instant --sort date orders an item by: when it closed, else its deadline, else its day. */
+/** The instant --sort date orders an item by: when it closed, else its deadline, else its day. */
 function sortDate(item: Readonly<Record<string, unknown>>): number | undefined {
   const stopped = stringField(item, "completed_at");
   if (stopped !== undefined) return Date.parse(stopped) / 1000;
@@ -219,21 +219,21 @@ function sortDate(item: Readonly<Record<string, unknown>>): number | undefined {
   return day === undefined ? undefined : calendar.startOf(day);
 }
 
-/** deadlineWindow counts the deadlines listed under the given flags, and those without a deadline. */
+/** Counts the deadlines listed under the given flags, and those without a deadline. */
 async function deadlineWindow(...flags: string[]): Promise<{ total: number; undated: number }> {
   const list = envelope((await cli("deadlines", "--json", "--all", ...flags)).stdout);
   const undated = list.items.filter((item) => item["deadline"] === undefined).length;
   return { total: list.total, undated };
 }
 
-/** logbookTitles are the titles of the whole logbook sorted by title, lowercased for comparison. */
+/** The titles of the whole logbook sorted by title, lowercased for comparison. */
 async function logbookTitles(...flags: string[]): Promise<string[]> {
   const args = ["logbook", "--days", "0", "--all", "--sort", "title", "--json", ...flags];
   const list = envelope((await cli(...args)).stdout);
   return list.items.map((item) => (stringField(item, "title") ?? "").toLowerCase());
 }
 
-/** candidateLines checks an ambiguity report in text: the error, one line per candidate, and the hint. */
+/** Checks an ambiguity report in text: the error, one line per candidate, and the hint. */
 function candidateLines(stderr: string, error: string, candidate: RegExp): string[] {
   const [first, ...rest] = lines(stderr);
   expect(first).toBe(`Error: ${error}`);
@@ -243,7 +243,7 @@ function candidateLines(stderr: string, error: string, candidate: RegExp): strin
   return candidates;
 }
 
-/** dryRunUrl runs a write with --dry-run and parses the things:/// URL it prints instead of sending. */
+/** Runs a write with --dry-run and parses the things:/// URL it prints instead of sending. */
 function dryRunUrl(...args: string[]): Promise<URL> {
   return dryRunUrlOn(fixture(), ...args);
 }
@@ -257,12 +257,12 @@ async function dryRunUrlOn(copy: FixtureCopy, ...args: string[]): Promise<URL> {
   return url;
 }
 
-/** params are the decoded parameters of a URL, so their order does not matter. */
+/** The decoded parameters of a URL, so their order does not matter. */
 function params(url: URL): Record<string, string> {
   return Object.fromEntries(url.searchParams);
 }
 
-/** documented lists a command tree, each command with its path as help names it. */
+/** Lists a command tree, each command with its path as help names it. */
 function documented(
   list: readonly Command<Call>[],
   parent = "",
@@ -295,7 +295,7 @@ const blank = {
   repeat: undefined,
 };
 
-/** todoIn is a to-do placed under the titled project, heading, and area. */
+/** A to-do placed under the titled project, heading, and area. */
 function todoIn(place: {
   readonly projectTitle?: string;
   readonly headingTitle?: string;
@@ -314,7 +314,7 @@ function todoIn(place: {
   };
 }
 
-/** projectIn is a project in the titled area, or on its own for "". */
+/** A project in the titled area, or on its own for "". */
 function projectIn(areaTitle: string): Project {
   return { ...blank, type: "project", areaTitle };
 }

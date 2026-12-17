@@ -3,17 +3,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
-/** fixturePath is the Things database the tests read: a real one, built by the Go test suite. */
+/** The Things database the tests read: a real one, built by the Go test suite. */
 export const fixturePath = new URL("../../../testdata/main.sqlite", import.meta.url).pathname;
 
-/** FixtureCopy is a writable copy of the fixture, for the cases the fixture itself lacks. */
+/** A writable copy of the fixture, for the cases the fixture itself lacks. */
 export interface FixtureCopy {
   readonly db: NodeSqlDatabase;
-  /** remove closes the copy and deletes it. */
+  /** Closes the copy and deletes it. */
   remove(): void;
 }
 
-/** fixtureCopy copies the fixture, with its write-ahead log, into a temporary folder and applies the statements. */
+/** Copies the fixture, with its write-ahead log, into a temporary folder and applies the statements. */
 export function fixtureCopy(...statements: readonly string[]): FixtureCopy {
   const folder = mkdtempSync(join(tmpdir(), "things3-fixture-"));
   for (const suffix of ["", "-wal", "-shm"]) {

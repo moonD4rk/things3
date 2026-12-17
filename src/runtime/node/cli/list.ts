@@ -4,49 +4,50 @@ import type { Area, Item, Tag } from "../../../core/readmodel/model.ts";
 import { equalFold } from "../../../core/resolve/resolve.ts";
 import type { Format } from "./render.ts";
 
-/** SortKey is what --sort orders a list by; undefined keeps the list's natural order. */
+/** What --sort orders a list by; undefined keeps the list's natural order. */
 export type SortKey = "date" | "created" | "modified" | "title";
 
-/** sortKeys are the values --sort accepts. */
+/** The values --sort accepts. */
 export const sortKeys: readonly SortKey[] = ["date", "created", "modified", "title"];
 
-/** defaultPageSize is the page size of every format when -n is not given. */
+/** The page size of every format when -n is not given. */
 export const defaultPageSize = 10;
 
-/** ListOptions are the list flags of one command line. */
+/** The list flags of one command line. */
 export interface ListOptions {
   readonly page: number;
   readonly all: boolean;
   readonly sort: SortKey | undefined;
   readonly desc: boolean;
   readonly tag: string | undefined;
-  /** limit is -n when given: 0 or less means no paging. */
+  /** -n when given: 0 or less means no paging. */
   readonly limit: number | undefined;
   readonly format: Format;
 }
 
-/** Accessors expose what the pipeline needs of one kind of row. */
+/** What the pipeline needs of one kind of row. */
 export interface Accessors<T> {
   tags(row: T): readonly string[];
-  /** date is an instant in Unix seconds, or undefined for a row without one. */
+  /** An instant in Unix seconds, or undefined for a row without one. */
   date(row: T): number | undefined;
   created(row: T): number;
   modified(row: T): number;
   title(row: T): string;
 }
 
-/** PageMeta describes one page of a list. */
+/** Describes one page of a list. */
 export interface PageMeta {
   readonly total: number;
-  /** start and end are 1-based row numbers, 0 when the page is empty. */
+  /** The 1-based number of the first row, 0 when the page is empty. */
   readonly start: number;
+  /** The 1-based number of the last row, 0 when the page is empty. */
   readonly end: number;
   readonly page: number;
   readonly pages: number;
   readonly unlimited: boolean;
 }
 
-/** pipeline filters a list by --tag, sorts it by --sort, and cuts out the page --page selects. */
+/** Filters a list by --tag, sorts it by --sort, and cuts out the page --page selects. */
 export function pipeline<T>(
   rows: readonly T[],
   accessors: Accessors<T>,
@@ -109,7 +110,7 @@ function ascending<T extends string | number>(a: T, b: T): number {
   return a < b ? -1 : 1;
 }
 
-/** footer is the pagination line under a text list, or undefined when one page shows the whole list. */
+/** The pagination line under a text list, or undefined when one page shows the whole list. */
 export function footer(meta: PageMeta): string | undefined {
   if (meta.unlimited) return undefined;
   const shown = meta.start > 0 ? meta.end - meta.start + 1 : 0;
@@ -119,7 +120,7 @@ export function footer(meta: PageMeta): string | undefined {
   return `${line} | all: --all`;
 }
 
-/** itemAccessors adapt to-dos and projects; their date is the one a row shows. */
+/** Accessors for to-dos and projects; their date is the one a row shows. */
 export function itemAccessors(calendar: Calendar): Accessors<Item> {
   return {
     tags: (item) => item.tags,
@@ -135,7 +136,7 @@ export function itemAccessors(calendar: Calendar): Accessors<Item> {
   };
 }
 
-/** areaAccessors adapt areas, which carry no dates: --tag filters by the area's own tags. */
+/** Accessors for areas, which carry no dates: --tag filters by the area's own tags. */
 export const areaAccessors: Accessors<Area> = {
   tags: (area) => area.tags,
   date: () => undefined,
@@ -144,7 +145,7 @@ export const areaAccessors: Accessors<Area> = {
   title: (area) => area.title,
 };
 
-/** tagAccessors adapt tags, which carry no dates: --tag matches the tag's own title. */
+/** Accessors for tags, which carry no dates: --tag matches the tag's own title. */
 export const tagAccessors: Accessors<Tag> = {
   tags: (tag) => [tag.title],
   date: () => undefined,
@@ -153,13 +154,13 @@ export const tagAccessors: Accessors<Tag> = {
   title: (tag) => tag.title,
 };
 
-/** ItemGroup is a labeled run of rows in a sectioned text list. */
+/** A labeled run of rows in a sectioned text list. */
 export interface ItemGroup {
   readonly header: string;
   readonly items: readonly Item[];
 }
 
-/** groupBy buckets rows under headers in the order the headers first appear. */
+/** Buckets rows under headers in the order the headers first appear. */
 export function groupBy(items: readonly Item[], header: (item: Item) => string): ItemGroup[] {
   const groups = new Map<string, Item[]>();
   for (const item of items) {

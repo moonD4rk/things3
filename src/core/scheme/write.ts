@@ -26,7 +26,7 @@ import type {
 import type { Item } from "../readmodel/model.ts";
 import { encodeQuery } from "./url.ts";
 
-/** AuthToken returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
+/** Returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
 export type AuthToken = () => string;
 
 const tagWithComma = "things3: tag must not contain a comma";
@@ -119,7 +119,7 @@ class SchemeUrl {
   }
 }
 
-/** addTodoUrl renders a new to-do as a things:///add URL. */
+/** Renders a new to-do as a things:///add URL. */
 export function addTodoUrl(todo: NewTodo): string {
   const url = new SchemeUrl("add").title(todo.title);
   if (todo.notes !== undefined) url.notes(todo.notes);
@@ -135,7 +135,7 @@ export function addTodoUrl(todo: NewTodo): string {
   return url.build();
 }
 
-/** addProjectUrl renders a new project as a things:///add-project URL. */
+/** Renders a new project as a things:///add-project URL. */
 export function addProjectUrl(project: NewProject): string {
   const url = new SchemeUrl("add-project").title(project.title);
   if (project.notes !== undefined) url.notes(project.notes);
@@ -148,7 +148,7 @@ export function addProjectUrl(project: NewProject): string {
   return url.build();
 }
 
-/** completeUrl renders a status change: completed, canceled, or open again. */
+/** Renders a status change: completed, canceled, or open again. */
 export function completeUrl(item: Item, status: Status, token: AuthToken): string {
   const url = update(item);
   if (status === "completed") url.set("completed", "true");
@@ -157,14 +157,14 @@ export function completeUrl(item: Item, status: Status, token: AuthToken): strin
   return url.build(token);
 }
 
-/** scheduleUrl renders a schedule: a day, This Evening, Anytime, or Someday, and an optional reminder. */
+/** Renders a schedule: a day, This Evening, Anytime, or Someday, and an optional reminder. */
 export function scheduleUrl(item: Item, schedule: Schedule, token: AuthToken): string {
   const url = update(item).when(schedule.when);
   if (schedule.reminder !== undefined) url.reminder(schedule.reminder);
   return url.build(token);
 }
 
-/** moveUrl renders a move: a to-do into a project or area, a project into an area. */
+/** Renders a move: a to-do into a project or area, a project into an area. */
 export function moveUrl(item: Item, destination: Destination, token: AuthToken): string {
   return update(item)
     .set(item.type === "project" ? "area-id" : "list-id", destination.uuid)
@@ -172,7 +172,7 @@ export function moveUrl(item: Item, destination: Destination, token: AuthToken):
 }
 
 /**
- * editUrl renders an edit. A reminder alone would move the item to today, so it re-sends the day the item is
+ * Renders an edit. A reminder alone would move the item to today, so it re-sends the day the item is
  * scheduled for, which is the one rule that exists only because of the URL scheme.
  */
 export function editUrl(item: Item, edit: Edit, token: AuthToken): string {

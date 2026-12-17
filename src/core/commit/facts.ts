@@ -8,23 +8,23 @@ import { equalFold } from "../resolve/resolve.ts";
 import { numberColumn, textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 
-/** Place is where a to-do sits: under a heading, in a project, in an area, or loose in a start bucket. */
+/** Where a to-do sits: under a heading, in a project, in an area, or loose in a start bucket. */
 export type Place =
   | { readonly kind: "heading"; readonly uuid: string }
   | { readonly kind: "project"; readonly uuid: string }
   | { readonly kind: "area"; readonly uuid: string }
   | { readonly kind: "loose"; readonly start: number };
 
-/** ChecklistLine is a checklist item as the renderer needs it: its identifier and its position. */
+/** A checklist item as the renderer needs it: its identifier and its position. */
 export interface ChecklistLine {
   readonly uuid: string;
   readonly index: number;
 }
 
-/** indexStep is the gap the app leaves between neighbouring items of a list. */
+/** The gap the app leaves between neighbouring items of a list. */
 export const indexStep = 1000;
 
-/** ReplicaFacts answers the questions a cloud write asks of the replica beyond what the read model reports. */
+/** Answers the questions a cloud write asks of the replica beyond what the read model reports. */
 export class ReplicaFacts {
   readonly #db: SqlDatabase;
 
@@ -32,7 +32,7 @@ export class ReplicaFacts {
     this.#db = db;
   }
 
-  /** tagIds resolves tag titles to identifiers, an exact title before one that differs only in case. */
+  /** Resolves tag titles to identifiers, an exact title before one that differs only in case. */
   tagIds(titles: readonly string[]): string[] {
     const tags = this.#db.exec(`SELECT uuid, title FROM TMTag ORDER BY "index"`).map((row) => ({
       uuid: textColumn(row, "uuid") ?? "",
@@ -53,14 +53,14 @@ export class ReplicaFacts {
     return ids;
   }
 
-  /** taskTagIds returns the identifiers of an item's tags. */
+  /** Returns the identifiers of an item's tags. */
   taskTagIds(uuid: string): string[] {
     return this.#db
       .exec("SELECT tags FROM TMTaskTag WHERE tasks = ? ORDER BY rowid", uuid)
       .map((row) => textColumn(row, "tags") ?? "");
   }
 
-  /** checklist returns a to-do's checklist lines in order. */
+  /** Returns a to-do's checklist lines in order. */
   checklist(uuid: string): ChecklistLine[] {
     return this.#db
       .exec(`SELECT uuid, "index" FROM TMChecklistItem WHERE task = ? ORDER BY "index"`, uuid)
@@ -70,7 +70,7 @@ export class ReplicaFacts {
       }));
   }
 
-  /** todoIndex returns the position after the last to-do of a place, where the app appends a new one. */
+  /** Returns the position after the last to-do of a place, where the app appends a new one. */
   todoIndex(place: Place): number {
     const where = {
       heading: "heading = ?",
@@ -87,7 +87,7 @@ export class ReplicaFacts {
     return last === null ? 0 : last + indexStep;
   }
 
-  /** projectIndex returns the position before the first project of an area, or of no area, where the app puts a new one. */
+  /** Returns the position before the first project of an area, or of no area, where the app puts a new one. */
   projectIndex(area: string | undefined): number {
     const [row] = this.#db.exec(
       `SELECT min("index") AS first FROM TMTask WHERE type = ? AND trashed = 0 AND area IS ?`,
@@ -98,7 +98,7 @@ export class ReplicaFacts {
     return first === null ? 0 : first - indexStep;
   }
 
-  /** openTodos counts a project's open to-dos, under its headings or not. */
+  /** Counts a project's open to-dos, under its headings or not. */
   openTodos(project: string): number {
     const [row] = this.#db.exec(
       `SELECT COUNT(*) AS count FROM TMTask
@@ -113,7 +113,7 @@ WHERE type = ? AND status = ? AND trashed = 0
     return row === undefined ? 0 : (numberColumn(row, "count") ?? 0);
   }
 
-  /** openHeadings returns a project's headings that are not archived. */
+  /** Returns a project's headings that are not archived. */
   openHeadings(project: string): string[] {
     return this.#db
       .exec(
@@ -125,7 +125,7 @@ WHERE type = ? AND status = ? AND trashed = 0
       .map((row) => textColumn(row, "uuid") ?? "");
   }
 
-  /** hasIssues reports whether a sync could not apply a change the history holds for an object or its checklist. */
+  /** Reports whether a sync could not apply a change the history holds for an object or its checklist. */
   hasIssues(uuid: string): boolean {
     const [row] = this.#db.exec(
       `SELECT 1 AS found FROM sync_issues
@@ -136,7 +136,7 @@ WHERE object = ? OR object IN (SELECT uuid FROM TMChecklistItem WHERE task = ?) 
     return row !== undefined;
   }
 
-  /** containerProblem says why the project or heading a to-do sits in keeps it from being written, if one does. */
+  /** Why the project or heading a to-do sits in keeps it from being written, if one does. */
   containerProblem(uuid: string): string | undefined {
     const [row] = this.#db.exec(
       `SELECT HEADING.trashed AS heading_trashed, PROJECT.trashed AS project_trashed,
@@ -155,7 +155,7 @@ WHERE TASK.uuid = ?`,
     return undefined;
   }
 
-  /** exists reports whether the replica holds an object as a to-do, project, heading, or checklist item. */
+  /** Reports whether the replica holds an object as a to-do, project, heading, or checklist item. */
   exists(uuid: string): boolean {
     const [row] = this.#db.exec(
       `SELECT 1 AS found FROM TMTask WHERE uuid = ? UNION ALL SELECT 1 FROM TMChecklistItem WHERE uuid = ? LIMIT 1`,
@@ -166,7 +166,7 @@ WHERE TASK.uuid = ?`,
   }
 
   /**
-   * checkReferences refuses a commit that points at a project, heading, area, tag, or to-do the replica does not
+   * Refuses a commit that points at a project, heading, area, tag, or to-do the replica does not
    * hold live, which a sync since the lookup, or another device, may have taken away.
    */
   checkReferences(body: CommitBody): void {

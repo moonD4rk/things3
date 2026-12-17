@@ -12,7 +12,7 @@ import {
 import type { Item } from "./model.ts";
 import type { ReadModel } from "./store.ts";
 
-/** ViewName names a sidebar list as the tools accept it. */
+/** A sidebar list as the tools accept it. */
 export type ViewName =
   | "inbox"
   | "today"
@@ -23,7 +23,7 @@ export type ViewName =
   | "deadlines"
   | "trash";
 
-/** viewNames lists the sidebar views in sidebar order. */
+/** Lists the sidebar views in sidebar order. */
 export const viewNames: readonly ViewName[] = [
   "inbox",
   "today",
@@ -41,18 +41,18 @@ function open(types: readonly number[]): TaskFilter {
   return { types, status: statusOpen };
 }
 
-/** inbox lists the open to-dos in the Inbox. */
+/** Lists the open to-dos in the Inbox. */
 export function inbox(model: ReadModel): Item[] {
   return model.items({ ...open([todoType]), start: startInbox });
 }
 
-/** today lists Today as the app does: the This Evening section after the rest, each in Today order. */
+/** Lists Today as the app does: the This Evening section after the rest, each in Today order. */
 export function today(model: ReadModel): Item[] {
   const items = model.items({ ...open(todosAndProjects), inToday: true, order: "today" });
   return items.toSorted((a, b) => Number(isEvening(a)) - Number(isEvening(b)));
 }
 
-/** upcoming lists dated items by the day they are filed under, then series that have no next day. */
+/** Lists dated items by the day they are filed under, then series that have no next day. */
 export function upcoming(model: ReadModel): Item[] {
   return model.items(
     { ...open(todosAndProjects), templates: "any", inUpcoming: true, order: "upcoming" },
@@ -60,12 +60,12 @@ export function upcoming(model: ReadModel): Item[] {
   );
 }
 
-/** anytime lists the open to-dos that can be acted on now, leaving out those of Someday projects. */
+/** Lists the open to-dos that can be acted on now, leaving out those of Someday projects. */
 export function anytime(model: ReadModel): Item[] {
   return model.items({ ...open([todoType]), start: startAnytime, containerNotSomeday: true });
 }
 
-/** someday lists the undated Someday to-dos outside projects, then the Someday projects. */
+/** Lists the undated Someday to-dos outside projects, then the Someday projects. */
 export function someday(model: ReadModel): Item[] {
   const todos: TaskFilter = {
     ...open([todoType]),
@@ -76,7 +76,7 @@ export function someday(model: ReadModel): Item[] {
   return model.items(todos, { ...todos, types: [projectType] });
 }
 
-/** logbook lists closed items newest first, after since when it is set, leaving out those of closed projects. */
+/** Lists closed items newest first, after since when it is set, leaving out those of closed projects. */
 export function logbook(model: ReadModel, since?: CalendarDay): Item[] {
   return model.items({
     types: todosAndProjects,
@@ -87,12 +87,12 @@ export function logbook(model: ReadModel, since?: CalendarDay): Item[] {
   });
 }
 
-/** deadlines lists open items that have a deadline, soonest first. */
+/** Lists open items that have a deadline, soonest first. */
 export function deadlines(model: ReadModel): Item[] {
   return model.items({ ...open(todosAndProjects), deadline: { exists: true }, order: "deadline" });
 }
 
-/** trash lists trashed items, most recently changed first, leaving out those of trashed projects. */
+/** Lists trashed items, most recently changed first, leaving out those of trashed projects. */
 export function trash(model: ReadModel): Item[] {
   return model.items({
     types: todosAndProjects,
@@ -102,7 +102,7 @@ export function trash(model: ReadModel): Item[] {
   });
 }
 
-/** view lists a sidebar view; days bounds upcoming and deadlines, and logbook defaults to 30 days, 0 for all. */
+/** Lists a sidebar view; days bounds upcoming and deadlines, and logbook defaults to 30 days, 0 for all. */
 export function view(model: ReadModel, name: ViewName, days?: number): Item[] {
   if (name === "inbox") return inbox(model);
   if (name === "today") return today(model);

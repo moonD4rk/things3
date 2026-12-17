@@ -53,12 +53,12 @@ import {
 } from "./schemas.ts";
 import type { JsonSchema, PageLimits } from "./schemas.ts";
 
-/** ServerOptions configures a things3 MCP server. */
+/** Configures a things3 MCP server. */
 export interface ServerOptions {
   readonly version: string;
-  /** readOnly leaves out every tool that acts: the writes, and open, which acts on the screen locally. */
+  /** Leaves out every tool that acts: the writes, and open, which acts on the screen locally. */
   readonly readOnly?: boolean;
-  /** maxLimit lowers the cap on the page size for the session; it never raises it above 100. */
+  /** Lowers the cap on the page size for the session; it never raises it above 100. */
   readonly maxLimit?: number;
 }
 
@@ -66,14 +66,14 @@ const syncFailureHint = "reads wait for the replica to catch up with Things Clou
 const defaultLimit = 20;
 const maxLimit = 100;
 
-/** pageLimits resolves the page sizes of a session; the default never exceeds the cap. */
+/** Resolves the page sizes of a session; the default never exceeds the cap. */
 export function pageLimits(cap?: number): PageLimits {
   const limit = cap !== undefined && cap > 0 ? Math.min(cap, maxLimit) : maxLimit;
   return { defaultLimit: Math.min(defaultLimit, limit), maxLimit: limit };
 }
 
 /**
- * createServer builds the MCP server over a backend: the read tools always, and unless read-only, open and the
+ * Builds the MCP server over a backend: the read tools always, and unless read-only, open and the
  * write tools of a backend that writes.
  */
 export function createServer(backend: Backend, options: ServerOptions): McpServer {
@@ -238,13 +238,13 @@ function answer(result: object): CallToolResult {
   };
 }
 
-/** InstructionOptions says which tools beyond the reads a session offers. */
+/** Which tools beyond the reads a session offers. */
 export interface InstructionOptions {
   readonly open: boolean;
   readonly writes: boolean;
 }
 
-/** instructions frames the tools for a model, stating the limits of the backend it talks to. */
+/** Frames the tools for a model, stating the limits of the backend it talks to. */
 export function instructions(kind: BackendKind, offers: InstructionOptions): string {
   const reads =
     kind === "local"

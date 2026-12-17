@@ -2,13 +2,13 @@ import type { SqlValue } from "../sql.ts";
 import { addDays, packCalendarDay } from "./calendar.ts";
 import type { Calendar, CalendarDay } from "./calendar.ts";
 
-/** TrashScope selects how a task query treats the Trash; excluded also drops items inside a trashed project. */
+/** Selects how a task query treats the Trash; excluded also drops items inside a trashed project. */
 export type TrashScope = "excluded" | "only" | "any";
 
-/** TemplateScope selects how a task query treats repeating templates, the rows that schedule a series. */
+/** Selects how a task query treats repeating templates, the rows that schedule a series. */
 export type TemplateScope = "excluded" | "only" | "any";
 
-/** TaskOrder names an ORDER BY of a task query, each matched against the order the app lists items in. */
+/** An ORDER BY of a task query, each matched against the order the app lists items in. */
 export type TaskOrder =
   | "sidebar"
   | "today"
@@ -17,20 +17,20 @@ export type TaskOrder =
   | "stoppedFirst"
   | "modifiedFirst";
 
-/** DateFilter tests a date: that it exists, that it is past or future, or how it compares with a day. */
+/** Tests a date: that it exists, that it is past or future, or how it compares with a day. */
 export type DateFilter =
   | { readonly exists: boolean }
   | { readonly relative: "future" | "past" }
   | { readonly operator: "=" | "<" | "<=" | ">" | ">="; readonly day: CalendarDay };
 
-/** TaskFilter is every condition a task query can carry; an unset field does not filter. */
+/** Every condition a task query can carry; an unset field does not filter. */
 export interface TaskFilter {
   readonly uuid?: string;
   readonly uuidPrefix?: string;
   readonly title?: string;
   readonly types?: readonly number[];
   readonly status?: number;
-  /** closed keeps completed and canceled tasks; status takes precedence. */
+  /** Keeps completed and canceled tasks; status takes precedence. */
   readonly closed?: boolean;
   readonly start?: number;
   readonly area?: string;
@@ -46,30 +46,30 @@ export interface TaskFilter {
   readonly startDate?: DateFilter;
   readonly stopDate?: DateFilter;
   readonly deadline?: DateFilter;
-  /** createdAfter keeps tasks created strictly after this instant, in Unix seconds. */
+  /** Keeps tasks created strictly after this instant, in Unix seconds. */
   readonly createdAfter?: number;
   readonly search?: string;
-  /** inToday keeps the tasks the app lists in Today. */
+  /** Keeps the tasks the app lists in Today. */
   readonly inToday?: boolean;
-  /** inUpcoming keeps the tasks the app files under a future day in Upcoming. */
+  /** Keeps the tasks the app files under a future day in Upcoming. */
   readonly inUpcoming?: boolean;
-  /** containerNotSomeday drops tasks of a Someday project, as Anytime does. */
+  /** Drops tasks of a Someday project, as Anytime does. */
   readonly containerNotSomeday?: boolean;
-  /** containerOpen drops tasks of a closed project, which the Logbook folds into the project. */
+  /** Drops tasks of a closed project, which the Logbook folds into the project. */
   readonly containerOpen?: boolean;
-  /** containerNotTrashed drops tasks of a trashed project, which the Trash folds into the project. */
+  /** Drops tasks of a trashed project, which the Trash folds into the project. */
   readonly containerNotTrashed?: boolean;
   readonly order?: TaskOrder;
   readonly limit?: number;
 }
 
-/** Query is a SQL statement with its bound parameters. */
+/** A SQL statement with its bound parameters. */
 export interface Query {
   readonly sql: string;
   readonly params: readonly SqlValue[];
 }
 
-/** QueryContext anchors relative filters: today, and the zone that turns instants into days. */
+/** Anchors relative filters: today, and the zone that turns instants into days. */
 export interface QueryContext {
   readonly today: CalendarDay;
   readonly calendar: Calendar;
@@ -90,12 +90,12 @@ const projectTrashed = "COALESCE(PROJECT.trashed, PROJECT_OF_HEADING.trashed, 0)
 const upcomingDate = `COALESCE((${startDate}), TASK.deadline)`;
 const hasChecklist = "EXISTS (SELECT 1 FROM TMChecklistItem ITEM WHERE ITEM.task = TASK.uuid)";
 
-/** taskTagsCondition is an EXISTS test over a task's tags, narrowed by cond; a dangling link never passes. */
+/** An EXISTS test over a task's tags, narrowed by cond; a dangling link never passes. */
 export function taskTagsCondition(cond = ""): string {
   return tagLinkCondition("TMTaskTag", "tasks", "TASK.uuid", cond);
 }
 
-/** areaTagsCondition is taskTagsCondition for an area's tags. */
+/** TaskTagsCondition for an area's tags. */
 export function areaTagsCondition(cond = ""): string {
   return tagLinkCondition("TMAreaTag", "areas", "AREA.uuid", cond);
 }
@@ -105,30 +105,30 @@ function tagLinkCondition(table: string, owner: string, ownerColumn: string, con
   return `EXISTS (SELECT 1 FROM ${table} LINK JOIN TMTag TAG ON TAG.uuid = LINK.tags WHERE LINK.${owner} = ${ownerColumn}${narrowed})`;
 }
 
-/** Conditions collects the conditions of a WHERE clause and the values they bind. */
+/** Collects the conditions of a WHERE clause and the values they bind. */
 export class Conditions {
   readonly #conditions: string[] = [];
   readonly #params: SqlValue[] = [];
 
-  /** add appends a condition and the values its placeholders bind. */
+  /** Appends a condition and the values its placeholders bind. */
   add(condition: string, ...params: SqlValue[]): void {
     this.#conditions.push(condition);
     this.#params.push(...params);
   }
 
-  /** equal adds column = value when value is set, else the existence test when exists is set. */
+  /** Adds column = value when value is set, else the existence test when exists is set. */
   equal(column: string, value: string | undefined, exists?: boolean): void {
     if (value !== undefined) this.add(`${column} = ?`, value);
     else if (exists !== undefined) this.add(`${column} IS ${exists ? "NOT " : ""}NULL`);
   }
 
-  /** truthy adds a boolean column test that reads NULL as nullDefault. */
+  /** Adds a boolean column test that reads NULL as nullDefault. */
   truthy(column: string, value: boolean | undefined, nullDefault: 0 | 1): void {
     if (value === undefined) return;
     this.add(`${value ? "" : "NOT "}IFNULL(${column}, ${nullDefault})`);
   }
 
-  /** tagged adds a tag test: a title takes precedence over has or has not. */
+  /** Adds a tag test: a title takes precedence over has or has not. */
   tagged(
     exists: (cond?: string) => string,
     title: string | undefined,
@@ -138,28 +138,28 @@ export class Conditions {
     else if (has !== undefined) this.add(`${has ? "" : "NOT "}${exists()}`);
   }
 
-  /** where renders the conditions joined with AND, or TRUE when there are none. */
+  /** Renders the conditions joined with AND, or TRUE when there are none. */
   get where(): string {
     return this.#conditions.length === 0 ? "TRUE" : this.#conditions.join("\n  AND ");
   }
 
-  /** params lists the bound values in placeholder order. */
+  /** Lists the bound values in placeholder order. */
   get params(): readonly SqlValue[] {
     return this.#params;
   }
 }
 
-/** containsCondition matches value as a substring, folding ASCII case as LIKE does, without a LIKE pattern. */
+/** Matches value as a substring, folding ASCII case as LIKE does, without a LIKE pattern. */
 export function containsCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) > 0`;
 }
 
-/** prefixCondition matches value as a prefix, folding ASCII case as LIKE does. */
+/** Matches value as a prefix, folding ASCII case as LIKE does. */
 export function prefixCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) = 1`;
 }
 
-/** buildTaskQuery renders the SELECT for a filter. */
+/** Renders the SELECT for a filter. */
 export function buildTaskQuery(filter: TaskFilter, context: QueryContext): Query {
   const conditions = taskConditions(filter, context);
   const limit =

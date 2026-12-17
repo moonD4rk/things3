@@ -4,15 +4,15 @@ import { startName, statusName, stoppedAt } from "../../../core/readmodel/model.
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { repeatText } from "../../../core/readmodel/repeat.ts";
 
-/** Format is the output format the --text, --json, and --yaml switches select. */
+/** The output format the --text, --json, and --yaml switches select. */
 export type Format = "text" | "json" | "yaml";
 
-/** shortUuid is the first eight characters of an identifier, as rows show it. */
+/** The first eight characters of an identifier, as rows show it. */
 export function shortUuid(uuid: string): string {
   return uuid.length > 8 ? uuid.slice(0, 8) : uuid;
 }
 
-/** itemLine renders one row: STATUS UUID TITLE [| date] [| @container] [| #tags] [| repeats]. */
+/** Renders one row: STATUS UUID TITLE [| date] [| @container] [| #tags] [| repeats]. */
 export function itemLine(item: Item, calendar: Calendar, container = true): string {
   const segments = [
     `${statusMark(item).padEnd(8)} ${shortUuid(item.uuid).padEnd(9)} ${item.title}`,
@@ -24,7 +24,7 @@ export function itemLine(item: Item, calendar: Calendar, container = true): stri
   return segments.filter((segment) => segment !== "").join(" | ");
 }
 
-/** listHeader is the column header above a flat list of rows. */
+/** The column header above a flat list of rows. */
 export const listHeader = "STATUS   UUID      TITLE";
 
 // A to-do's checkbox is square and a project's round, as in the app, so a mixed list needs no type column.
@@ -51,7 +51,7 @@ function relevantDate(item: Item, calendar: Calendar): string {
   return item.startDate ?? "";
 }
 
-/** containerOf is the "@Project / Heading" or "@Area" segment of a row, or "" for an item on its own. */
+/** The "@Project / Heading" or "@Area" segment of a row, or "" for an item on its own. */
 export function containerOf(item: Item): string {
   if (item.type === "project" || item.projectTitle === "") {
     return item.areaTitle === "" ? "" : `@${item.areaTitle}`;
@@ -72,7 +72,7 @@ function repeatMarker(item: Item): string {
   return "repeats";
 }
 
-/** todoDetail renders one to-do in full, as show prints it. */
+/** Renders one to-do in full, as show prints it. */
 export function todoDetail(todo: Todo, calendar: Calendar): string {
   const lines = [...headLines(todo)];
   if (todo.projectTitle !== "") lines.push(`Project:  ${todo.projectTitle}`);
@@ -89,7 +89,7 @@ export function todoDetail(todo: Todo, calendar: Calendar): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** projectDetail renders one project in full, as show prints it. */
+/** Renders one project in full, as show prints it. */
 export function projectDetail(project: Project, calendar: Calendar): string {
   const lines = [...headLines(project)];
   if (project.areaTitle !== "") lines.push(`Area:     ${project.areaTitle}`);
@@ -124,12 +124,12 @@ function tailLines(item: Item, calendar: Calendar): string[] {
   return lines;
 }
 
-/** encode writes a value as indented JSON or as YAML, ending in a newline. */
+/** Writes a value as indented JSON or as YAML, ending in a newline. */
 export function encode(value: unknown, format: "json" | "yaml"): string {
   return format === "json" ? `${JSON.stringify(value, null, 2)}\n` : toYaml(value);
 }
 
-/** toYaml writes JSON-shaped data as block YAML; a string that could read as anything else is quoted. */
+/** Writes JSON-shaped data as block YAML; a string that could read as anything else is quoted. */
 export function toYaml(value: unknown): string {
   return `${yamlLines(value, "").join("\n")}\n`;
 }
@@ -185,15 +185,16 @@ function quoted(text: string): string {
   );
 }
 
-/** Candidate is one row of an ambiguity report. */
+/** One row of an ambiguity report. */
 export interface Candidate {
   readonly uuid: string;
   readonly type: string;
   readonly title: string;
 }
 
-/** CliError is a failure with its exit code: 2 for an ambiguous query, which carries the candidates; 1 otherwise. */
+/** A failure with its exit code: 2 for an ambiguous query, which carries the candidates; 1 otherwise. */
 export class CliError extends Error {
+  override name = "CliError";
   readonly exitCode: number;
   readonly candidates: readonly Candidate[];
 
@@ -204,19 +205,19 @@ export class CliError extends Error {
   }
 }
 
-/** notFoundError is the failure of a query that names nothing. */
+/** The failure of a query that names nothing. */
 export function notFoundError(query: string): CliError {
   return new CliError(`no item matches ${goQuote(query)}`);
 }
 
-/** ambiguousError is the failure of a query that names several items. */
+/** The failure of a query that names several items. */
 export function ambiguousError(query: string, candidates: readonly Candidate[]): CliError {
   return new CliError(`query ${goQuote(query)} matches ${candidates.length} items`, 2, candidates);
 }
 
 const maxCandidates = 10;
 
-/** errorText renders a failure for standard error in the selected format. */
+/** Renders a failure for standard error in the selected format. */
 export function errorText(error: CliError | Error, format: Format): string {
   const candidates = error instanceof CliError ? error.candidates : [];
   if (format !== "text") {

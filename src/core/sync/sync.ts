@@ -16,10 +16,10 @@ import { foldPage } from "./fold.ts";
 import { readRawPage, readSyncState, recordIssues, storeRawPage, writeSyncState } from "./store.ts";
 import type { SyncState } from "./store.ts";
 
-/** validatedSchemaVersion is the newest history schema this replica was checked against. */
+/** The newest history schema this replica was checked against. */
 export const validatedSchemaVersion = 301;
 
-/** SyncDependencies are what a sync is handed by its runtime. */
+/** What a sync is handed by its runtime. */
 export interface SyncDependencies {
   readonly db: SqlDatabase;
   readonly client: ThingsCloudClient;
@@ -28,15 +28,15 @@ export interface SyncDependencies {
   readonly logger?: Logger;
 }
 
-/** SyncOptions bound one sync call. */
+/** Limits on one sync call. */
 export interface SyncOptions {
-  /** maxPages caps the pages fetched or folded in this call, to stay inside a platform's limits. */
+  /** Caps the pages fetched or folded in this call, to stay inside a platform's limits. */
   readonly maxPages?: number;
-  /** freshForMs skips the sync when the replica reached the head this recently. */
+  /** Skips the sync when the replica reached the head this recently. */
   readonly freshForMs?: number;
 }
 
-/** SyncReport says what one sync call did and whether the replica has reached the head. */
+/** What one sync call did and whether the replica has reached the head. */
 export interface SyncReport {
   readonly done: boolean;
   readonly skipped: boolean;
@@ -52,7 +52,7 @@ export interface SyncReport {
 }
 
 /**
- * syncReplica brings the replica toward the head of the account's history: it first folds raw pages
+ * Brings the replica toward the head of the account's history: it first folds raw pages
  * that are stored but not folded, then fetches new pages from the cursor. Each page is stored, folded,
  * and the cursor advanced in one transaction, so an interrupted sync resumes after the last whole page.
  */

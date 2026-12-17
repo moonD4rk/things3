@@ -6,7 +6,7 @@ import type { AreaOutput, ItemOutput, Ref, TagOutput } from "./result.ts";
 
 const notesLimit = 200;
 
-/** itemOutput converts a to-do or project to the shape the tools report. */
+/** Converts a to-do or project to the shape the tools report. */
 export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
   const stopped = stoppedAt(item);
   const todo = item.type === "todo" ? item : undefined;
@@ -46,7 +46,7 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
   };
 }
 
-/** shortenNotes cuts the notes of list items to 200 code points and flags each item it cut. */
+/** Cuts the notes of list items to 200 code points and flags each item it cut. */
 export function shortenNotes(items: readonly ItemOutput[]): ItemOutput[] {
   return items.map((item) => {
     const points = Array.from(item.notes ?? "");
@@ -55,7 +55,7 @@ export function shortenNotes(items: readonly ItemOutput[]): ItemOutput[] {
   });
 }
 
-/** areaOutput converts an area. */
+/** Converts an area. */
 export function areaOutput(area: Area): AreaOutput {
   return {
     uuid: area.uuid,
@@ -64,7 +64,7 @@ export function areaOutput(area: Area): AreaOutput {
   };
 }
 
-/** tagOutput converts a tag. */
+/** Converts a tag. */
 export function tagOutput(tag: Tag): TagOutput {
   return {
     uuid: tag.uuid,
@@ -73,7 +73,7 @@ export function tagOutput(tag: Tag): TagOutput {
   };
 }
 
-/** headingRef converts a heading to an inline reference. */
+/** Converts a heading to an inline reference. */
 export function headingRef(heading: Heading): Ref {
   return { uuid: heading.uuid, title: heading.title };
 }

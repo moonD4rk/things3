@@ -22,7 +22,7 @@ import { leveledLogger } from "./logger.ts";
 import { schemeRunner } from "./scheme.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
-/** main runs the command line and resolves with the exit code. */
+/** Runs the command line and resolves with the exit code. */
 export function main(args: readonly string[]): Promise<number> {
   return runCli(args, {
     stdout: (text) => {

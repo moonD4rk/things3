@@ -29,7 +29,7 @@ function task(p: Record<string, unknown>): WireChange {
   });
 }
 
-/** Account is a fake Things Cloud account and a command line that reaches it through a replica. */
+/** A fake Things Cloud account and a command line that reaches it through a replica. */
 interface Account {
   readonly cloud: FakeThingsCloud;
   run(...args: string[]): Promise<{ code: number; stdout: string; stderr: string }>;

@@ -17,24 +17,24 @@ import { createServer } from "../../core/tools/server.ts";
 import { version } from "../../core/version.ts";
 import { DurableObjectSqlDatabase } from "./sql.ts";
 
-/** pagesPerInvocation keeps one invocation well inside the free plan's 50 subrequests. */
+/** Keeps one invocation well inside the free plan's 50 subrequests. */
 const pagesPerInvocation = 25;
 
-/** AccountSyncReport is a sync report with what the invocation cost the platform. */
+/** A sync report with what the invocation cost the platform. */
 export interface AccountSyncReport extends SyncReport {
   readonly wallMs: number;
   readonly rowsRead: number;
   readonly rowsWritten: number;
 }
 
-/** ReplicaStats counts the rows of each replicated table, with the cursor but not the history key or account. */
+/** Counts the rows of each replicated table, with the cursor but not the history key or account. */
 export interface ReplicaStats {
   readonly rows: Readonly<Record<string, number>>;
   readonly state: Cursor | null;
   readonly issues: number;
 }
 
-/** ThingsAccount is one Things Cloud account: it owns the replica and its sync cursor, and serves the tools. */
+/** One Things Cloud account: it owns the replica and its sync cursor, and serves the tools. */
 export class ThingsAccount extends DurableObject {
   readonly #db: DurableObjectSqlDatabase;
   readonly #sync: () => Promise<SyncReport>;
@@ -48,7 +48,7 @@ export class ThingsAccount extends DurableObject {
     this.#sync = singleFlight(() => this.#syncStep());
   }
 
-  /** fetch serves the MCP tools over the replica, syncing it before every call. */
+  /** Serves the MCP tools over the replica, syncing it before every call. */
   override async fetch(request: Request): Promise<Response> {
     if (this.#mcp === undefined) {
       const zone = this.env.THINGS_TIMEZONE;
@@ -75,7 +75,7 @@ export class ThingsAccount extends DurableObject {
     return this.#mcp.fetch(request);
   }
 
-  /** sync advances the replica by one bounded step and schedules the next step until the head is reached. */
+  /** Advances the replica by one bounded step and schedules the next step until the head is reached. */
   async sync(): Promise<AccountSyncReport> {
     const started = Date.now();
     const read = this.#db.rowsRead;
@@ -119,7 +119,7 @@ export class ThingsAccount extends DurableObject {
     }
   }
 
-  /** stats reports row counts and the cursor; it never returns item content. */
+  /** Reports row counts and the cursor; it never returns item content. */
   stats(): ReplicaStats {
     const rows: Record<string, number> = {};
     for (const table of appTables) {
@@ -136,7 +136,7 @@ export class ThingsAccount extends DurableObject {
   }
 }
 
-/** Cursor is the sync state without the history key, which reads the account without a password, or the account. */
+/** The sync state without the history key, which reads the account without a password, or the account. */
 export type Cursor = Omit<SyncState, "historyKey" | "accountDigest">;
 
 function cursorOf(state: SyncState): Cursor {

@@ -1,8 +1,8 @@
 import { parseArgs } from "node:util";
 
-/** A command line that cannot be run as given. */
+/** Thrown for a command line that cannot be run as given. */
 export class UsageError extends Error {
-  override readonly name = "UsageError";
+  override name = "UsageError";
 }
 
 /** How a flag takes its value: not at all, once, repeatedly, or as a whole number. */

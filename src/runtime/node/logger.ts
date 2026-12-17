@@ -1,15 +1,15 @@
 import type { LogFields, Logger } from "../../core/logger.ts";
 
-/** LogLevel is the least severe level that reaches standard error. */
+/** The least severe level that reaches standard error. */
 export type LogLevel = "debug" | "info" | "warn" | "error";
 
-/** logLevels lists the levels from the most to the least verbose. */
+/** Lists the levels from the most to the least verbose. */
 export const logLevels: readonly LogLevel[] = ["debug", "info", "warn", "error"];
 
-/** stderrLogger writes one JSON object per line to stderr, keeping stdout free for output. */
+/** Writes one JSON object per line to stderr, keeping stdout free for output. */
 export const stderrLogger: Logger = leveledLogger("debug");
 
-/** leveledLogger writes to stderr as stderrLogger does, dropping lines below the level. */
+/** Writes to stderr as stderrLogger does, dropping lines below the level. */
 export function leveledLogger(level: LogLevel): Logger {
   const rank = logLevels.indexOf(level);
   return {

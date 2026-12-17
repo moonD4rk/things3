@@ -1,4 +1,4 @@
-/** PlistValue is a decoded property list value. Dates and data stay as their text. */
+/** A decoded property list value. Dates and data stay as their text. */
 export type PlistValue =
   | string
   | number
@@ -16,7 +16,7 @@ const tagPattern =
   /\s*(?:(?:<\?[^]*?\?>|<!--[^]*?-->|<!DOCTYPE[^>]*>)\s*)*<(\/?)([A-Za-z]+)[^>]*?(\/?)>/uy;
 const scalars = new Set(["string", "integer", "real", "date", "data"]);
 
-/** parsePlist decodes an XML property list, as the Things app stores a repeat rule, or returns undefined. */
+/** Decodes an XML property list, as the Things app stores a repeat rule, or returns undefined. */
 export function parsePlist(xml: string): PlistValue | undefined {
   try {
     const reader = new PlistReader(xml);

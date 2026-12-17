@@ -2,29 +2,29 @@ import { numberColumn, textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 import type { FoldIssue } from "./fold.ts";
 
-/** SyncState is the replica's cursor into the history, stored in `sync_state`. */
+/** The replica's cursor into the history, stored in `sync_state`. */
 export interface SyncState {
   readonly historyKey: string;
-  /** accountDigest identifies the account the replica was synced with, without holding its email. */
+  /** Identifies the account the replica was synced with, without holding its email. */
   readonly accountDigest: string;
-  /** nextIndex is the start index of the next page to fetch. */
+  /** The start index of the next page to fetch. */
   readonly nextIndex: number;
-  /** foldedIndex is where folding stopped; below nextIndex it means raw pages wait to be folded. */
+  /** Where folding stopped; below nextIndex it means raw pages wait to be folded. */
   readonly foldedIndex: number;
   readonly headIndex: number;
   readonly schemaVersion: number | null;
   readonly replicaVersion: number;
-  /** syncedAt is when a sync last reached the head, in milliseconds since the epoch. */
+  /** When a sync last reached the head, in milliseconds since the epoch. */
   readonly syncedAt: number | null;
 }
 
-/** RawPage is a fetched page as received, covering commits from its start index up to endIndex. */
+/** A fetched page as received, covering commits from its start index up to endIndex. */
 export interface RawPage {
   readonly endIndex: number;
   readonly text: string;
 }
 
-/** readSyncState loads the cursor, or returns undefined before the first sync. */
+/** Loads the cursor, or returns undefined before the first sync. */
 export function readSyncState(db: SqlDatabase): SyncState | undefined {
   const [row] = db.exec("SELECT * FROM sync_state WHERE id = 1");
   if (row === undefined) return undefined;
@@ -40,7 +40,7 @@ export function readSyncState(db: SqlDatabase): SyncState | undefined {
   };
 }
 
-/** writeSyncState stores the cursor. */
+/** Stores the cursor. */
 export function writeSyncState(db: SqlDatabase, state: SyncState): void {
   db.exec(
     `INSERT OR REPLACE INTO sync_state
@@ -60,7 +60,7 @@ export function writeSyncState(db: SqlDatabase, state: SyncState): void {
 
 const partLength = 500_000;
 
-/** storeRawPage keeps a page's response text, split so no row nears the 2 MB Durable Object limit. */
+/** Keeps a page's response text, split so no row nears the 2 MB Durable Object limit. */
 export function storeRawPage(
   db: SqlDatabase,
   startIndex: number,
@@ -85,7 +85,7 @@ export function storeRawPage(
   } while (offset < text.length);
 }
 
-/** readRawPage reassembles the page that starts at startIndex. */
+/** Reassembles the page that starts at startIndex. */
 export function readRawPage(db: SqlDatabase, startIndex: number): RawPage | undefined {
   const rows = db.exec(
     "SELECT end_index, text FROM raw_pages WHERE start_index = ? ORDER BY part",
@@ -99,7 +99,7 @@ export function readRawPage(db: SqlDatabase, startIndex: number): RawPage | unde
   };
 }
 
-/** recordIssues appends fold issues to `sync_issues`. */
+/** Appends fold issues to `sync_issues`. */
 export function recordIssues(db: SqlDatabase, issues: readonly FoldIssue[]): void {
   for (const issue of issues) {
     db.exec(

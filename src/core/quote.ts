@@ -10,7 +10,7 @@ const escapes: Readonly<Record<string, string>> = {
   "\\": "\\\\",
 };
 
-/** goQuote quotes text as Go's %q verb does for the characters titles hold, keeping messages unchanged. */
+/** Quotes text as Go's %q verb does for the characters titles hold, keeping messages unchanged. */
 export function goQuote(text: string): string {
   let quoted = "";
   for (const char of text) {

@@ -2,16 +2,16 @@ import { DatabaseSync } from "node:sqlite";
 import type { SQLOutputValue } from "node:sqlite";
 import type { SqlDatabase, SqlRow, SqlValue } from "../../core/sql.ts";
 
-/** NodeSqlDatabaseOptions configures a NodeSqlDatabase. */
+/** Configures a NodeSqlDatabase. */
 export interface NodeSqlDatabaseOptions {
   readonly readOnly?: boolean;
 }
 
-/** NodeSqlDatabase is a SqlDatabase over a SQLite file, through Node's built-in driver. */
+/** A SqlDatabase over a SQLite file, through Node's built-in driver. */
 export class NodeSqlDatabase implements SqlDatabase {
   readonly #db: DatabaseSync;
   #depth = 0;
-  /** rowsWritten counts rows changed by statements, for measuring what a sync writes. */
+  /** Counts rows changed by statements, for measuring what a sync writes. */
   rowsWritten = 0;
 
   constructor(path: string, options: NodeSqlDatabaseOptions = {}) {

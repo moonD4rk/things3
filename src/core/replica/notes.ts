@@ -1,6 +1,6 @@
 import { isRecord } from "../json.ts";
 
-/** NotePatch replaces `length` UTF-8 bytes at byte `position`; checksum is the CRC-32 of the result. */
+/** Replaces `length` UTF-8 bytes at byte `position`; checksum is the CRC-32 of the result. */
 export interface NotePatch {
   readonly position: number;
   readonly length: number;
@@ -8,18 +8,18 @@ export interface NotePatch {
   readonly checksum: number | undefined;
 }
 
-/** NoteChange is what a wire `nt` value does to a note: replace it, patch it, or nothing readable. */
+/** What a wire `nt` value does to a note: replace it, patch it, or nothing readable. */
 export type NoteChange =
   | { readonly kind: "set"; readonly text: string | null }
   | { readonly kind: "patch"; readonly patches: readonly NotePatch[] }
   | { readonly kind: "invalid"; readonly problem: string };
 
-/** PatchResult is the patched text, or why the patches could not be applied. */
+/** The patched text, or why the patches could not be applied. */
 export type PatchResult =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly problem: string };
 
-/** readNoteChange reads the three note forms: a legacy XML string, a full text, and a delta. */
+/** Reads the three note forms: a legacy XML string, a full text, and a delta. */
 export function readNoteChange(value: unknown): NoteChange {
   if (value === null) return { kind: "set", text: null };
   if (typeof value === "string") return { kind: "set", text: legacyNoteText(value) };
@@ -40,7 +40,7 @@ export function readNoteChange(value: unknown): NoteChange {
   return { kind: "invalid", problem: "note has an unknown format" };
 }
 
-/** applyNotePatches applies patches in order to current, refusing any that would corrupt the text. */
+/** Applies patches in order to current, refusing any that would corrupt the text. */
 export function applyNotePatches(current: string, patches: readonly NotePatch[]): PatchResult {
   let bytes = utf8Encoder.encode(current);
   let text = current;
@@ -66,7 +66,7 @@ export function applyNotePatches(current: string, patches: readonly NotePatch[])
   return { ok: true, text };
 }
 
-/** crc32 is the IEEE CRC-32 Things uses to checksum note text. */
+/** The IEEE CRC-32 Things uses to checksum note text. */
 export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) crc = (crc >>> 8) ^ (crcTable[(crc ^ byte) & 0xff] ?? 0);

@@ -17,11 +17,11 @@ import type { Confirmation, ConfirmOptions } from "./confirm.ts";
 import { addProjectUrl, addTodoUrl, completeUrl, editUrl, moveUrl, scheduleUrl } from "./write.ts";
 import type { AuthToken } from "./write.ts";
 
-/** SchemeWriterOptions are what writing through the URL scheme needs. */
+/** What writing through the URL scheme needs. */
 export interface SchemeWriterOptions {
   readonly model: ReadModel;
   readonly token: AuthToken;
-  /** run hands a things:/// URL to the app, in the background. */
+  /** Hands a things:/// URL to the app, in the background. */
   readonly run: (url: string) => Promise<void>;
   readonly confirm: ConfirmOptions;
   readonly mode?: WriteMode;
@@ -30,7 +30,7 @@ export interface SchemeWriterOptions {
 // Creation dates are compared with a margin, so a clock step between this process and the app cannot hide one.
 const guardBand = 2;
 
-/** SchemeWriter writes through the Things URL scheme and confirms each write against the app's database. */
+/** Writes through the Things URL scheme and confirms each write against the app's database. */
 export class SchemeWriter implements Writer {
   readonly #options: SchemeWriterOptions;
   #last: Promise<unknown> = Promise.resolve();
@@ -107,7 +107,7 @@ export class SchemeWriter implements Writer {
   }
 }
 
-/** readAuthToken reads the URL-scheme token from the app's settings; it throws when the app has none. */
+/** Reads the URL-scheme token from the app's settings; it throws when the app has none. */
 export function readAuthToken(db: SqlDatabase): string {
   const [row] = db.exec(
     "SELECT uriSchemeAuthenticationToken AS token FROM TMSettings WHERE uuid = ?",
@@ -136,7 +136,7 @@ function outcome(confirmation: Confirmation): WriteOutcome {
   return { verified: false, message: `${unconfirmedMessage}${reason}` };
 }
 
-/** unconfirmedMessage says a URL was sent and the app's database did not show the change in time. */
+/** The message for a URL that was sent but did not show in the app's database in time. */
 export const unconfirmedMessage = "sent to Things, not yet confirmed";
 
 function errorMessage(error: unknown): string {

@@ -1,55 +1,55 @@
 import { isRecord } from "../json.ts";
 import { CloudProtocolError } from "./errors.ts";
 
-/** Operation is the `t` of a history item: what it does to the object it names. */
+/** The `t` of a history item: what it does to the object it names. */
 export const Operation = Object.freeze({ create: 0, modify: 1, delete: 2 });
 
-/** WireItem is one change in a commit: `t`, `e` and `p` on the wire. */
+/** One change in a commit: `t`, `e` and `p` on the wire. */
 export interface WireItem {
   readonly operation: number;
   readonly kind: string;
   readonly properties: Readonly<Record<string, unknown>>;
 }
 
-/** Commit maps the identifier of each object a commit touches to its change, in wire order. */
+/** Maps the identifier of each object a commit touches to its change, in wire order. */
 export type Commit = ReadonlyMap<string, WireItem>;
 
-/** WireChange is one change as a commit body carries it: operation `t`, entity kind `e`, properties `p`. */
+/** One change as a commit body carries it: operation `t`, entity kind `e`, properties `p`. */
 export interface WireChange {
   readonly t: number;
   readonly e: string;
   readonly p: Readonly<Record<string, unknown>>;
 }
 
-/** CommitBody maps each identifier a commit touches to its change; a map, so an object appears once. */
+/** Maps each identifier a commit touches to its change; a map, so an object appears once. */
 export type CommitBody = Readonly<Record<string, WireChange>>;
 
-/** Account is the part of the account record the client uses. */
+/** The part of the account record the client uses. */
 export interface Account {
   readonly status: string;
   readonly historyKey: string;
 }
 
-/** HistoryHead describes a history without its items. */
+/** Describes a history without its items. */
 export interface HistoryHead {
   readonly latestServerIndex: number;
   readonly latestSchemaVersion: number;
   readonly isEmpty: boolean;
 }
 
-/** ItemsPage is one page of commits; currentItemIndex is the head of the history when it was served. */
+/** One page of commits; currentItemIndex is the head of the history when it was served. */
 export interface ItemsPage {
   readonly commits: readonly Commit[];
   readonly currentItemIndex: number;
   readonly schema: number;
 }
 
-/** entityName drops the version suffix of an entity kind: `Task7` is a `Task`. */
+/** Drops the version suffix of an entity kind: `Task7` is a `Task`. */
 export function entityName(kind: string): string {
   return kind.replace(/\d+$/u, "");
 }
 
-/** parseAccount reads the response to `GET /account/{email}`. */
+/** Reads the response to `GET /account/{email}`. */
 export function parseAccount(body: unknown): Account {
   const record = requireRecord(body, "account");
   return {
@@ -58,7 +58,7 @@ export function parseAccount(body: unknown): Account {
   };
 }
 
-/** parseHead reads the response to `GET /history/{key}`. */
+/** Reads the response to `GET /history/{key}`. */
 export function parseHead(body: unknown): HistoryHead {
   const record = requireRecord(body, "history");
   const isEmpty = record["is-empty"];
@@ -70,12 +70,12 @@ export function parseHead(body: unknown): HistoryHead {
   };
 }
 
-/** parseCommitResult reads the response to `POST /history/{key}/commit`: the new head of the history. */
+/** Reads the response to `POST /history/{key}/commit`: the new head of the history. */
 export function parseCommitResult(body: unknown): number {
   return requireIndex(requireRecord(body, "commit result"), "server-head-index", "commit result");
 }
 
-/** parseItemsPage reads the response to `GET /history/{key}/items`. */
+/** Reads the response to `GET /history/{key}/items`. */
 export function parseItemsPage(body: unknown): ItemsPage {
   const record = requireRecord(body, "items page");
   const items = record["items"];

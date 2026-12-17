@@ -1,20 +1,20 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-/** Execute runs a program with arguments and rejects when it fails. */
+/** Runs a program with arguments and rejects when it fails. */
 export type Execute = (file: string, args: readonly string[]) => Promise<unknown>;
 
-/** SchemeRunner hands things:/// URLs to the Things app on this Mac. */
+/** Hands things:/// URLs to the Things app on this Mac. */
 export interface SchemeRunner {
-  /** open shows a URL with open(1), which brings the app forward. */
+  /** Shows a URL with open(1), which brings the app forward. */
   readonly open: (url: string) => Promise<boolean>;
-  /** send asks the app to handle a URL in the background, so a write does not steal focus. */
+  /** Asks the app to handle a URL in the background, so a write does not steal focus. */
   readonly send: (url: string) => Promise<void>;
 }
 
 const execFileAsync = promisify(execFile);
 
-/** schemeRunner runs URLs with the given executor; tests pass a recorder instead of the real programs. */
+/** Runs URLs with the given executor; tests pass a recorder instead of the real programs. */
 export function schemeRunner(
   execute: Execute = (file, args) => execFileAsync(file, args),
   platform: string = process.platform,

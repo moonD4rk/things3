@@ -4,19 +4,19 @@ import { statuses } from "../change/change.ts";
 import { listIds } from "../scheme/url.ts";
 import { viewNames } from "../readmodel/views.ts";
 
-/** JsonSchema is a JSON Schema document, as the tools advertise their inputs and outputs. */
+/** A JSON Schema document, as the tools advertise their inputs and outputs. */
 export type JsonSchema = JsonSchemaType;
 
-/** PageLimits are the page sizes of a session: the default, and the cap a caller may not exceed. */
+/** The page sizes of a session: the default, and the cap a caller may not exceed. */
 export interface PageLimits {
   readonly defaultLimit: number;
   readonly maxLimit: number;
 }
 
-/** statusFilters are the statuses list_projects and search accept. */
+/** The statuses list_projects and search accept. */
 export const statusFilters = ["incomplete", "completed", "canceled", "any"];
 
-/** searchTypes are the item types search accepts. */
+/** The item types search accepts. */
 export const searchTypes = ["todo", "project", "any"];
 
 function described(schema: JsonSchema, description: string | undefined): JsonSchema {
@@ -138,20 +138,20 @@ function pageInput(limits: PageLimits): Record<string, JsonSchema> {
   };
 }
 
-/** itemPageOutput is the output of list_todos, list_projects, and search. */
+/** The output of list_todos, list_projects, and search. */
 export const itemPageOutput = page(item);
 
-/** areaPageOutput is the output of list_areas. */
+/** The output of list_areas. */
 export const areaPageOutput = page(
   object({ uuid: string(), title: string(), tags: list(string()) }, ["uuid", "title"]),
 );
 
-/** tagPageOutput is the output of list_tags. */
+/** The output of list_tags. */
 export const tagPageOutput = page(
   object({ uuid: string(), title: string(), shortcut: string() }, ["uuid", "title"]),
 );
 
-/** getOutput is the output of get. */
+/** The output of get. */
 export const getOutput = object(
   {
     success: boolean(),
@@ -166,7 +166,7 @@ export const getOutput = object(
   ["success"],
 );
 
-/** writeOutput is the output of every write: whether it succeeded, and whether it was confirmed. */
+/** The output of every write: whether it succeeded, and whether it was confirmed. */
 export function writeOutput(kind: BackendKind): JsonSchema {
   return object(
     {
@@ -187,7 +187,7 @@ export function writeOutput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** openOutput is the output of open: the result of a write, with the link and whether it was followed. */
+/** The output of open: the result of a write, with the link and whether it was followed. */
 export function openOutput(kind: BackendKind): JsonSchema {
   return object(
     {
@@ -210,7 +210,7 @@ export function openOutput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** listTodosInput is the input of list_todos. */
+/** The input of list_todos. */
 export function listTodosInput(limits: PageLimits): JsonSchema {
   return object(
     {
@@ -228,7 +228,7 @@ export function listTodosInput(limits: PageLimits): JsonSchema {
   );
 }
 
-/** listProjectsInput is the input of list_projects. */
+/** The input of list_projects. */
 export function listProjectsInput(limits: PageLimits): JsonSchema {
   return object(
     {
@@ -241,12 +241,12 @@ export function listProjectsInput(limits: PageLimits): JsonSchema {
   );
 }
 
-/** pageOnlyInput is the input of list_areas and list_tags. */
+/** The input of list_areas and list_tags. */
 export function pageOnlyInput(limits: PageLimits): JsonSchema {
   return object(pageInput(limits), []);
 }
 
-/** searchInput is the input of search. */
+/** The input of search. */
 export function searchInput(limits: PageLimits): JsonSchema {
   return object(
     {
@@ -260,7 +260,7 @@ export function searchInput(limits: PageLimits): JsonSchema {
   );
 }
 
-/** getInput is the input of get. */
+/** The input of get. */
 export const getInput = object(
   {
     id: string(
@@ -270,7 +270,7 @@ export const getInput = object(
   ["id"],
 );
 
-/** openInput is the input of open. */
+/** The input of open. */
 export const openInput = object(
   {
     target: string("an item to reveal (UUID, prefix, or title)"),
@@ -288,7 +288,7 @@ function tagsText(kind: BackendKind): string {
     : "tag names; each must already exist in Things";
 }
 
-/** addTodoInput is the input of add_todo. */
+/** The input of add_todo. */
 export function addTodoInput(kind: BackendKind): JsonSchema {
   return object(
     {
@@ -307,7 +307,7 @@ export function addTodoInput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** addProjectInput is the input of add_project. */
+/** The input of add_project. */
 export function addProjectInput(kind: BackendKind): JsonSchema {
   return object(
     {
@@ -324,7 +324,7 @@ export function addProjectInput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** completeInput is the input of complete. */
+/** The input of complete. */
 export const completeInput = object(
   {
     target: string("the item to update (UUID, prefix, or title)"),
@@ -333,7 +333,7 @@ export const completeInput = object(
   ["target", "status"],
 );
 
-/** scheduleInput is the input of schedule. */
+/** The input of schedule. */
 export const scheduleInput = object(
   {
     target: string("the item to schedule (UUID, prefix, or title)"),
@@ -343,7 +343,7 @@ export const scheduleInput = object(
   ["target", "when"],
 );
 
-/** moveInput is the input of move. */
+/** The input of move. */
 export const moveInput = object(
   {
     target: string("the item to move (UUID, prefix, or title)"),
@@ -352,7 +352,7 @@ export const moveInput = object(
   ["target", "to"],
 );
 
-/** editInput is the input of edit. */
+/** The input of edit. */
 export const editInput = object(
   {
     target: string("the item to edit (UUID, prefix, or title)"),

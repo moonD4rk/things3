@@ -1,10 +1,11 @@
 import type { SqlDatabase, SqlRow, SqlValue } from "../../core/sql.ts";
 
-/** DurableObjectSqlDatabase is a SqlDatabase over a Durable Object's SQLite storage. */
+/** A SqlDatabase over a Durable Object's SQLite storage. */
 export class DurableObjectSqlDatabase implements SqlDatabase {
   readonly #storage: DurableObjectStorage;
-  /** rowsRead and rowsWritten accumulate what the platform bills, for measuring a sync. */
+  /** Rows read so far, as the platform bills them, for measuring a sync. */
   rowsRead = 0;
+  /** Rows written so far, as the platform bills them. */
   rowsWritten = 0;
 
   constructor(storage: DurableObjectStorage) {

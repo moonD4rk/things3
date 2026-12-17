@@ -1,4 +1,4 @@
-/** clientIdentity is how requests present themselves: the Mac app build this client was validated against. */
+/** How requests present themselves: the Mac app build this client was validated against. */
 export const clientIdentity = {
   userAgent: "ThingsMac/32500508",
   appId: "com.culturedcode.ThingsMac",
@@ -17,7 +17,7 @@ export const clientIdentity = {
   },
 };
 
-/** clientHeaders returns the headers every request carries; appInstanceId names this installation. */
+/** Returns the headers every request carries; appInstanceId names this installation. */
 export function clientHeaders(appInstanceId: string): Record<string, string> {
   return {
     Accept: "application/json",

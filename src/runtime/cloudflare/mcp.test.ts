@@ -1,6 +1,6 @@
 import { exports } from "cloudflare:workers";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FetchInit } from "../../core/cloud/client.ts";
 import { isRecord } from "../../core/json.ts";
 import { create, FakeThingsCloud } from "../../core/testing/fake-cloud.ts";
@@ -40,10 +40,6 @@ async function connect(token: string): Promise<Client> {
   await client.connect(transport);
   return client;
 }
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
 
 describe("the MCP endpoint of the Worker", () => {
   it.each([

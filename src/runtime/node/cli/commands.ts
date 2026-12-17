@@ -205,10 +205,10 @@ function outputItems(
   const groups = group?.(page) ?? [];
   const lines: string[] = [];
   if (groups.length > 0) {
-    groups.forEach((entry, index) => {
+    for (const [index, entry] of groups.entries()) {
       if (index > 0) lines.push("");
       lines.push(entry.header, ...entry.items.map((item) => itemLine(item, calendar, container)));
-    });
+    }
   } else if (page.length > 0) {
     lines.push(listHeader, ...page.map((item) => itemLine(item, calendar, container)));
   }

@@ -27,24 +27,14 @@ ignore:
 # PR comment configuration - Show detailed coverage information in PRs
 comment:
   require_changes: false # Show comment even if coverage hasn't changed
-  layout: "reach,diff,flags,files,footer" # Full layout:
+  layout: "reach,diff,files,footer" # Full layout:
     #   - reach: Overall coverage
     #   - diff: Coverage changes
-    #   - flags: Flag classifications
     #   - files: File list
     #   - footer: Codecov link
   behavior: default # Update existing comment
   require_base: false # Don't require base branch data
   require_head: true # Require current branch data
-
-# Flags configuration - one flag per Go module, so library and CLI coverage
-# trends stay separable. Each upload in ci.yml carries only its own module's
-# profile, so no path filter is needed here.
-flags:
-  library:
-    carryforward: false # Don't use previous coverage data
-  cli:
-    carryforward: false
 
 # ===== Configuration Explanation =====
 #
@@ -61,5 +51,4 @@ flags:
 # - Codecov Dashboard: Coverage trends, file-level details, historical data
 # - PR Comments: Detailed coverage changes, file lists, uncovered lines
 # - GitHub Status: Shows coverage info, marked as "Informational"
-# - Flag Classification: See library and CLI coverage separately
 # - CI won't fail due to coverage issues (informational only)

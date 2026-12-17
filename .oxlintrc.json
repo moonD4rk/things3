@@ -74,7 +74,12 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/unbound-method": "error",
     "typescript/unified-signatures": "error",
-    "typescript/use-unknown-in-catch-callback-variable": "error"
+    "typescript/use-unknown-in-catch-callback-variable": "error",
+    "unicorn/custom-error-definition": "error",
+    "unicorn/filename-case": ["error", { "case": "kebabCase" }],
+    "unicorn/no-array-for-each": "error",
+    "unicorn/prefer-top-level-await": "error",
+    "vitest/prefer-each": "error"
   },
   "overrides": [
     {

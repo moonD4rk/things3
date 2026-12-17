@@ -114,7 +114,7 @@ export function readAuthToken(db: SqlDatabase): string {
     settingsUuid,
   );
   const token = row === undefined ? null : textColumn(row, "token");
-  if (token === null || token === "") throw new Error("things3: auth token is empty");
+  if (token === null || token === "") throw new Error("auth token is empty");
   return token;
 }
 

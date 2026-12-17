@@ -211,6 +211,6 @@ WHERE TASK.uuid = ?`,
 
 function gone(kind: string, uuid: string): InputError {
   return new InputError(
-    `things3: the ${kind} ${JSON.stringify(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
+    `the ${kind} ${JSON.stringify(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
   );
 }

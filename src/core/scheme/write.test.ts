@@ -50,23 +50,23 @@ describe("URL limits", () => {
     const astral = "😀".repeat(maxTitleLength);
     expect(query(addTodoUrl({ title: astral }))["title"]).toBe(astral);
     expect(() => addTodoUrl({ title: `${astral}x` })).toThrow(
-      `things3: title exceeds ${maxTitleLength} character limit`,
+      `title exceeds ${maxTitleLength} character limit`,
     );
     expect(() => addTodoUrl({ title: "x", notes: "n".repeat(maxNotesLength + 1) })).toThrow(
-      `things3: notes exceed ${maxNotesLength} character limit`,
+      `notes exceed ${maxNotesLength} character limit`,
     );
   });
 
   it("refuses values that would split on the separator", () => {
     expect(() => addTodoUrl({ title: "x", checklist: ["a\nb"] })).toThrow(
-      "things3: checklist item must not contain a newline",
+      "checklist item must not contain a newline",
     );
     expect(() => addProjectUrl({ title: "x", todos: ["a\nb"] })).toThrow(
-      "things3: title must not contain a newline",
+      "title must not contain a newline",
     );
     const many = Array.from({ length: maxChecklistItems + 1 }, (_, index) => `item ${index}`);
     expect(() => addTodoUrl({ title: "x", checklist: many })).toThrow(
-      `things3: checklist exceeds ${maxChecklistItems} item limit`,
+      `checklist exceeds ${maxChecklistItems} item limit`,
     );
     expect(() => editUrl(todo, { appendChecklist: many }, token)).not.toThrow();
   });
@@ -74,12 +74,12 @@ describe("URL limits", () => {
   it("reports the last unusable value", () => {
     expect(() =>
       addTodoUrl({ title: "x".repeat(maxTitleLength + 1), tags: ["a,b"], checklist: ["c\nd"] }),
-    ).toThrow("things3: checklist item must not contain a newline");
+    ).toThrow("checklist item must not contain a newline");
   });
 
   it("raises input errors, but a missing token is the app's failure", () => {
     expect(() => addTodoUrl({ title: "x", tags: ["a,b"] })).toThrow(InputError);
-    expect(() => editUrl(todo, { title: "y" }, missing)).toThrow("things3: auth token is empty");
+    expect(() => editUrl(todo, { title: "y" }, missing)).toThrow("auth token is empty");
     expect(() => editUrl(todo, { title: "y" }, missing)).not.toThrow(InputError);
   });
 });
@@ -88,7 +88,7 @@ describe("reminders", () => {
   it("needs a day to put the reminder on", () => {
     expect(() =>
       scheduleUrl(todo, { when: { kind: "someday" }, reminder: { hour: 9, minute: 0 } }, token),
-    ).toThrow("things3: reminder requires a concrete date");
+    ).toThrow("reminder requires a concrete date");
     expect(query(addTodoUrl({ title: "x", reminder: { hour: 7, minute: 5 } }))["when"]).toBe(
       "today@07:05",
     );

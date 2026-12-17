@@ -144,7 +144,7 @@ export class CloudWriter implements Writer {
         }
         if (error instanceof CloudConflictError) {
           throw new Error(
-            "things3: Things Cloud refused the change twice because the account kept changing",
+            "Things Cloud refused the change twice because the account kept changing",
             { cause: error },
           );
         }
@@ -153,7 +153,7 @@ export class CloudWriter implements Writer {
         const landed = await this.#landed(plan);
         if (landed === "yes") return this.#outcome(plan);
         throw new WriteRefusedError(
-          `things3: the answer to the commit was lost (${messageOf(error)}), and ${
+          `the answer to the commit was lost (${messageOf(error)}), and ${
             landed === "no"
               ? "the replica does not show it"
               : "the replica could not be synced to look for it"
@@ -183,7 +183,7 @@ export class CloudWriter implements Writer {
       state = readSyncState(db);
     }
     if (state?.schemaVersion === undefined || state.schemaVersion === null) {
-      throw new Error("things3: the replica has not synced with Things Cloud yet");
+      throw new Error("the replica has not synced with Things Cloud yet");
     }
     if (state.schemaVersion > validatedWrites.schema) {
       throw new WriteRefusedError(
@@ -193,7 +193,7 @@ export class CloudWriter implements Writer {
     }
     if (behind(state)) {
       throw new WriteRefusedError(
-        `things3: the replica holds ${state.foldedIndex} of the ${Math.max(state.headIndex, state.nextIndex)} changes in the Things Cloud history`,
+        `the replica holds ${state.foldedIndex} of the ${Math.max(state.headIndex, state.nextIndex)} changes in the Things Cloud history`,
         "retry in a moment: every call continues the sync",
       );
     }
@@ -249,7 +249,7 @@ export class CloudWriter implements Writer {
     }
     if (this.#facts.hasIssues(item.uuid)) {
       throw new WriteRefusedError(
-        `things3: a sync could not apply every change Things Cloud holds for ${JSON.stringify(item.title)}, so the replica's copy of it may be out of date`,
+        `a sync could not apply every change Things Cloud holds for ${JSON.stringify(item.title)}, so the replica's copy of it may be out of date`,
         "change this item in the Things app; other items can still be written",
       );
     }
@@ -277,9 +277,7 @@ export function readItem(model: ReadModel, uuid: string): Item | undefined {
 function checkIdentifiers(body: CommitBody): void {
   for (const [id, change] of Object.entries(body)) {
     if (change.t === Operation.create && !isCanonicalIdentifier(id)) {
-      throw new Error(
-        `things3: refusing to commit the non-canonical identifier ${JSON.stringify(id)}`,
-      );
+      throw new Error(`refusing to commit the non-canonical identifier ${JSON.stringify(id)}`);
     }
   }
 }

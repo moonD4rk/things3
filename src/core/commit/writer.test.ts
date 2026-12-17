@@ -434,7 +434,7 @@ describe("cloud write commits", () => {
       success: false,
       error: {
         code: "execution_failed",
-        message: "things3: Things Cloud refused the change twice because the account kept changing",
+        message: "Things Cloud refused the change twice because the account kept changing",
       },
     });
     expect(w.cloud.received).toHaveLength(2);
@@ -560,7 +560,7 @@ describe("cloud write commits", () => {
       success: false,
       error: {
         code: "execution_failed",
-        message: "things3: the replica holds 3 of the 5 changes in the Things Cloud history",
+        message: "the replica holds 3 of the 5 changes in the Things Cloud history",
         hint: "retry in a moment: every call continues the sync",
       },
     });

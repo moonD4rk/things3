@@ -22,18 +22,18 @@ export const maxNotesLength = 10_000;
 export const maxChecklistItems = 100;
 
 /** The error of a title over maxTitleLength. */
-export const titleTooLong = `things3: title exceeds ${maxTitleLength} character limit`;
+export const titleTooLong = `title exceeds ${maxTitleLength} character limit`;
 /** The error of notes over maxNotesLength. */
-export const notesTooLong = `things3: notes exceed ${maxNotesLength} character limit`;
+export const notesTooLong = `notes exceed ${maxNotesLength} character limit`;
 /** The error of a checklist over maxChecklistItems. */
-export const tooManyChecklistItems = `things3: checklist exceeds ${maxChecklistItems} item limit`;
+export const tooManyChecklistItems = `checklist exceeds ${maxChecklistItems} item limit`;
 /** The error of a title with a line break: the app's titles are one line. */
-export const titleWithNewline = "things3: title must not contain a newline";
+export const titleWithNewline = "title must not contain a newline";
 /** The error of a checklist item with a line break. */
-export const checklistItemWithNewline = "things3: checklist item must not contain a newline";
+export const checklistItemWithNewline = "checklist item must not contain a newline";
 /** The error of a reminder on an item scheduled for no particular day. */
 export const reminderNeedsDate =
-  "things3: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)";
+  "reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)";
 /** The error of an edit that sets a reminder on an item with no day. */
 export const reminderNeedsScheduledDay =
   "a reminder needs a scheduled day: schedule the item first, otherwise setting the reminder would move it to today";
@@ -164,7 +164,7 @@ export function checkWellFormed(values: object): void {
     for (const text of texts) {
       if (typeof text !== "string") continue;
       if (!text.isWellFormed() || text.includes("\u0000")) {
-        throw new InputError(`things3: ${field} must be valid Unicode text without NUL characters`);
+        throw new InputError(`${field} must be valid Unicode text without NUL characters`);
       }
     }
   }
@@ -178,7 +178,7 @@ export function parseWhen(text: string, today: CalendarDay): When {
   const day = parseDay(text);
   if (day !== undefined) return { kind: "day", day: writable("when", day) };
   throw new InputError(
-    `things3: unrecognized when value ${JSON.stringify(text)} (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)`,
+    `unrecognized when value ${JSON.stringify(text)} (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)`,
   );
 }
 

@@ -21,11 +21,11 @@ export function schemeRunner(
 ): SchemeRunner {
   const run = async (file: string, args: readonly string[]): Promise<void> => {
     if (platform !== "darwin")
-      throw new Error("things3: the URL scheme needs macOS with Things 3 installed");
+      throw new Error("the URL scheme needs macOS with Things 3 installed");
     try {
       await execute(file, args);
     } catch (error) {
-      throw new Error(`things3: URL scheme execution failed: ${failure(error)}`, { cause: error });
+      throw new Error(`URL scheme execution failed: ${failure(error)}`, { cause: error });
     }
   };
   return {

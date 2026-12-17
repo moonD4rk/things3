@@ -14,9 +14,7 @@ export class DatabaseNotFoundError extends Error {
   override name = "DatabaseNotFoundError";
 
   constructor(path?: string) {
-    super(
-      path === undefined ? "things3: database not found" : `things3: database not found: ${path}`,
-    );
+    super(path === undefined ? "database not found" : `database not found: ${path}`);
   }
 }
 
@@ -26,7 +24,7 @@ export class DatabaseVersionError extends Error {
 
   constructor(found: string) {
     super(
-      `things3: database version ${found} is not supported (version ${newestUnsupportedVersion + 1} or newer is required)`,
+      `database version ${found} is not supported (version ${newestUnsupportedVersion + 1} or newer is required)`,
     );
   }
 }

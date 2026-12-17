@@ -981,7 +981,7 @@ describe("writes", () => {
     const ran = await cli("schedule", "To-Do in Today", "tdoay", "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(
-      'Error: things3: unrecognized when value "tdoay" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)\n',
+      'Error: unrecognized when value "tdoay" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)\n',
     );
   });
 
@@ -1214,7 +1214,7 @@ describe("writes", () => {
     );
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(
-      "Error: things3: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)\n",
+      "Error: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)\n",
     );
   });
 

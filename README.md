@@ -114,7 +114,7 @@ The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vitest 5 with 
 | `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |
 | `testdata/main.sqlite` | A Things app database, the reference for the replica schema |
 | `testdata/tapes/` | Recorded Things Cloud responses from a disposable account, with secrets scrubbed |
-| `testdata/golden/` | Answers of the Go server over the fixture, which the TypeScript tools must reproduce exactly |
+| `testdata/golden/` | Answers of the Go server over the fixture, less its `things3: ` error prefix, which the TypeScript tools must reproduce exactly |
 
 ### Feasibility spike
 

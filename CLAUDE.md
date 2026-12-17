@@ -81,7 +81,7 @@ Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexed
 - Vitest runs two projects: `node` (the core and the Node runtime) and `workers` (the Durable Object inside workerd, through `@cloudflare/vitest-plugin`).
 - fast-check property tests cover the codecs, identifiers, notes, and the sync loop under injected faults: an interrupted sync must end equal to a clean one.
 - `testdata/main.sqlite` is a real Things database. The replica schema is checked against it column by column.
-- `testdata/golden/` holds the Go server's answers over the fixture, generated on `main`; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
+- `testdata/golden/` holds the Go server's answers over the fixture, generated on `main` and since edited only to drop the `things3: ` prefix of error messages; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
 - Each view test names the RFC 016 rule it protects; cases the fixture lacks run on a changed copy (`fixtureCopy`).
 - Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the spike, the soak, and the cloud backend reach Things Cloud, run by hand with credentials from the environment.
 

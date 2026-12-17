@@ -7,7 +7,7 @@
   "result": {
     "error": {
       "code": "invalid_input",
-      "message": "things3: unrecognized when value \"tdoay\" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)"
+      "message": "unrecognized when value \"tdoay\" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)"
     },
     "success": false,
     "verified": false

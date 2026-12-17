@@ -367,7 +367,7 @@ class CommitBuilder {
 
   add(id: string, change: WireChange): string {
     if (Object.hasOwn(this.#changes, id)) {
-      throw new Error(`things3: a commit may change ${id} only once`);
+      throw new Error(`a commit may change ${id} only once`);
     }
     this.#changes[id] = change;
     return id;

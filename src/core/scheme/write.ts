@@ -29,7 +29,7 @@ import { encodeQuery } from "./url.ts";
 /** Returns the app's URL-scheme token, which every update needs; it throws when the app has none. */
 export type AuthToken = () => string;
 
-const tagWithComma = "things3: tag must not contain a comma";
+const tagWithComma = "tag must not contain a comma";
 
 type Command = "add" | "add-project" | "update" | "update-project";
 
@@ -90,7 +90,7 @@ class SchemeUrl {
     const params = { ...this.#params };
     if (this.#id !== undefined) {
       const auth = token?.() ?? "";
-      if (auth === "") throw new Error("things3: auth token is empty");
+      if (auth === "") throw new Error("auth token is empty");
       params["id"] = this.#id;
       params["auth-token"] = auth;
     }

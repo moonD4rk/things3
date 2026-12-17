@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | Things Cloud sync and replica | 019 | Implemented; spike done on a test account |
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
-| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak passed on a test account, the real account is next |
+| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; every gate passed, the real account included |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
 | CLI on both backends | 023 | Implemented: the Go CLI's commands, flags, and output |
 | Authentication and deployment | 024 | Draft |
@@ -23,7 +23,7 @@
 - Things Cloud keeps each account as an append-only history of commits. A sync pulls the commits after its cursor and folds them into a SQLite replica whose tables and columns are named and typed like the Things app's own database, so one read model serves the replica and the app's database alike.
 - The raw pages are kept beside the replica: a fix to the mapping refolds the history without downloading it again.
 - On Cloudflare each account is one Durable Object that owns its replica. The same core runs on Node over `node:sqlite`.
-- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`, and stay off for real accounts until the gates of RFC 021 pass.
+- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`; they were soaked on a disposable account before the first write to a real one (RFC 021).
 
 ## Use
 

@@ -57,10 +57,15 @@ Significant changes start as an RFC in [`rfcs/`](rfcs/), with a summary, the des
 
 The Release workflow, run by hand with a version such as `v1.0.0`:
 
-1. refuses a commit whose CI did not pass;
+1. refuses a commit whose CI did not pass, and a version already tagged on another commit;
 2. writes the version into `package.json` and `src/core/version.ts`, which keep `0.0.0` in the sources;
 3. packs the npm package, installs it, and checks the version it reports;
-4. tags the commit, publishes the package to npm as a trusted publisher, which adds provenance, and creates the GitHub release with the completion scripts;
-5. points the Homebrew formula in [moonD4rk/homebrew-tap](https://github.com/moonD4rk/homebrew-tap) at the published package.
+4. installs the Homebrew formula from the packed package and runs its test;
+5. publishes the package to npm as a trusted publisher, which adds provenance, tags the commit, and creates the GitHub release with the completion scripts;
+6. points the Homebrew formula in [moonD4rk/homebrew-tap](https://github.com/moonD4rk/homebrew-tap) at the published package, with the checksum of what npm serves.
+
+With `dry_run` it stops after step 4 and publishes nothing; `gh workflow run release.yml --ref <branch> -f version=v1.0.0 -f dry_run=true` tries a branch before it is merged. Steps 5 and 6 skip what an earlier run finished, so a release that failed halfway is run again with the same version on the same commit.
 
 A version with a suffix, such as `v1.0.0-rc.1`, is published under the npm tag `next`, marked a prerelease, and leaves the formula alone.
+
+Once, before the first release: npm accepts a trusted publisher only for a package that exists. Publish a placeholder by hand from a checkout (`npm publish`, which publishes the sources' `0.0.0`), then name this repository and `release.yml` as the trusted publisher on the package's page on npmjs.com, allowing `npm publish`, and run the workflow within two days: a publisher that has not published by then expires.

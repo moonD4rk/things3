@@ -7,15 +7,22 @@ on:
         description: "Version to release (e.g., v1.0.0)"
         required: true
         type: string
+      dry_run:
+        description: "Build and check everything, publish nothing"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read # read the CI run conclusion for the commit being released
   id-token: write # publish to npm as a trusted publisher, which also signs the provenance
 
+concurrency: release
+
 env:
   VERSION: ${{ inputs.version }}
   PRERELEASE: ${{ contains(inputs.version, '-') }}
+  PACKAGE: "@moond4rk/things3"
 
 jobs:
   release:
@@ -57,6 +64,17 @@ jobs:
       - uses: actions/checkout@v7
         with:
           token: ${{ steps.release-token.outputs.token }}
+
+      # A run that failed halfway is run again on the same commit; the same version from another commit is not.
+      - name: Refuse a version tagged on another commit
+        run: |
+          TAGGED=$(git ls-remote origin "refs/tags/$VERSION" | cut -f 1)
+          if [ -n "$TAGGED" ] && [ "$TAGGED" != "$GITHUB_SHA" ]; then
+            echo "Error: $VERSION is already tagged on $TAGGED, not on $GITHUB_SHA."
+            exit 1
+          fi
+          echo "TAGGED=$TAGGED" >> "$GITHUB_ENV"
+
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -75,59 +93,26 @@ jobs:
       - name: Pack and check the package
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
-          npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz"
+          TARBALL="$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz"
+          npm install --global --prefix "$RUNNER_TEMP/global" "$TARBALL"
           test "$("$RUNNER_TEMP/global/bin/things3" --version)" = "${VERSION#v}"
           for shell in bash zsh fish; do
             "$RUNNER_TEMP/global/bin/things3" completion "$shell" > "$RUNNER_TEMP/things3.$shell"
           done
+          echo "TARBALL=$TARBALL" >> "$GITHUB_ENV"
 
-      - name: Tag the release commit
-        run: |
-          git tag "$VERSION" "$GITHUB_SHA"
-          git push origin "$VERSION"
-
-      # npm requires a dist-tag other than latest for a prerelease.
-      - name: Publish to npm
-        run: |
-          if [ "$PRERELEASE" = "true" ]; then TAG=next; else TAG=latest; fi
-          npm publish "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz" --tag "$TAG"
-
-      - name: Create the GitHub release
-        env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
-        run: |
-          gh release create "$VERSION" \
-            --verify-tag \
-            --generate-notes \
-            --prerelease="$PRERELEASE" \
-            "$RUNNER_TEMP/things3.bash" "$RUNNER_TEMP/things3.zsh" "$RUNNER_TEMP/things3.fish"
-
-      - name: Mint homebrew-tap token
+      - name: Render the Homebrew formula
         if: env.PRERELEASE == 'false'
-        id: tap-token
-        uses: actions/create-github-app-token@v3
-        with:
-          client-id: ${{ vars.MOOND4RK_CI_RELEASE_APP_CLIENT_ID }}
-          private-key: ${{ secrets.MOOND4RK_CI_RELEASE_APP_PRIVATE_KEY }}
-          owner: moonD4rk
-          repositories: homebrew-tap
-
-      # The formula installs the published package with Homebrew's Node; the contents API signs the commit.
-      - name: Update the Homebrew formula
-        if: env.PRERELEASE == 'false'
-        env:
-          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
-          SHA256=$(sha256sum "$RUNNER_TEMP/moond4rk-things3-${VERSION#v}.tgz" | cut -d ' ' -f 1)
-          cat > "$RUNNER_TEMP/things3.rb" <<EOF
+          cat > "$RUNNER_TEMP/things3.rb.in" <<'EOF'
           # typed: strict
           # frozen_string_literal: true
 
           class Things3 < Formula
             desc "MCP server and CLI for Things 3, on a Mac or through Things Cloud"
             homepage "https://github.com/moonD4rk/things3"
-            url "https://registry.npmjs.org/@moond4rk/things3/-/things3-${VERSION#v}.tgz"
-            sha256 "${SHA256}"
+            url "__URL__"
+            sha256 "__SHA256__"
             license "Apache-2.0"
 
             depends_on "node"
@@ -143,8 +128,87 @@ jobs:
             end
           end
           EOF
+
+      # Nothing is published yet: a formula that does not install stops the release here.
+      - name: Install the formula from the packed package
+        if: env.PRERELEASE == 'false'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_ENV_HINTS: "1"
+        run: |
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          brew tap-new --no-git local/release
+          sed -e "s|__URL__|file://$TARBALL|" \
+            -e "s|__SHA256__|$(sha256sum "$TARBALL" | cut -d ' ' -f 1)|" \
+            "$RUNNER_TEMP/things3.rb.in" > "$(brew --repository local/release)/Formula/things3.rb"
+          brew install local/release/things3
+          brew test local/release/things3
+
+      # Each step below skips what an earlier run already did, so a release that failed is run again as it is.
+      # npm requires a dist-tag other than latest for a prerelease.
+      - name: Publish to npm
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$PRERELEASE" = "true" ]; then TAG=next; else TAG=latest; fi
+          if [ "$DRY_RUN" = "true" ]; then
+            npm publish "$TARBALL" --tag "$TAG" --dry-run
+          elif curl -fsS -o /dev/null "https://registry.npmjs.org/$PACKAGE/${VERSION#v}"; then
+            echo "$PACKAGE@${VERSION#v} is already published."
+          else
+            npm publish "$TARBALL" --tag "$TAG"
+          fi
+
+      - name: Tag the release commit
+        if: ${{ !inputs.dry_run && env.TAGGED == '' }}
+        run: |
+          git tag "$VERSION" "$GITHUB_SHA"
+          git push origin "$VERSION"
+
+      - name: Create the GitHub release
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" --clobber \
+              "$RUNNER_TEMP/things3.bash" "$RUNNER_TEMP/things3.zsh" "$RUNNER_TEMP/things3.fish"
+          else
+            gh release create "$VERSION" \
+              --verify-tag \
+              --generate-notes \
+              --prerelease="$PRERELEASE" \
+              "$RUNNER_TEMP/things3.bash" "$RUNNER_TEMP/things3.zsh" "$RUNNER_TEMP/things3.fish"
+          fi
+
+      - name: Mint homebrew-tap token
+        if: ${{ !inputs.dry_run && env.PRERELEASE == 'false' }}
+        id: tap-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.MOOND4RK_CI_RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.MOOND4RK_CI_RELEASE_APP_PRIVATE_KEY }}
+          owner: moonD4rk
+          repositories: homebrew-tap
+
+      # The checksum is of the package npm serves, which an earlier run or a publish by hand may have built.
+      - name: Update the Homebrew formula
+        if: ${{ !inputs.dry_run && env.PRERELEASE == 'false' }}
+        env:
+          GH_TOKEN: ${{ steps.tap-token.outputs.token }}
+        run: |
+          URL="https://registry.npmjs.org/$PACKAGE/-/things3-${VERSION#v}.tgz"
+          curl -fsSL --retry 10 --retry-delay 6 --retry-all-errors -o "$RUNNER_TEMP/published.tgz" "$URL"
+          sed -e "s|__URL__|$URL|" \
+            -e "s|__SHA256__|$(sha256sum "$RUNNER_TEMP/published.tgz" | cut -d ' ' -f 1)|" \
+            "$RUNNER_TEMP/things3.rb.in" > "$RUNNER_TEMP/things3.rb"
           FORMULA=Formula/things3.rb
+          CURRENT=$(gh api "repos/moonD4rk/homebrew-tap/contents/$FORMULA" --jq .sha)
+          if [ "$CURRENT" = "$(git hash-object "$RUNNER_TEMP/things3.rb")" ]; then
+            echo "The formula already names $VERSION."
+            exit 0
+          fi
           gh api --method PUT "repos/moonD4rk/homebrew-tap/contents/$FORMULA" \
             -f message="brew formula update for things3 version $VERSION" \
             -f content="$(base64 -w 0 "$RUNNER_TEMP/things3.rb")" \
-            -f sha="$(gh api "repos/moonD4rk/homebrew-tap/contents/$FORMULA" --jq .sha)"
+            -f sha="$CURRENT"

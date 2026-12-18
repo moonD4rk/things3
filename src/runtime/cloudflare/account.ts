@@ -107,7 +107,6 @@ export class ThingsAccount extends DurableObject {
   }
 }
 
-// A secret the deployer never set arrives as undefined, whatever type the config declares.
 function calendarIn(zone: string | undefined): Calendar | undefined {
   if (!nonEmpty(zone)) return undefined;
   try {

@@ -31,7 +31,7 @@ pnpm things3 today       # the command line; --backend cloud reaches Things Clou
 
 - `src/core/` imports nothing platform-specific, and the linter enforces it: no `node:*`, no `cloudflare:*`, no `process` or `Buffer`. Runtimes inject `SqlDatabase` (synchronous `exec` and `transaction`), `Clock`, `Fetch`, and `Logger`.
 - `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
-- `cloudflare.config.ts` declares the Worker for `cf`: its required secrets and the `ThingsAccount` Durable Object, an export with SQLite storage that the Worker reaches through `ctx.exports`, not an `env` binding. Vite bundles the Worker, so its tsconfig resolves modules as a bundler does. `cf workers types` (run by `typecheck`) writes `Env` and the runtime types to `.cloudflare/types`; `env.d.ts` adds only the optional settings.
+- `cloudflare.config.ts` declares the Worker for `cf`: the `ThingsAccount` Durable Object, an export with SQLite storage that the Worker reaches through `ctx.exports`, not an `env` binding, and no secret. Vite bundles the Worker, so its tsconfig resolves modules as a bundler does. `cf workers types` (run by `typecheck`) writes `Env` and the runtime types to `.cloudflare/types`; `env.d.ts` declares the secrets, every one optional.
 - `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
 - `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
 - `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page.
@@ -55,7 +55,7 @@ Facts that are easy to get wrong:
 - The sources keep version `0.0.0`: the Release workflow writes the release's version into `package.json` and `src/core/version.ts`, and `main.test.ts` checks that the two agree.
 - A deploy can reach the Durable Object minutes after the Worker in front of it: until then the object runs the previous version with its secrets.
 - Durable Object SQL bills every row a statement scans, `COUNT(*)` included, against the free plan's 5 million rows read a day: most views scan `TMTask` once.
-- A secret that `cloudflare.config.ts` declares is typed `string` but arrives undefined when the deployer never set it: check it with `nonEmpty`.
+- `cf` refuses the first deploy of a Worker without every secret its configuration declares, which the Deploy button cannot supply: secrets are declared in `env.d.ts` alone, as optional, and checked with `nonEmpty`.
 - Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
 - Nothing migrates the sync tables: `ensureReplicaSchema` compares each with its `CREATE` statement and empties a replica whose tables differ, so editing one costs every deployment a full download.
 - A modify of a row the replica does not have is recorded, never turned into a create.

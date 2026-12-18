@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## What This Is
 
-**things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
+**things3** is Things 3 for AI agents on any platform, written in TypeScript (RFC 018). A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation it replaces (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) are kept on the `go` branch once `ts`, the integration branch, is merged into `main`.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are in progress: the Worker and its full and read-only bearer tokens are built and measured on the free plan, the npm package `@moond4rk/things3` and its release workflow are built, and the switch to `main` remains. The tool surface review (RFC 025) is a draft.
+Each phase is an RFC: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are built except OAuth, which waits for a client that needs it: the Worker and its full and read-only bearer tokens are measured on the free plan, and the Release workflow publishes the npm package `@moond4rk/things3` and the Homebrew formula. The tool surface review (RFC 025) is a draft.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -79,7 +79,7 @@ Facts that are easy to get wrong:
 
 ## Development Workflow
 
-1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 022 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
+1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 025 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
 2. **Verify** with `pnpm run check` before finishing.
 3. **Sync docs**: `README.md` must match implemented behavior.
 

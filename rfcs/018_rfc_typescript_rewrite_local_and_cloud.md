@@ -107,7 +107,7 @@ On Cloudflare, one named Durable Object instance is the account. It owns the rep
 - `ts` is a long-lived integration branch. TypeScript lives at the repository root from the first commit and the Go sources are removed on that branch; `testdata/` and `rfcs/` stay.
 - Pull requests target `ts`. `main` keeps the Go version and continues to take fixes until the switch.
 - Before the Go sources leave the branch, generators in the Go test suite write the golden files (RFC 020, 022). They are generated once and committed.
-- The switch: cut a final Go release, preserve the Go code on a `go` branch, then merge `ts` into `main` with an ordinary pull request. No force push and no default-branch change are needed.
+- The switch: cut a final Go release, preserve the Go code on a `go` branch, then merge `ts` into `main` with a pull request that is rebased, not squashed: `main` takes only linear history, and each phase keeps its commit. No force push to `main` and no default-branch change are needed.
 - The switch waits until the local backend matches the Go version in full, the MCP server and the CLI alike, because after it there is no Go release line to fall back on.
 - After the switch every release is cut from the TypeScript version. A consequence to state in the final Go release notes: once a TypeScript release is tagged `vX.Y.Z`, `go get github.com/moond4rk/things3@latest` resolves to a commit without Go code, so users of the Go library must pin the last Go version.
 - The Homebrew formula moves to the npm package at the switch (RFC 024 section 5), and the repository name is settled then, not before.

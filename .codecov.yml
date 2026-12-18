@@ -21,7 +21,7 @@ coverage:
 
 # Paths excluded from coverage calculation
 ignore:
-  - "scripts/**/*" # Spike and maintenance scripts, run by hand
+  - "scripts/**/*" # Protocol tooling, the soak, and the bundler, run by hand
   - "testdata/**/*" # Test fixtures
 
 # PR comment configuration - Show detailed coverage information in PRs

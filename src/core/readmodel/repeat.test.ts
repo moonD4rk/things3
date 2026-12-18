@@ -21,52 +21,60 @@ function rule(
 const [sun, mon, , , thu, fri] = [0, 1, 2, 3, 4, 5];
 
 describe("summarizeRepeat", () => {
-  it.each<[string, RepeatRule, string]>([
-    ["daily", rule("day", 1), "every day"],
-    ["every few days", rule("day", 3), "every 3 days"],
-    [
-      "after completion has no anchor",
-      rule("month", 11, { afterCompletion: true, offsets: [{ day: 0 }] }),
-      "every 11 months after completion",
-    ],
-    ["weekly on one day", rule("week", 1, { offsets: [{ weekday: fri }] }), "every week on Fri"],
-    [
-      "weekly on several days",
-      rule("week", 2, { offsets: [{ weekday: mon }, { weekday: thu }] }),
-      "every 2 weeks on Mon, Thu",
-    ],
-    [
-      "monthly days are stored zero-based",
-      rule("month", 1, { offsets: [{ day: 1 }] }),
-      "every month on the 2nd",
-    ],
-    [
-      "monthly on the last day",
-      rule("month", 3, { offsets: [{ day: -1 }] }),
-      "every 3 months on the last day",
-    ],
-    [
-      "monthly on a weekday",
-      rule("month", 1, { offsets: [{ weekday: mon, ordinal: 1 }] }),
-      "every month on the 1st Mon",
-    ],
-    [
-      "monthly on the last weekday",
-      rule("month", 1, { offsets: [{ weekday: fri, ordinal: -1 }] }),
-      "every month on the last Fri",
-    ],
-    [
-      "yearly months are stored zero-based",
-      rule("year", 1, { offsets: [{ month: 2, day: 13 }] }),
-      "every year on Mar 14",
-    ],
-    [
-      "an end date",
-      rule("week", 1, { until: "2027-01-31", offsets: [{ weekday: sun }] }),
-      "every week on Sun, until 2027-01-31",
-    ],
-    ["an unknown unit still says it repeats", rule(undefined, 1), "repeats"],
-  ])("%s", (_name, given, summary) => {
+  it.for<{ name: string; given: RepeatRule; summary: string }>([
+    { name: "daily", given: rule("day", 1), summary: "every day" },
+    { name: "every few days", given: rule("day", 3), summary: "every 3 days" },
+    {
+      name: "after completion has no anchor",
+      given: rule("month", 11, { afterCompletion: true, offsets: [{ day: 0 }] }),
+      summary: "every 11 months after completion",
+    },
+    {
+      name: "weekly on one day",
+      given: rule("week", 1, { offsets: [{ weekday: fri }] }),
+      summary: "every week on Fri",
+    },
+    {
+      name: "weekly on several days",
+      given: rule("week", 2, { offsets: [{ weekday: mon }, { weekday: thu }] }),
+      summary: "every 2 weeks on Mon, Thu",
+    },
+    {
+      name: "monthly days are stored zero-based",
+      given: rule("month", 1, { offsets: [{ day: 1 }] }),
+      summary: "every month on the 2nd",
+    },
+    {
+      name: "monthly on the last day",
+      given: rule("month", 3, { offsets: [{ day: -1 }] }),
+      summary: "every 3 months on the last day",
+    },
+    {
+      name: "monthly on a weekday",
+      given: rule("month", 1, { offsets: [{ weekday: mon, ordinal: 1 }] }),
+      summary: "every month on the 1st Mon",
+    },
+    {
+      name: "monthly on the last weekday",
+      given: rule("month", 1, { offsets: [{ weekday: fri, ordinal: -1 }] }),
+      summary: "every month on the last Fri",
+    },
+    {
+      name: "yearly months are stored zero-based",
+      given: rule("year", 1, { offsets: [{ month: 2, day: 13 }] }),
+      summary: "every year on Mar 14",
+    },
+    {
+      name: "an end date",
+      given: rule("week", 1, { until: "2027-01-31", offsets: [{ weekday: sun }] }),
+      summary: "every week on Sun, until 2027-01-31",
+    },
+    {
+      name: "an unknown unit still says it repeats",
+      given: rule(undefined, 1),
+      summary: "repeats",
+    },
+  ])("$name", ({ given, summary }) => {
     expect(summarizeRepeat(given)).toBe(summary);
   });
 
@@ -175,14 +183,17 @@ describe("decodeRepeatRule", () => {
     );
   });
 
-  it.each([
-    ["empty", ""],
-    ["binary", new Uint8Array([0x00, 0xff, 0x10])],
-    ["truncated", `${plistHeader}<dict><key>fu</key><integer>16`],
-    ["not a dictionary", `${plistHeader}<array><integer>1</integer></array></plist>`],
-    ["a non-numeric unit", rulePlist("<key>fu</key><integer>weekly</integer>")],
-    ["no rule", null],
-  ])("refuses %s", (_name, stored) => {
+  it.for([
+    { name: "empty", stored: "" },
+    { name: "binary", stored: new Uint8Array([0x00, 0xff, 0x10]) },
+    { name: "truncated", stored: `${plistHeader}<dict><key>fu</key><integer>16` },
+    {
+      name: "not a dictionary",
+      stored: `${plistHeader}<array><integer>1</integer></array></plist>`,
+    },
+    { name: "a non-numeric unit", stored: rulePlist("<key>fu</key><integer>weekly</integer>") },
+    { name: "no rule", stored: null },
+  ])("refuses $name", ({ stored }) => {
     expect(decodeRepeatRule(stored)).toBeUndefined();
   });
 });

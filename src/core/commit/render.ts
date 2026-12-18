@@ -1,17 +1,11 @@
 import {
-  characters,
-  checklistItemWithNewline,
+  checkChecklistSize,
+  checkNotes,
+  checkOneLine,
+  checkReminderDay,
+  checkReminderWhen,
+  checkTitle,
   InputError,
-  maxChecklistItems,
-  maxNotesLength,
-  maxTitleLength,
-  notesTooLong,
-  reminderNeedsDate,
-  reminderNeedsScheduledDay,
-  statusCode,
-  titleTooLong,
-  titleWithNewline,
-  tooManyChecklistItems,
 } from "../change/change.ts";
 import type {
   Destination,
@@ -19,28 +13,20 @@ import type {
   NewProject,
   NewTodo,
   Schedule,
-  Status,
   TimeOfDay,
   When,
 } from "../change/change.ts";
 import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import type { CalendarDay } from "../readmodel/calendar.ts";
-import {
-  projectType,
-  startAnytime,
-  startInbox,
-  startSomeday,
-  todoType,
-} from "../readmodel/model.ts";
-import type { Item } from "../readmodel/model.ts";
-import { goQuote } from "../quote.ts";
+import { startCodes, statusCodes, typeCodes } from "../readmodel/codes.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import { indexStep } from "./facts.ts";
 import type { Place, ReplicaFacts } from "./facts.ts";
 import {
   modifyTask,
-  newChecklistItem,
-  newTask,
-  removeChecklistItem,
+  createChecklistItem,
+  createTask,
+  deleteChecklistItem,
   todayReference,
   wireDay,
   wireNote,
@@ -48,16 +34,16 @@ import {
 } from "./shapes.ts";
 import type { TaskPatch } from "./shapes.ts";
 
-/** RenderContext is what rendering a change needs besides the change: the replica, the time, and identifiers. */
+/** What rendering a change needs besides the change: the replica, the time, and identifiers. */
 export interface RenderContext {
   readonly facts: ReplicaFacts;
-  /** now is the wire time of the write, in fractional seconds. */
+  /** The wire time of the write, in fractional seconds. */
   readonly now: number;
   readonly today: CalendarDay;
-  readonly newId: () => string;
+  readonly createIdentifier: () => string;
 }
 
-/** Plan is one commit ready to send, and the item the tool reports once it has landed. */
+/** One commit ready to send, and the item the tool reports once it has landed. */
 export interface Plan {
   readonly body: CommitBody;
   readonly item: string;
@@ -69,9 +55,9 @@ interface Start {
   readonly evening: boolean;
 }
 
-/** renderAddTodo renders a new to-do, and its checklist, as one commit. */
+/** Renders a new to-do, and its checklist, as one commit. */
 export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
-  checkTitle(todo.title);
+  checkTitleLine(todo.title);
   if (todo.notes !== undefined) checkNotes(todo.notes);
   if (todo.checklist !== undefined) checkChecklist(todo.checklist, true);
   const when = reminderWhen(todo.when, todo.reminder, context.today);
@@ -79,13 +65,17 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   const place = placeOf(todo);
   const start =
     when === undefined
-      ? { start: place === undefined ? startInbox : startAnytime, startDay: null, evening: false }
+      ? {
+          start: place === undefined ? startCodes.inbox : startCodes.anytime,
+          startDay: null,
+          evening: false,
+        }
       : startOf(when, context.today);
   const body = new CommitBuilder();
   const id = body.add(
-    context.newId(),
-    newTask({
-      type: todoType,
+    context.createIdentifier(),
+    createTask({
+      type: typeCodes.todo,
       title: todo.title,
       notes: todo.notes ?? "",
       ...start,
@@ -101,29 +91,29 @@ export function renderAddTodo(context: RenderContext, todo: NewTodo): Plan {
   );
   for (const [position, title] of (todo.checklist ?? []).entries()) {
     body.add(
-      context.newId(),
-      newChecklistItem({ title, task: id, index: position * indexStep, now: context.now }),
+      context.createIdentifier(),
+      createChecklistItem({ title, task: id, index: position * indexStep, now: context.now }),
     );
   }
   return { body: body.build(), item: id };
 }
 
-/** renderAddProject renders a new project, and its initial to-dos, as one commit. */
+/** Renders a new project, and its initial to-dos, as one commit. */
 export function renderAddProject(context: RenderContext, project: NewProject): Plan {
-  checkTitle(project.title);
+  checkTitleLine(project.title);
   if (project.notes !== undefined) checkNotes(project.notes);
-  for (const title of project.todos ?? []) checkTitle(title);
+  for (const title of project.todos ?? []) checkTitleLine(title);
   const when = reminderWhen(project.when, project.reminder, context.today);
   const tags = project.tags === undefined ? [] : context.facts.tagIds(project.tags);
   const body = new CommitBuilder();
   const id = body.add(
-    context.newId(),
-    newTask({
-      type: projectType,
+    context.createIdentifier(),
+    createTask({
+      type: typeCodes.project,
       title: project.title,
       notes: project.notes ?? "",
       ...(when === undefined
-        ? { start: startAnytime, startDay: null, evening: false }
+        ? { start: startCodes.anytime, startDay: null, evening: false }
         : startOf(when, context.today)),
       deadline: dayOrNull(project.deadline),
       reminder: project.reminder === undefined ? null : wireTime(project.reminder),
@@ -135,12 +125,12 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
   );
   for (const [position, title] of (project.todos ?? []).entries()) {
     body.add(
-      context.newId(),
-      newTask({
-        type: todoType,
+      context.createIdentifier(),
+      createTask({
+        type: typeCodes.todo,
         title,
         notes: "",
-        start: startAnytime,
+        start: startCodes.anytime,
         startDay: null,
         evening: false,
         deadline: null,
@@ -156,7 +146,7 @@ export function renderAddProject(context: RenderContext, project: NewProject): P
 }
 
 /**
- * renderComplete renders a status change. A project closes only once its to-dos are closed, as the URL scheme
+ * Renders a status change. A project closes only once its to-dos are closed, as the URL scheme
  * requires; its open headings are archived with it, as the app does.
  */
 export function renderComplete(context: RenderContext, item: Item, status: Status): Plan {
@@ -166,20 +156,21 @@ export function renderComplete(context: RenderContext, item: Item, status: Statu
   if (item.type === "project" && closing) {
     if (context.facts.openTodos(item.uuid) > 0) {
       throw new InputError(
-        `${goQuote(item.title)} still has open to-dos; complete or cancel them before closing the project`,
+        `${JSON.stringify(item.title)} still has open to-dos; complete or cancel them before closing the project`,
       );
     }
     for (const heading of context.facts.openHeadings(item.uuid)) {
-      body.add(heading, modifyTask({ ss: statusCode("completed"), sp: stopped }, context.now));
+      body.add(heading, modifyTask({ ss: statusCodes.completed, sp: stopped }, context.now));
     }
   }
-  body.add(item.uuid, modifyTask({ ss: statusCode(status), sp: stopped }, context.now));
+  body.add(item.uuid, modifyTask({ ss: statusCodes[status], sp: stopped }, context.now));
   return { body: body.build(), item: item.uuid };
 }
 
-/** renderSchedule renders a schedule: the start bucket, day, and evening flag, and the reminder or its absence. */
+/** Renders a schedule: the start bucket, day, and evening flag, and the reminder or its absence. */
 export function renderSchedule(context: RenderContext, item: Item, schedule: Schedule): Plan {
-  const start = startOf(checkReminderDay(schedule.when, schedule.reminder), context.today);
+  checkReminderWhen(schedule.when, schedule.reminder);
+  const start = startOf(schedule.when, context.today);
   return modifying(context, item, {
     st: start.start,
     sr: start.startDay,
@@ -189,7 +180,7 @@ export function renderSchedule(context: RenderContext, item: Item, schedule: Sch
   });
 }
 
-/** renderMove renders a move. A to-do leaves its old place entirely, and one that leaves the Inbox starts Anytime. */
+/** Renders a move. A to-do leaves its old place entirely, and one that leaves the Inbox starts Anytime. */
 export function renderMove(context: RenderContext, item: Item, destination: Destination): Plan {
   const { facts } = context;
   if (item.type === "project") {
@@ -198,7 +189,7 @@ export function renderMove(context: RenderContext, item: Item, destination: Dest
       ix: facts.projectIndex(destination.uuid),
     });
   }
-  const triage = item.start === startInbox ? { st: startAnytime } : {};
+  const triage = item.start === "inbox" ? { st: startCodes.anytime } : {};
   const ix = facts.todoIndex({ kind: destination.kind, uuid: destination.uuid });
   return modifying(
     context,
@@ -210,15 +201,13 @@ export function renderMove(context: RenderContext, item: Item, destination: Dest
 }
 
 /**
- * renderEdit renders an edit. Notes go as the whole resulting text; tags as the whole resulting set of
+ * Renders an edit. Notes go as the whole resulting text; tags as the whole resulting set of
  * identifiers; a checklist replacement deletes the old lines and creates the new ones in the same commit.
  */
 export function renderEdit(context: RenderContext, item: Item, edit: Edit): Plan {
-  if (edit.title !== undefined) checkTitle(edit.title);
+  if (edit.title !== undefined) checkTitleLine(edit.title);
   if (edit.notes !== undefined) checkNotes(edit.notes);
-  if (edit.reminder !== undefined && item.startDate === undefined) {
-    throw new InputError(reminderNeedsScheduledDay);
-  }
+  if (edit.reminder !== undefined) checkReminderDay(item);
   const notes = editedNotes(item.notes, edit);
   const deadlineChanged = edit.clearDeadline === true || edit.deadline !== undefined;
   const deadline = edit.clearDeadline === true ? null : dayOrNull(edit.deadline);
@@ -282,7 +271,7 @@ function editChecklist(
   const replacing = replacement.length > 0 || edit.clearChecklist === true;
   if (!replacing && prepend.length === 0 && append.length === 0) return;
   const existing = context.facts.checklist(task);
-  if (replacing) for (const line of existing) body.add(line.uuid, removeChecklistItem());
+  if (replacing) for (const line of existing) body.add(line.uuid, deleteChecklistItem());
   const kept = replacing ? [] : existing;
   const first = kept[0];
   const last = kept.at(-1);
@@ -303,7 +292,7 @@ function editChecklist(
           })),
         ];
   for (const line of lines) {
-    body.add(context.newId(), newChecklistItem({ ...line, task, now: context.now }));
+    body.add(context.createIdentifier(), createChecklistItem({ ...line, task, now: context.now }));
   }
 }
 
@@ -320,25 +309,20 @@ function reminderWhen(
   today: CalendarDay,
 ): When | undefined {
   if (reminder === undefined) return when;
-  return checkReminderDay(when ?? { kind: "day", day: today }, reminder);
-}
-
-function checkReminderDay(when: When, reminder: TimeOfDay | undefined): When {
-  if (reminder !== undefined && (when.kind === "anytime" || when.kind === "someday")) {
-    throw new InputError(reminderNeedsDate);
-  }
-  return when;
+  const day = when ?? { kind: "day", day: today };
+  checkReminderWhen(day, reminder);
+  return day;
 }
 
 // A later day waits in Someday until it comes, as the app files it; today or an earlier day is in Today.
 function startOf(when: When, today: CalendarDay): Start {
-  if (when.kind === "anytime") return { start: startAnytime, startDay: null, evening: false };
-  if (when.kind === "someday") return { start: startSomeday, startDay: null, evening: false };
+  if (when.kind === "anytime") return { start: startCodes.anytime, startDay: null, evening: false };
+  if (when.kind === "someday") return { start: startCodes.someday, startDay: null, evening: false };
   if (when.kind === "evening") {
-    return { start: startAnytime, startDay: wireDay(today), evening: true };
+    return { start: startCodes.anytime, startDay: wireDay(today), evening: true };
   }
   return {
-    start: when.day > today ? startSomeday : startAnytime,
+    start: when.day > today ? startCodes.someday : startCodes.anytime,
     startDay: wireDay(when.day),
     evening: false,
   };
@@ -348,18 +332,14 @@ function dayOrNull(day: CalendarDay | undefined): number | null {
   return day === undefined ? null : wireDay(day);
 }
 
-function checkTitle(title: string): void {
-  if (characters(title) > maxTitleLength) throw new InputError(titleTooLong);
-  if (/[\r\n]/u.test(title)) throw new InputError(titleWithNewline);
-}
-
-function checkNotes(notes: string): void {
-  if (characters(notes) > maxNotesLength) throw new InputError(notesTooLong);
+function checkTitleLine(title: string): void {
+  checkTitle(title);
+  checkOneLine([title], "title");
 }
 
 function checkChecklist(items: readonly string[], limited: boolean): void {
-  if (limited && items.length > maxChecklistItems) throw new InputError(tooManyChecklistItems);
-  if (items.some((item) => /[\r\n]/u.test(item))) throw new InputError(checklistItemWithNewline);
+  if (limited) checkChecklistSize(items);
+  checkOneLine(items, "checklist item");
 }
 
 // A commit body is a map, so a second change to one identifier would silently replace the first.
@@ -368,7 +348,7 @@ class CommitBuilder {
 
   add(id: string, change: WireChange): string {
     if (Object.hasOwn(this.#changes, id)) {
-      throw new Error(`things3: a commit may change ${id} only once`);
+      throw new Error(`a commit may change ${id} only once`);
     }
     this.#changes[id] = change;
     return id;

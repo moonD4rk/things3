@@ -1,19 +1,16 @@
-import type { Command, Flag } from "./parse.ts";
+import { flagList } from "./parse.ts";
+import type { Command, Flags, NamedFlag } from "./parse.ts";
 
-/** Shell is a shell completion can be generated for. */
+/** A shell that completion scripts can be generated for. */
 export type Shell = "bash" | "zsh" | "fish";
 
-/** shells are the shells completion supports. */
+/** The shells completion supports. */
 export const shells: readonly Shell[] = ["bash", "zsh", "fish"];
 
-/** completionScript generates a completion script for the commands and flags of root. */
-export function completionScript<Call>(
-  shell: Shell,
-  root: Command<Call>,
-  globals: readonly Flag[],
-): string {
-  if (shell === "fish") return fish(root, globals);
-  const script = bash(root, globals);
+/** Generates a completion script for the commands and flags of root. */
+export function completionScript<Call>(shell: Shell, root: Command<Call>, globals: Flags): string {
+  if (shell === "fish") return fish(root, flagList(globals));
+  const script = bash(root, flagList(globals));
   return shell === "bash"
     ? script
     : `#compdef things3\nautoload -U +X bashcompinit && bashcompinit\n${script}`;
@@ -35,13 +32,13 @@ function entries<Call>(root: Command<Call>): Entry<Call>[] {
   return found;
 }
 
-function flagWords(flags: readonly Flag[]): string {
+function flagWords(flags: readonly NamedFlag[]): string {
   return flags
     .flatMap((flag) => [`--${flag.name}`, ...(flag.short === undefined ? [] : [`-${flag.short}`])])
     .join(" ");
 }
 
-function valueCase(flag: Flag): string | undefined {
+function valueCase(flag: NamedFlag): string | undefined {
   const words = flagWords([flag]).replaceAll(" ", "|");
   if (flag.completes === "path") {
     return `    ${words}) type compopt >/dev/null 2>&1 && compopt -o filenames 2>/dev/null; COMPREPLY=($(compgen -f -- "$cur")); return ;;`;
@@ -52,22 +49,25 @@ function valueCase(flag: Flag): string | undefined {
   return undefined;
 }
 
-function bash<Call>(root: Command<Call>, globals: readonly Flag[]): string {
+function bash<Call>(root: Command<Call>, globals: readonly NamedFlag[]): string {
   const all = entries(root);
-  const flags = [...globals, ...all.flatMap((entry) => entry.command.flags ?? [])];
+  const flags = [...globals, ...all.flatMap((entry) => flagList(entry.command.flags))];
   const valued = [
     ...new Set(flagWords(flags.filter((flag) => flag.kind !== "boolean")).split(" ")),
   ];
-  const named = new Map<string, Flag>();
+  const named = new Map<string, NamedFlag>();
   for (const flag of flags) if (!named.has(flag.name)) named.set(flag.name, flag);
   const values = [...named.values()].flatMap((flag) => valueCase(flag) ?? []);
   const steps = all.map((entry) => {
     const parent = entry.path.includes(" ") ? entry.path.slice(0, entry.path.lastIndexOf(" ")) : "";
     return `      "${parent}:0:${entry.command.name}") path="${entry.path}"; args=0; continue ;;`;
   });
-  const flagCases = all.map(
-    (entry) => `    "${entry.path}") words="${flagWords(entry.command.flags ?? [])}" ;;`,
-  );
+  const flagCases = [
+    `    "") words="${flagWords(flagList(root.flags))}" ;;`,
+    ...all.map(
+      (entry) => `    "${entry.path}") words="${flagWords(flagList(entry.command.flags))}" ;;`,
+    ),
+  ];
   const children = (command: Command<Call> | undefined): string =>
     (command?.subcommands ?? []).map((sub) => sub.name).join(" ");
   const nested = all
@@ -125,7 +125,7 @@ function quoted(text: string): string {
   return `'${text.replaceAll("\\", "\\\\").replaceAll("'", "\\'")}'`;
 }
 
-function fishFlag(flag: Flag, condition: string): string {
+function fishFlag(flag: NamedFlag, condition: string): string {
   const short = flag.short === undefined ? "" : ` -s ${flag.short}`;
   let value = "";
   if (flag.completes === "path") value = " -r -F";
@@ -134,7 +134,7 @@ function fishFlag(flag: Flag, condition: string): string {
   return `complete -c things3${condition} -l ${flag.name}${short}${value} -d ${quoted(flag.usage)}`;
 }
 
-function fish<Call>(root: Command<Call>, globals: readonly Flag[]): string {
+function fish<Call>(root: Command<Call>, globals: readonly NamedFlag[]): string {
   const lines = ["# fish completion for things3", "complete -c things3 -f"];
   for (const command of root.subcommands ?? []) {
     lines.push(
@@ -146,16 +146,17 @@ function fish<Call>(root: Command<Call>, globals: readonly Flag[]): string {
       subs.length === 0
         ? inside
         : `${inside}; and not __fish_seen_subcommand_from ${subs.map((sub) => sub.name).join(" ")}`;
-    for (const flag of command.flags ?? []) lines.push(fishFlag(flag, ` -n ${quoted(own)}`));
+    for (const flag of flagList(command.flags)) lines.push(fishFlag(flag, ` -n ${quoted(own)}`));
     for (const sub of subs) {
       lines.push(`complete -c things3 -n ${quoted(own)} -a ${sub.name} -d ${quoted(sub.summary)}`);
       const nested = ` -n ${quoted(`${inside}; and __fish_seen_subcommand_from ${sub.name}`)}`;
-      for (const flag of sub.flags ?? []) lines.push(fishFlag(flag, nested));
+      for (const flag of flagList(sub.flags)) lines.push(fishFlag(flag, nested));
     }
   }
   lines.push(
     `complete -c things3 -n ${quoted("__fish_seen_subcommand_from completion")} -a 'bash zsh fish'`,
   );
+  for (const flag of flagList(root.flags)) lines.push(fishFlag(flag, " -n __fish_use_subcommand"));
   for (const flag of globals) lines.push(fishFlag(flag, ""));
   return `${lines.join("\n")}\n`;
 }

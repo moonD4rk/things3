@@ -1,4 +1,6 @@
-/** PlistValue is a decoded property list value. Dates and data stay as their text. */
+import { unescapeXml } from "./xml.ts";
+
+/** A decoded property list value. Dates and data stay as their text. */
 export type PlistValue =
   | string
   | number
@@ -16,7 +18,7 @@ const tagPattern =
   /\s*(?:(?:<\?[^]*?\?>|<!--[^]*?-->|<!DOCTYPE[^>]*>)\s*)*<(\/?)([A-Za-z]+)[^>]*?(\/?)>/uy;
 const scalars = new Set(["string", "integer", "real", "date", "data"]);
 
-/** parsePlist decodes an XML property list, as the Things app stores a repeat rule, or returns undefined. */
+/** Decodes an XML property list, as the Things app stores a repeat rule, or returns undefined. */
 export function parsePlist(xml: string): PlistValue | undefined {
   try {
     const reader = new PlistReader(xml);
@@ -95,20 +97,4 @@ class PlistReader {
     const tag = this.tag();
     if (!tag.closing || tag.name !== name) throw new Error(`expected </${name}>`);
   }
-}
-
-const entities: Readonly<Record<string, string>> = {
-  lt: "<",
-  gt: ">",
-  amp: "&",
-  quot: '"',
-  apos: "'",
-};
-
-function unescapeXml(text: string): string {
-  return text.replaceAll(/&(#x[0-9a-fA-F]+|#\d+|[a-z]+);/gu, (whole, entity: string) => {
-    if (entity.startsWith("#x")) return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
-    if (entity.startsWith("#")) return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
-    return entities[entity] ?? whole;
-  });
 }

@@ -1,9 +1,8 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { fixtureCopy, fixturePath } from "../../runtime/node/fixture.ts";
-import type { FixtureCopy } from "../../runtime/node/fixture.ts";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { addDays, Calendar } from "./calendar.ts";
-import { stoppedAt, statusOpen } from "./model.ts";
+import { stoppedAt } from "./model.ts";
 import type { Item } from "./model.ts";
 import { ReadModel } from "./store.ts";
 import {
@@ -19,7 +18,7 @@ import {
   viewNames,
 } from "./views.ts";
 
-// Fixture rows behind the view tests, as the Go suite names them; every expectation holds at fixtureNow.
+// Fixture rows behind the view tests; every expectation holds at fixtureNow.
 const uuid = {
   todoInbox: "DfYoiXcNLQssk9DkSoJV3Y",
   todoInboxChecklist: "3Eva4XFof6zWb9iSfYy4ej",
@@ -49,23 +48,23 @@ const uuid = {
   projectCanceled: "SkLdfSe1MXR5vMV1gMYkHE",
   projectCompleted: "CmpltdProjTestFixture01",
   projectTrashed: "Tc7DABDNNMZvV4ZGB8tLDh",
-} as const;
+};
 
 const fixtureNow = Date.parse("2025-04-01T12:00:00-04:00");
 const calendar = new Calendar("America/New_York");
-const copies: FixtureCopy[] = [];
-
 function fixture(now = fixtureNow): ReadModel {
-  return new ReadModel(
-    new NodeSqlDatabase(fixturePath, { readOnly: true }),
-    { now: () => now },
-    calendar,
-  );
+  const db = new NodeSqlDatabase(fixturePath, { readOnly: true });
+  onTestFinished(() => {
+    db.close();
+  });
+  return new ReadModel(db, { now: () => now }, calendar);
 }
 
 function mutated(...statements: string[]): ReadModel {
   const copy = fixtureCopy(...statements);
-  copies.push(copy);
+  onTestFinished(() => {
+    copy[Symbol.dispose]();
+  });
   return new ReadModel(copy.db, { now: () => fixtureNow }, calendar);
 }
 
@@ -78,10 +77,6 @@ function find(items: readonly Item[], target: string): Item {
   if (item === undefined) throw new Error(`${target} is not in the view`);
   return item;
 }
-
-afterEach(() => {
-  for (const copy of copies.splice(0)) copy.remove();
-});
 
 describe("RFC 016 views", () => {
   it("Inbox: open todos in the Inbox bucket", () => {
@@ -104,7 +99,7 @@ describe("RFC 016 views", () => {
     expect(uuids(items)).not.toContain(uuid.todoOverdueNotToday);
     expect(uuids(items)).not.toContain(uuid.todoScheduled);
     expect(find(items, uuid.projectInToday).type).toBe("project");
-    expect(items.every((item) => item.status === statusOpen)).toBe(true);
+    expect(items.every((item) => item.status === "incomplete")).toBe(true);
   });
 
   it("Today: a day that arrives brings its items in, as the app moves them on its next run", () => {
@@ -188,7 +183,8 @@ describe("RFC 016 views", () => {
   it("Anytime: sidebar order keeps each container together, with loose todos first", () => {
     const containers: string[] = [];
     for (const item of anytime(fixture())) {
-      const container = item.type === "todo" ? `${item.areaTitle}/${item.projectTitle}` : "";
+      const container =
+        item.type === "todo" ? `${item.area?.title ?? ""}/${item.project?.title ?? ""}` : "";
       if (containers.at(-1) !== container) containers.push(container);
     }
     expect(new Set(containers).size).toBe(containers.length);
@@ -257,7 +253,7 @@ describe("RFC 016 views", () => {
     expect(changes).toEqual(changes.toSorted((a, b) => b - a));
   });
 
-  // RFC 016 days: a window wider than the calendar is no window at all, as Go's clamp made it.
+  // RFC 016 days: a window wider than the calendar is no window at all.
   it("Upcoming, Deadlines, Logbook: a window past the last day keeps every item", () => {
     const model = fixture();
     expect(view(model, "upcoming", 99_999_999)).toEqual(view(model, "upcoming"));

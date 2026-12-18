@@ -18,7 +18,7 @@ import { syncReplica } from "../src/core/sync/sync.ts";
 import { stderrLogger } from "../src/runtime/node/logger.ts";
 import { NodeSqlDatabase } from "../src/runtime/node/sqlite.ts";
 
-const usage = `usage: node scripts/spike.ts <command> [arguments]
+const usage = `usage: node scripts/protocol.ts <command> [arguments]
 
   sync <replica> [--pages N] [--latency N]
       Pull the account's history into a replica with GET requests only, then time N no-change syncs.
@@ -52,53 +52,49 @@ function print(value: unknown): void {
 }
 
 async function sync(path: string, maxPages: number, latencyRuns: number): Promise<void> {
-  const db = new NodeSqlDatabase(path);
-  try {
-    const client = cloudClient();
-    const deps = { db, client, credentials, clock: systemClock, logger: stderrLogger };
-    const totals = { calls: 0, pagesFetched: 0, pagesFolded: 0, commits: 0, bytes: 0, issues: 0 };
-    const started = performance.now();
-    const cpu = process.cpuUsage();
-    for (;;) {
-      const report = await syncReplica(deps, { maxPages });
-      totals.calls += 1;
-      totals.pagesFetched += report.pagesFetched;
-      totals.pagesFolded += report.pagesFolded;
-      totals.commits += report.commits;
-      totals.bytes += report.bytes;
-      totals.issues += report.issues;
-      stderrLogger.info("sync step", { nextIndex: report.nextIndex, headIndex: report.headIndex });
-      if (report.done) break;
-    }
-    const used = process.cpuUsage(cpu);
-    const wallMs = performance.now() - started;
-    const latencies: number[] = [];
-    for (let run = 0; run < latencyRuns; run += 1) {
-      const begin = performance.now();
-      await syncReplica(deps);
-      latencies.push(Math.round(performance.now() - begin));
-    }
-    latencies.sort((a, b) => a - b);
-    const rawBytes = db.exec("SELECT COALESCE(SUM(LENGTH(text)), 0) AS bytes FROM raw_pages")[0]?.[
-      "bytes"
-    ];
-    const issues = db.exec(
-      "SELECT problem, COUNT(*) AS count FROM sync_issues GROUP BY problem ORDER BY count DESC",
-    );
-    print({
-      ...totals,
-      wallMs: Math.round(wallMs),
-      cpuMs: Math.round((used.user + used.system) / 1000),
-      rowsWritten: db.rowsWritten,
-      rawPageBytes: rawBytes,
-      replicaFileBytes: statSync(path).size,
-      rows: Object.fromEntries(appTables.map((table) => [table, count(db, table)])),
-      issueKinds: issues,
-      noChangeSyncMs: latencies,
-    });
-  } finally {
-    db.close();
+  using db = new NodeSqlDatabase(path);
+  const client = cloudClient();
+  const deps = { db, client, credentials, clock: systemClock, logger: stderrLogger };
+  const totals = { calls: 0, pagesFetched: 0, pagesFolded: 0, commits: 0, bytes: 0, issues: 0 };
+  const started = performance.now();
+  const cpu = process.cpuUsage();
+  for (;;) {
+    const report = await syncReplica(deps, { maxPages });
+    totals.calls += 1;
+    totals.pagesFetched += report.pagesFetched;
+    totals.pagesFolded += report.pagesFolded;
+    totals.commits += report.commits;
+    totals.bytes += report.bytes;
+    totals.issues += report.issues;
+    stderrLogger.info("sync step", { nextIndex: report.nextIndex, headIndex: report.headIndex });
+    if (report.done) break;
   }
+  const used = process.cpuUsage(cpu);
+  const wallMs = performance.now() - started;
+  const latencies: number[] = [];
+  for (let run = 0; run < latencyRuns; run += 1) {
+    const begin = performance.now();
+    await syncReplica(deps);
+    latencies.push(Math.round(performance.now() - begin));
+  }
+  latencies.sort((a, b) => a - b);
+  const rawBytes = db.exec("SELECT COALESCE(SUM(LENGTH(text)), 0) AS bytes FROM raw_pages")[0]?.[
+    "bytes"
+  ];
+  const issues = db.exec(
+    "SELECT problem, COUNT(*) AS count FROM sync_issues GROUP BY problem ORDER BY count DESC",
+  );
+  print({
+    ...totals,
+    wallMs: Math.round(wallMs),
+    cpuMs: Math.round((used.user + used.system) / 1000),
+    rowsWritten: db.rowsWritten,
+    rawPageBytes: rawBytes,
+    replicaFileBytes: statSync(path).size,
+    rows: Object.fromEntries(appTables.map((table) => [table, count(db, table)])),
+    issueKinds: issues,
+    noChangeSyncMs: latencies,
+  });
 }
 
 function count(db: NodeSqlDatabase, table: string): SqlValue {
@@ -143,56 +139,52 @@ interface KindTally {
   readonly keys: Map<string, Map<string, number>>;
 }
 
-function newKindTally(): KindTally {
+function emptyTally(): KindTally {
   return { operations: new Map(), keys: new Map() };
 }
 
 function histogram(path: string): void {
-  const db = new NodeSqlDatabase(path, { readOnly: true });
-  try {
-    const kinds = new Map<string, KindTally>();
-    const identifiers = { canonical: 0, other: 0 };
-    let commits = 0;
-    let items = 0;
-    for (const { commit } of storedCommits(db)) {
-      commits += 1;
-      for (const [id, item] of commit) {
-        items += 1;
-        if (isCanonicalIdentifier(id)) identifiers.canonical += 1;
-        else identifiers.other += 1;
-        const kind = kinds.get(item.kind) ?? newKindTally();
-        kinds.set(item.kind, kind);
-        kind.operations.set(item.operation, (kind.operations.get(item.operation) ?? 0) + 1);
-        for (const [key, value] of Object.entries(item.properties)) {
-          const types = kind.keys.get(key) ?? new Map<string, number>();
-          kind.keys.set(key, types);
-          const type = valueType(value);
-          types.set(type, (types.get(type) ?? 0) + 1);
-        }
+  using db = new NodeSqlDatabase(path, { readOnly: true });
+  const kinds = new Map<string, KindTally>();
+  const identifiers = { canonical: 0, other: 0 };
+  let commits = 0;
+  let items = 0;
+  for (const { commit } of storedCommits(db)) {
+    commits += 1;
+    for (const [id, item] of commit) {
+      items += 1;
+      if (isCanonicalIdentifier(id)) identifiers.canonical += 1;
+      else identifiers.other += 1;
+      const kind = kinds.get(item.kind) ?? emptyTally();
+      kinds.set(item.kind, kind);
+      kind.operations.set(item.operation, (kind.operations.get(item.operation) ?? 0) + 1);
+      for (const [key, value] of Object.entries(item.properties)) {
+        const types = kind.keys.get(key) ?? new Map<string, number>();
+        kind.keys.set(key, types);
+        const type = valueType(value);
+        types.set(type, (types.get(type) ?? 0) + 1);
       }
     }
-    print({
-      commits,
-      items,
-      identifiers,
-      kinds: Object.fromEntries(
-        [...kinds].map(([kind, entry]) => [
-          kind,
-          {
-            operations: Object.fromEntries(entry.operations),
-            keys: Object.fromEntries(
-              [...entry.keys].map(([key, types]) => [
-                key,
-                `${keyStatus(entityName(kind), key)}: ${[...types].map(([type, n]) => `${type} x${n}`).join(", ")}`,
-              ]),
-            ),
-          },
-        ]),
-      ),
-    });
-  } finally {
-    db.close();
   }
+  print({
+    commits,
+    items,
+    identifiers,
+    kinds: Object.fromEntries(
+      [...kinds].map(([kind, entry]) => [
+        kind,
+        {
+          operations: Object.fromEntries(entry.operations),
+          keys: Object.fromEntries(
+            [...entry.keys].map(([key, types]) => [
+              key,
+              `${keyStatus(entityName(kind), key)}: ${[...types].map(([type, n]) => `${type} x${n}`).join(", ")}`,
+            ]),
+          ),
+        },
+      ]),
+    ),
+  });
 }
 
 const structuredColumns = new Set(["rt1_recurrenceRule", "repeater"]);
@@ -247,70 +239,65 @@ function describeRows(rows: Map<string, SqlRow>, ids: string[]): unknown[] {
 }
 
 function compare(replicaPath: string, appPath: string, showText: boolean): void {
-  const replica = new NodeSqlDatabase(replicaPath, { readOnly: true });
-  const app = new NodeSqlDatabase(appPath, { readOnly: true });
-  try {
-    const result: Record<string, unknown> = {};
-    for (const table of appTables) {
-      const columns = replica
-        .exec(`SELECT name FROM pragma_table_xinfo('${table}')`)
-        .map((row) => String(row["name"]));
-      if (!columns.includes("uuid")) {
-        const pairs = (db: NodeSqlDatabase): Set<string> =>
-          new Set(
-            db.exec(`SELECT ${columns.join(", ")} FROM ${table}`).map((row) => JSON.stringify(row)),
-          );
-        const ours = pairs(replica);
-        const theirs = pairs(app);
-        result[table] = {
-          rows: ours.size,
-          onlyInReplica: [...ours].filter((pair) => !theirs.has(pair)),
-          onlyInApp: [...theirs].filter((pair) => !ours.has(pair)),
-        };
-        continue;
-      }
-      const select = `SELECT ${columns.map((column) => `"${column}"`).join(", ")} FROM ${table}`;
-      const ours = byId(replica.exec(select));
-      const theirs = byId(app.exec(select));
-      const differences = new Map<string, { count: number; examples: unknown[] }>();
-      for (const [id, row] of ours) {
-        const other = theirs.get(id);
-        if (other === undefined) continue;
-        for (const column of columns) {
-          const mine = row[column] ?? null;
-          const real = other[column] ?? null;
-          if (same(column, mine, real)) continue;
-          const entry = differences.get(column) ?? { count: 0, examples: [] };
-          differences.set(column, entry);
-          entry.count += 1;
-          if (entry.examples.length < 4) {
-            entry.examples.push({
-              uuid: id,
-              replica: shown(column, mine, showText),
-              app: shown(column, real, showText),
-            });
-          }
-        }
-      }
+  using replica = new NodeSqlDatabase(replicaPath, { readOnly: true });
+  using app = new NodeSqlDatabase(appPath, { readOnly: true });
+  const result: Record<string, unknown> = {};
+  for (const table of appTables) {
+    const columns = replica
+      .exec(`SELECT name FROM pragma_table_xinfo('${table}')`)
+      .map((row) => String(row["name"]));
+    if (!columns.includes("uuid")) {
+      const pairs = (db: NodeSqlDatabase): Set<string> =>
+        new Set(
+          db.exec(`SELECT ${columns.join(", ")} FROM ${table}`).map((row) => JSON.stringify(row)),
+        );
+      const ours = pairs(replica);
+      const theirs = pairs(app);
       result[table] = {
         rows: ours.size,
-        appRows: theirs.size,
-        onlyInReplica: describeRows(
-          ours,
-          [...ours.keys()].filter((id) => !theirs.has(id)),
-        ),
-        onlyInApp: describeRows(
-          theirs,
-          [...theirs.keys()].filter((id) => !ours.has(id)),
-        ),
-        differences: Object.fromEntries(differences),
+        onlyInReplica: [...ours].filter((pair) => !theirs.has(pair)),
+        onlyInApp: [...theirs].filter((pair) => !ours.has(pair)),
       };
+      continue;
     }
-    print(result);
-  } finally {
-    replica.close();
-    app.close();
+    const select = `SELECT ${columns.map((column) => `"${column}"`).join(", ")} FROM ${table}`;
+    const ours = byId(replica.exec(select));
+    const theirs = byId(app.exec(select));
+    const differences = new Map<string, { count: number; examples: unknown[] }>();
+    for (const [id, row] of ours) {
+      const other = theirs.get(id);
+      if (other === undefined) continue;
+      for (const column of columns) {
+        const mine = row[column] ?? null;
+        const real = other[column] ?? null;
+        if (same(column, mine, real)) continue;
+        const entry = differences.get(column) ?? { count: 0, examples: [] };
+        differences.set(column, entry);
+        entry.count += 1;
+        if (entry.examples.length < 4) {
+          entry.examples.push({
+            uuid: id,
+            replica: shown(column, mine, showText),
+            app: shown(column, real, showText),
+          });
+        }
+      }
+    }
+    result[table] = {
+      rows: ours.size,
+      appRows: theirs.size,
+      onlyInReplica: describeRows(
+        ours,
+        [...ours.keys()].filter((id) => !theirs.has(id)),
+      ),
+      onlyInApp: describeRows(
+        theirs,
+        [...theirs.keys()].filter((id) => !ours.has(id)),
+      ),
+      differences: Object.fromEntries(differences),
+    };
   }
+  print(result);
 }
 
 const placeholderNote = { _t: "tx", t: 1, ch: crc32(new Uint8Array()), v: "" };
@@ -330,47 +317,43 @@ function scrubCommit(commit: unknown, index: number, scrubBefore: number): unkno
 }
 
 async function tapes(path: string, directory: string, scrubBefore: number): Promise<void> {
-  const db = new NodeSqlDatabase(path, { readOnly: true });
-  try {
-    mkdirSync(directory, { recursive: true });
-    const client = cloudClient();
-    const account = await client.account(credentials());
-    const head = await client.head(account.historyKey);
-    const write = (name: string, value: unknown): void => {
-      writeFileSync(join(directory, name), `${JSON.stringify(value, null, 2)}\n`);
-    };
-    write("account.json", {
-      "SLA-version-accepted": "1",
-      email: "user@example.com",
-      "history-key": "history-key-1",
-      issues: [],
-      "maildrop-email": null,
-      status: account.status,
+  using db = new NodeSqlDatabase(path, { readOnly: true });
+  mkdirSync(directory, { recursive: true });
+  const client = cloudClient();
+  const account = await client.account(credentials());
+  const head = await client.head(account.historyKey);
+  const write = (name: string, value: unknown): void => {
+    writeFileSync(join(directory, name), `${JSON.stringify(value, null, 2)}\n`);
+  };
+  write("account.json", {
+    "SLA-version-accepted": "1",
+    email: "user@example.com",
+    "history-key": "history-key-1",
+    issues: [],
+    "maildrop-email": null,
+    status: account.status,
+  });
+  write("head.json", {
+    "is-empty": head.isEmpty,
+    "latest-schema-version": head.latestSchemaVersion,
+    "latest-server-index": head.latestServerIndex,
+    "latest-total-content-size": 0,
+  });
+  const starts = db.exec("SELECT DISTINCT start_index FROM raw_pages ORDER BY start_index");
+  for (const row of starts) {
+    const start = Number(row["start_index"]);
+    const raw = readRawPage(db, start);
+    if (raw === undefined) continue;
+    const page: unknown = JSON.parse(raw.text);
+    if (!isRecord(page) || !Array.isArray(page["items"]))
+      throw new Error(`page ${start} is not a page`);
+    const items: unknown[] = page["items"];
+    write(`items-${start}.json`, {
+      ...page,
+      items: items.map((commit, offset) => scrubCommit(commit, start + offset, scrubBefore)),
     });
-    write("head.json", {
-      "is-empty": head.isEmpty,
-      "latest-schema-version": head.latestSchemaVersion,
-      "latest-server-index": head.latestServerIndex,
-      "latest-total-content-size": 0,
-    });
-    const starts = db.exec("SELECT DISTINCT start_index FROM raw_pages ORDER BY start_index");
-    for (const row of starts) {
-      const start = Number(row["start_index"]);
-      const raw = readRawPage(db, start);
-      if (raw === undefined) continue;
-      const page: unknown = JSON.parse(raw.text);
-      if (!isRecord(page) || !Array.isArray(page["items"]))
-        throw new Error(`page ${start} is not a page`);
-      const items: unknown[] = page["items"];
-      write(`items-${start}.json`, {
-        ...page,
-        items: items.map((commit, offset) => scrubCommit(commit, start + offset, scrubBefore)),
-      });
-    }
-    print({ directory, pages: starts.length, headIndex: head.latestServerIndex });
-  } finally {
-    db.close();
   }
+  print({ directory, pages: starts.length, headIndex: head.latestServerIndex });
 }
 
 async function main(): Promise<void> {

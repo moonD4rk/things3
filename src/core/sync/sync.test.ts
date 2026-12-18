@@ -1,27 +1,23 @@
 import * as fc from "fast-check";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { ThingsCloudClient } from "../cloud/client.ts";
 import { CloudAuthError, CloudHttpError } from "../cloud/errors.ts";
+import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import type { Logger } from "../logger.ts";
 import { replicaVersion } from "../replica/schema.ts";
 import type { SqlDatabase, SqlRow, SqlValue } from "../sql.ts";
 import { create, delta, FakeThingsCloud, fullText, modify, remove } from "../testing/fake-cloud.ts";
-import type { WireChange, WireCommit } from "../testing/fake-cloud.ts";
 import { readSyncState, writeSyncState } from "./store.ts";
 import type { SyncState } from "./store.ts";
 import { syncReplica } from "./sync.ts";
 import type { SyncOptions, SyncReport } from "./sync.ts";
 
-const open: NodeSqlDatabase[] = [];
-
-afterEach(() => {
-  for (const db of open.splice(0)) db.close();
-});
-
 function memory(): NodeSqlDatabase {
   const db = new NodeSqlDatabase(":memory:");
-  open.push(db);
+  onTestFinished(() => {
+    db.close();
+  });
   return db;
 }
 
@@ -68,7 +64,7 @@ function dump(db: SqlDatabase): Record<string, SqlRow[]> {
   };
 }
 
-const tasks = (...names: string[]): WireCommit[] =>
+const tasks = (...names: string[]): CommitBody[] =>
   names.map((name) => ({ [name]: create("Task7", { tt: name }) }));
 
 describe("syncReplica", () => {
@@ -131,6 +127,61 @@ describe("syncReplica", () => {
     expect(await h.sync()).toMatchObject({ done: true, reset: true, nextIndex: 1 });
     expect(titles(h.db)).toEqual(["new"]);
     expect(readSyncState(h.db)?.historyKey).toBe("history-key-1-next");
+  });
+
+  it("rebuilds the replica for another account's credentials, before any freshness skip", async () => {
+    const db = memory();
+    const first = harness(db);
+    first.cloud.append(...tasks("mine"));
+    await first.sync();
+    const other = new FakeThingsCloud();
+    other.email = "other@example.com";
+    other.historyKey = "history-key-2";
+    other.append(...tasks("theirs"));
+    const second = harness(db, other);
+    expect(await second.sync({ freshForMs: 60_000 })).toMatchObject({
+      done: true,
+      reset: true,
+      nextIndex: 1,
+    });
+    expect(titles(db)).toEqual(["theirs"]);
+    expect(readSyncState(db)?.historyKey).toBe("history-key-2");
+    expect(second.warnings).toContain("the replica was synced with another account; rebuilding it");
+    expect(other.requests[0]).toBe("GET /account/other%40example.com");
+    expect(JSON.stringify(db.exec("SELECT * FROM sync_state"))).not.toContain("example.com");
+  });
+
+  it("keeps the replica when the account's email changes but its history does not", async () => {
+    const h = harness();
+    h.cloud.append(...tasks("a"));
+    await h.sync();
+    h.cloud.email = "renamed@example.com";
+    h.cloud.requests.length = 0;
+    expect(await h.sync()).toMatchObject({ done: true, reset: false, pagesFetched: 1 });
+    expect(titles(h.db)).toEqual(["a"]);
+    expect(h.cloud.requests).toEqual([
+      "GET /account/renamed%40example.com",
+      "GET /history/history-key-1/items?start-index=1",
+    ]);
+    h.cloud.requests.length = 0;
+    await h.sync();
+    expect(h.cloud.requests).toEqual(["GET /history/history-key-1/items?start-index=1"]);
+  });
+
+  it("leaves the replica as it is when another account's credentials are rejected", async () => {
+    const h = harness();
+    h.cloud.append(...tasks("a"));
+    await h.sync();
+    await expect(
+      syncReplica({
+        db: h.db,
+        client: new ThingsCloudClient({ fetch: h.cloud.fetch, appInstanceId: "test" }),
+        credentials: () => ({ email: "other@example.com", password: "wrong" }),
+        clock: { now: () => h.now },
+      }),
+    ).rejects.toBeInstanceOf(CloudAuthError);
+    expect(titles(h.db)).toEqual(["a"]);
+    expect(readSyncState(h.db)?.historyKey).toBe("history-key-1");
   });
 
   it("rebuilds the replica when its cursor is past the head", async () => {
@@ -237,10 +288,10 @@ function bytes(text: string): number {
   return new TextEncoder().encode(text).length;
 }
 
-function randomHistory(seed: number, length: number): WireCommit[] {
+function randomHistory(seed: number, length: number): CommitBody[] {
   const random = seededRandom(seed);
   const notes = new Map<string, string>();
-  const history: WireCommit[] = [];
+  const history: CommitBody[] = [];
   for (let n = 0; n < length; n += 1) {
     const commit: Record<string, WireChange> = {};
     for (let k = 0; k < 1 + Math.floor(random() * 3); k += 1) {
@@ -275,7 +326,7 @@ interface FaultyRun {
 }
 
 async function syncWithFaults(
-  history: readonly WireCommit[],
+  history: readonly CommitBody[],
   pageSize: number,
   faults: readonly number[],
   httpFaults: readonly number[],

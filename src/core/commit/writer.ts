@@ -1,22 +1,21 @@
 import type { WriteMode, WriteOutcome, Writer } from "../backend.ts";
-import { skippedMessage, unchangedMessage, WriteRefusedError } from "../backend.ts";
+import { WriteRefusedError } from "../backend.ts";
 import {
   editUnchanged,
   moveUnchanged,
   scheduleUnchanged,
   statusUnchanged,
 } from "../change/change.ts";
-import type { Destination, Edit, NewProject, NewTodo, Schedule, Status } from "../change/change.ts";
+import type { Destination, Edit, NewProject, NewTodo, Schedule } from "../change/change.ts";
 import type { Clock } from "../clock.ts";
 import { CloudAuthError, CloudConflictError, CloudHttpError } from "../cloud/errors.ts";
-import { isCanonicalIdentifier, newIdentifier } from "../cloud/identifier.ts";
+import { isCanonicalIdentifier, randomIdentifier } from "../cloud/identifier.ts";
 import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
 import { silentLogger } from "../logger.ts";
 import type { Logger } from "../logger.ts";
-import { goQuote } from "../quote.ts";
 import type { TaskFilter } from "../readmodel/filter.ts";
-import type { Item } from "../readmodel/model.ts";
+import type { Item, Status } from "../readmodel/model.ts";
 import type { ReadModel } from "../readmodel/store.ts";
 import { checkWritable, NotFoundError, ReadOnlyError } from "../resolve/resolve.ts";
 import type { SqlDatabase } from "../sql.ts";
@@ -36,28 +35,28 @@ import {
 import type { Plan, RenderContext } from "./render.ts";
 import { validatedWrites, wireInstant } from "./shapes.ts";
 
-/** CommitClient posts commits; ThingsCloudClient is one. */
+/** Posts commits; ThingsCloudClient is one. */
 export interface CommitClient {
   commit(historyKey: string, ancestorIndex: number, body: CommitBody): Promise<number>;
 }
 
-/** CloudWriterOptions are what writing to Things Cloud needs. */
+/** What writing to Things Cloud needs. */
 export interface CloudWriterOptions {
   readonly db: SqlDatabase;
   readonly model: ReadModel;
   readonly client: CommitClient;
-  /** sync brings the replica to the head of the history; the backend's single-flight sync. */
+  /** Brings the replica to the head of the history; the backend's coalesced sync. */
   readonly sync: () => Promise<unknown>;
   readonly clock: Clock;
-  readonly newIdentifier?: () => string;
-  readonly logger?: Logger;
-  readonly mode?: WriteMode;
+  readonly createIdentifier?: (() => string) | undefined;
+  readonly logger?: Logger | undefined;
+  readonly mode?: WriteMode | undefined;
 }
 
 type Render = (context: RenderContext, item: Item | undefined) => Plan | undefined;
 
 /**
- * CloudWriter writes by committing to the account's Things Cloud history, one write at a time. Each write is
+ * Writes by committing to the account's Things Cloud history, one write at a time. Each write is
  * rendered against the replica as it stands when the write's turn comes, committed on top of the head the replica
  * has seen, and verified by syncing the commit back and comparing every property it set.
  */
@@ -126,16 +125,12 @@ export class CloudWriter implements Writer {
       const rendered = render(this.#context(), item);
       const body = rendered === undefined ? undefined : prune(db, rendered.body);
       if (rendered === undefined || body === undefined) {
-        return {
-          verified: true,
-          ...(item === undefined ? {} : { item }),
-          message: unchangedMessage,
-        };
+        return { status: "unchanged", item };
       }
       const plan: Plan = { ...rendered, body };
       this.#facts.checkReferences(plan.body);
       checkIdentifiers(plan.body);
-      if (this.#options.mode === "preview") return { verified: false, commit: plan.body };
+      if (this.#options.mode === "preview") return { status: "preview", commit: plan.body };
       try {
         await client.commit(state.historyKey, state.nextIndex, plan.body);
       } catch (error) {
@@ -145,7 +140,7 @@ export class CloudWriter implements Writer {
         }
         if (error instanceof CloudConflictError) {
           throw new Error(
-            "things3: Things Cloud refused the change twice because the account kept changing",
+            "Things Cloud refused the change twice because the account kept changing",
             { cause: error },
           );
         }
@@ -154,22 +149,20 @@ export class CloudWriter implements Writer {
         const landed = await this.#landed(plan);
         if (landed === "yes") return this.#outcome(plan);
         throw new WriteRefusedError(
-          `things3: the answer to the commit was lost (${messageOf(error)}), and ${
+          `the answer to the commit was lost (${messageOf(error)}), and ${
             landed === "no"
               ? "the replica does not show it"
               : "the replica could not be synced to look for it"
           }`,
           "the change may still have been made: look for it with get or a list before trying again",
+          { cause: error },
         );
       }
-      if (this.#options.mode === "send") return { verified: false, message: skippedMessage };
+      if (this.#options.mode === "send") return { status: "sent" };
       try {
         await this.#options.sync();
       } catch (error) {
-        return {
-          verified: false,
-          message: `committed to Things Cloud, not yet read back: ${messageOf(error)}`,
-        };
+        return { status: "unconfirmed", detail: messageOf(error) };
       }
       return this.#outcome(plan);
     }
@@ -184,7 +177,7 @@ export class CloudWriter implements Writer {
       state = readSyncState(db);
     }
     if (state?.schemaVersion === undefined || state.schemaVersion === null) {
-      throw new Error("things3: the replica has not synced with Things Cloud yet");
+      throw new Error("the replica has not synced with Things Cloud yet");
     }
     if (state.schemaVersion > validatedWrites.schema) {
       throw new WriteRefusedError(
@@ -194,7 +187,7 @@ export class CloudWriter implements Writer {
     }
     if (behind(state)) {
       throw new WriteRefusedError(
-        `things3: the replica holds ${state.foldedIndex} of the ${Math.max(state.headIndex, state.nextIndex)} changes in the Things Cloud history`,
+        `the replica holds ${state.foldedIndex} of the ${Math.max(state.headIndex, state.nextIndex)} changes in the Things Cloud history`,
         "retry in a moment: every call continues the sync",
       );
     }
@@ -220,17 +213,12 @@ export class CloudWriter implements Writer {
     const { db, model } = this.#options;
     const found = differences(db, plan.body);
     const item = readItem(model, plan.item);
-    const reported = item === undefined ? {} : { item };
-    if (found.length === 0) return { verified: true, ...reported };
+    if (found.length === 0) return { status: "verified", item };
     (this.#options.logger ?? silentLogger).warn("a commit read back differently", {
       objects: Object.keys(plan.body).length,
       properties: describe(found),
     });
-    return {
-      verified: false,
-      ...reported,
-      message: `committed to Things Cloud, but it reads back differently (${describe(found)}); another device may have changed the item at the same moment`,
-    };
+    return { status: "differs", item, detail: describe(found) };
   }
 
   #writable(target: Item): Item {
@@ -239,16 +227,18 @@ export class CloudWriter implements Writer {
     checkWritable(item);
     if (item.repeating) {
       throw new ReadOnlyError(
-        `${goQuote(item.title)} repeats; writes through Things Cloud do not change repeating to-dos yet, so change it in the Things app`,
+        `${JSON.stringify(item.title)} repeats; writes through Things Cloud do not change repeating to-dos yet, so change it in the Things app`,
       );
     }
     const problem = this.#facts.containerProblem(item.uuid);
     if (problem !== undefined) {
-      throw new ReadOnlyError(`${goQuote(item.title)} ${problem}; change it in the Things app`);
+      throw new ReadOnlyError(
+        `${JSON.stringify(item.title)} ${problem}; change it in the Things app`,
+      );
     }
     if (this.#facts.hasIssues(item.uuid)) {
       throw new WriteRefusedError(
-        `things3: a sync could not apply every change Things Cloud holds for ${goQuote(item.title)}, so the replica's copy of it may be out of date`,
+        `a sync could not apply every change Things Cloud holds for ${JSON.stringify(item.title)}, so the replica's copy of it may be out of date`,
         "change this item in the Things app; other items can still be written",
       );
     }
@@ -261,13 +251,13 @@ export class CloudWriter implements Writer {
       facts: this.#facts,
       now: wireInstant(clock.now()),
       today: model.today(),
-      newId: this.#options.newIdentifier ?? (() => newIdentifier()),
+      createIdentifier: this.#options.createIdentifier ?? (() => randomIdentifier()),
     };
   }
 }
 
-/** readItem reads a to-do, with its checklist, or a project by identifier, wherever it is. */
-export function readItem(model: ReadModel, uuid: string): Item | undefined {
+/** Reads a to-do, with its checklist, or a project by identifier, wherever it is. */
+function readItem(model: ReadModel, uuid: string): Item | undefined {
   const filter: TaskFilter = { uuid, trash: "any", templates: "any", limit: 1 };
   return model.todos(filter, { checklist: true })[0] ?? model.projects(filter)[0];
 }
@@ -276,7 +266,7 @@ export function readItem(model: ReadModel, uuid: string): Item | undefined {
 function checkIdentifiers(body: CommitBody): void {
   for (const [id, change] of Object.entries(body)) {
     if (change.t === Operation.create && !isCanonicalIdentifier(id)) {
-      throw new Error(`things3: refusing to commit the non-canonical identifier ${goQuote(id)}`);
+      throw new Error(`refusing to commit the non-canonical identifier ${JSON.stringify(id)}`);
     }
   }
 }

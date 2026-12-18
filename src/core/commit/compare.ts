@@ -7,14 +7,14 @@ import { readNoteChange } from "../replica/notes.ts";
 import { quoteIdentifier, textColumn } from "../sql.ts";
 import type { SqlDatabase, SqlRow, SqlValue } from "../sql.ts";
 
-/** Difference names one property of one object that the replica holds differently from a commit. */
+/** One property of one object that the replica holds differently from a commit. */
 export interface Difference {
   readonly object: string;
   readonly property: string;
 }
 
 /**
- * differences compares a commit with the replica, property by property through the same codecs a sync folds
+ * Compares a commit with the replica, property by property through the same codecs a sync folds
  * with: an empty list means the replica holds exactly what the commit says.
  */
 export function differences(db: SqlDatabase, body: CommitBody): Difference[] {
@@ -28,7 +28,7 @@ export function differences(db: SqlDatabase, body: CommitBody): Difference[] {
 }
 
 /**
- * prune drops from a commit's modifies each property the replica already holds, and every modify left with only
+ * Drops from a commit's modifies each property the replica already holds, and every modify left with only
  * its modification time, as the app sends only what changes. It returns undefined when nothing is left to send.
  */
 export function prune(db: SqlDatabase, body: CommitBody): CommitBody | undefined {

@@ -1,6 +1,7 @@
 import { isRecord } from "../json.ts";
+import { unescapeXml } from "./xml.ts";
 
-/** NotePatch replaces `length` UTF-8 bytes at byte `position`; checksum is the CRC-32 of the result. */
+/** Replaces `length` UTF-8 bytes at byte `position`; checksum is the CRC-32 of the result. */
 export interface NotePatch {
   readonly position: number;
   readonly length: number;
@@ -8,18 +9,18 @@ export interface NotePatch {
   readonly checksum: number | undefined;
 }
 
-/** NoteChange is what a wire `nt` value does to a note: replace it, patch it, or nothing readable. */
+/** What a wire `nt` value does to a note: replace it, patch it, or nothing readable. */
 export type NoteChange =
   | { readonly kind: "set"; readonly text: string | null }
   | { readonly kind: "patch"; readonly patches: readonly NotePatch[] }
   | { readonly kind: "invalid"; readonly problem: string };
 
-/** PatchResult is the patched text, or why the patches could not be applied. */
+/** The patched text, or why the patches could not be applied. */
 export type PatchResult =
   | { readonly ok: true; readonly text: string }
   | { readonly ok: false; readonly problem: string };
 
-/** readNoteChange reads the three note forms: a legacy XML string, a full text, and a delta. */
+/** Reads the three note forms: a legacy XML string, a full text, and a delta. */
 export function readNoteChange(value: unknown): NoteChange {
   if (value === null) return { kind: "set", text: null };
   if (typeof value === "string") return { kind: "set", text: legacyNoteText(value) };
@@ -40,7 +41,7 @@ export function readNoteChange(value: unknown): NoteChange {
   return { kind: "invalid", problem: "note has an unknown format" };
 }
 
-/** applyNotePatches applies patches in order to current, refusing any that would corrupt the text. */
+/** Applies patches in order to current, refusing any that would corrupt the text. */
 export function applyNotePatches(current: string, patches: readonly NotePatch[]): PatchResult {
   let bytes = utf8Encoder.encode(current);
   let text = current;
@@ -66,7 +67,7 @@ export function applyNotePatches(current: string, patches: readonly NotePatch[])
   return { ok: true, text };
 }
 
-/** crc32 is the IEEE CRC-32 Things uses to checksum note text. */
+/** The IEEE CRC-32 Things uses to checksum note text. */
 export function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
   for (const byte of bytes) crc = (crc >>> 8) ^ (crcTable[(crc ^ byte) & 0xff] ?? 0);
@@ -84,24 +85,20 @@ const crcTable = Array.from({ length: 256 }, (_, n) => {
 
 function readPatches(value: unknown): NotePatch[] | undefined {
   if (!Array.isArray(value)) return undefined;
+  const entries: readonly unknown[] = value;
   const patches: NotePatch[] = [];
-  for (const entry of value as unknown[]) {
+  for (const entry of entries) {
     if (!isRecord(entry)) return undefined;
     const position = entry["p"];
     const length = entry["l"];
     const replacement = entry["r"] ?? "";
-    const checksum = readChecksum(entry["ch"]);
+    const checksum = entry["ch"] ?? undefined;
     if (!isByteCount(position) || !isByteCount(length) || typeof replacement !== "string")
       return undefined;
-    if (checksum === false) return undefined;
+    if (checksum !== undefined && !isByteCount(checksum)) return undefined;
     patches.push({ position, length, replacement, checksum });
   }
   return patches;
-}
-
-function readChecksum(value: unknown): number | undefined | false {
-  if (value === undefined || value === null) return undefined;
-  return isByteCount(value) ? value : false;
 }
 
 function isByteCount(value: unknown): value is number {
@@ -116,20 +113,3 @@ function legacyNoteText(value: string): string {
   const match = legacyNote.exec(value);
   return match?.[1] === undefined ? value : unescapeXml(match[1]);
 }
-
-function unescapeXml(text: string): string {
-  return text.replace(/&(#x[0-9a-f]+|#[0-9]+|lt|gt|amp|quot|apos);/giu, (entity, name: string) => {
-    const lower = name.toLowerCase();
-    if (lower.startsWith("#x")) return String.fromCodePoint(Number.parseInt(lower.slice(2), 16));
-    if (lower.startsWith("#")) return String.fromCodePoint(Number.parseInt(lower.slice(1), 10));
-    return xmlEntities[lower] ?? entity;
-  });
-}
-
-const xmlEntities: Readonly<Record<string, string>> = {
-  lt: "<",
-  gt: ">",
-  amp: "&",
-  quot: '"',
-  apos: "'",
-};

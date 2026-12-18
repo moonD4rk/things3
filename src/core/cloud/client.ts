@@ -8,7 +8,7 @@ import { clientHeaders } from "./identity.ts";
 import { parseAccount, parseCommitResult, parseHead, parseItemsPage } from "./wire.ts";
 import type { Account, CommitBody, HistoryHead, ItemsPage } from "./wire.ts";
 
-/** FetchInit is the subset of RequestInit the client uses. */
+/** The subset of RequestInit the client uses. */
 export interface FetchInit {
   readonly method: "GET" | "POST";
   readonly headers: Record<string, string>;
@@ -16,22 +16,22 @@ export interface FetchInit {
   readonly signal?: AbortSignal;
 }
 
-/** FetchResponse is the subset of Response the client reads. */
+/** The subset of Response the client reads. */
 export interface FetchResponse {
   readonly status: number;
   text(): Promise<string>;
 }
 
-/** Fetch is the standard Fetch API, narrowed to what the client needs so any runtime's fetch fits. */
+/** The standard Fetch API, narrowed to what the client needs so any runtime's fetch fits. */
 export type Fetch = (url: string, init: FetchInit) => Promise<FetchResponse>;
 
-/** Credentials are the Things Cloud account's email and password. */
+/** The Things Cloud account's email and password. */
 export interface Credentials {
   readonly email: string;
   readonly password: string;
 }
 
-/** CloudClientOptions configures a ThingsCloudClient. */
+/** Configures a ThingsCloudClient. */
 export interface CloudClientOptions {
   readonly fetch: Fetch;
   readonly appInstanceId: string;
@@ -39,19 +39,18 @@ export interface CloudClientOptions {
   readonly timeoutMs?: number;
 }
 
-/** FetchedPage is a page of history together with the response text it was parsed from. */
+/** A page of history together with the response text it was parsed from. */
 export interface FetchedPage {
   readonly page: ItemsPage;
   readonly text: string;
 }
 
-/** thingsCloudUrl is the protocol's base URL. */
-export const thingsCloudUrl = "https://cloud.culturedcode.com/version/1";
+const thingsCloudUrl = "https://cloud.culturedcode.com/version/1";
 
-/** pushPriority is what the reference clients send with a commit, taken from captures of the Mac app. */
+/** What the reference clients send with a commit, taken from captures of the Mac app. */
 const pushPriority = "5";
 
-/** ThingsCloudClient issues the requests of the Things Cloud protocol. */
+/** Issues the requests of the Things Cloud protocol. */
 export class ThingsCloudClient {
   readonly #fetch: Fetch;
   readonly #headers: Record<string, string>;
@@ -65,7 +64,7 @@ export class ThingsCloudClient {
     this.#timeoutMs = options.timeoutMs ?? 30_000;
   }
 
-  /** account verifies the credentials and returns the account's history key. */
+  /** Verifies the credentials and returns the account's history key. */
   async account(credentials: Credentials): Promise<Account> {
     const response = await this.#get(`/account/${encodeURIComponent(credentials.email)}`, {
       Authorization: `Password ${encodeURIComponent(credentials.password)}`,
@@ -75,14 +74,14 @@ export class ThingsCloudClient {
     return parseAccount(await json(response, "GET /account/{email}"));
   }
 
-  /** head reads a history's head without fetching items. */
+  /** Reads a history's head without fetching items. */
   async head(historyKey: string): Promise<HistoryHead> {
     const route = "GET /history/{key}";
     const response = await this.#get(`/history/${encodeURIComponent(historyKey)}`);
     return parseHead(await json(response, route));
   }
 
-  /** items fetches the page of commits that starts at startIndex. */
+  /** Fetches the page of commits that starts at startIndex. */
   async items(historyKey: string, startIndex: number): Promise<FetchedPage> {
     const route = `GET /history/{key}/items?start-index=${startIndex}`;
     const response = await this.#get(
@@ -93,7 +92,7 @@ export class ThingsCloudClient {
   }
 
   /**
-   * commit appends one commit to a history on top of ancestorIndex, the head the caller has seen, and returns the
+   * Appends one commit to a history on top of ancestorIndex, the head the caller has seen, and returns the
    * new head. A history that moved past the ancestor refuses the commit with CloudConflictError.
    */
   async commit(historyKey: string, ancestorIndex: number, changes: CommitBody): Promise<number> {
@@ -137,8 +136,10 @@ async function json(response: FetchResponse, route: string): Promise<unknown> {
 
 function parse(text: string, route: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new CloudProtocolError(`Things Cloud answered ${route} with text that is not JSON`);
+    return JSON.parse(text);
+  } catch (error) {
+    throw new CloudProtocolError(`Things Cloud answered ${route} with text that is not JSON`, {
+      cause: error,
+    });
   }
 }

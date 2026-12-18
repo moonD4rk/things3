@@ -4,10 +4,10 @@ import type { SqlValue } from "../sql.ts";
 import { formatDay } from "./calendar.ts";
 import type { CalendarDay } from "./calendar.ts";
 
-/** RepeatUnit is the calendar unit a series counts in. */
+/** The calendar unit a series counts in. */
 export type RepeatUnit = "day" | "week" | "month" | "year";
 
-/** RepeatOffset pins an occurrence within its period; day and month are zero-based, and day -1 is the last. */
+/** Pins an occurrence within its period; day and month are zero-based, and day -1 is the last. */
 export interface RepeatOffset {
   readonly day?: number;
   readonly weekday?: number;
@@ -15,22 +15,22 @@ export interface RepeatOffset {
   readonly ordinal?: number;
 }
 
-/** RepeatRule is a decoded rule: the app's property list locally, the same keys as JSON in the replica. */
+/** A decoded rule: the app's property list locally, the same keys as JSON in the replica. */
 export interface RepeatRule {
   readonly unit: RepeatUnit | undefined;
   readonly every: number;
-  /** afterCompletion counts the interval from the day the previous occurrence was completed. */
+  /** Counts the interval from the day the previous occurrence was completed. */
   readonly afterCompletion: boolean;
   readonly offsets: readonly RepeatOffset[];
-  /** until is the last day of the series, undefined when it never ends. */
+  /** The last day of the series, undefined when it never ends. */
   readonly until: CalendarDay | undefined;
 }
 
-/** Repeat is how an item's series recurs, as the tools report it. */
+/** How an item's series recurs, as the tools report it. */
 export interface Repeat {
   readonly rule: RepeatRule;
   readonly paused: boolean;
-  /** ended marks a series that will create no more occurrences without being paused. */
+  /** Marks a series that will create no more occurrences without being paused. */
   readonly ended: boolean;
   readonly summary: string;
 }
@@ -46,7 +46,7 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const decoder = new TextDecoder();
 
-/** decodeRepeatRule reads a stored rule, XML from the app or JSON from the replica, or returns undefined. */
+/** Reads a stored rule, XML from the app or JSON from the replica, or returns undefined. */
 export function decodeRepeatRule(stored: SqlValue): RepeatRule | undefined {
   if (stored === null || typeof stored === "number") return undefined;
   const text = (typeof stored === "string" ? stored : decoder.decode(stored)).trim();
@@ -92,7 +92,7 @@ function int(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? Math.trunc(value) : 0;
 }
 
-/** describeRepeat builds the reported repeat of an item; ended needs to know whether a template has a next day. */
+/** Builds the reported repeat of an item; ended needs to know whether a template has a next day. */
 export function describeRepeat(
   rule: RepeatRule,
   paused: boolean,
@@ -102,14 +102,14 @@ export function describeRepeat(
   return { rule, paused, ended: template && !hasNext && !paused, summary: summarizeRepeat(rule) };
 }
 
-/** repeatText renders a repeat in words, with the series' state: every 2 weeks on Mon (paused). */
+/** Renders a repeat in words, with the series' state: every 2 weeks on Mon (paused). */
 export function repeatText(repeat: Repeat): string {
   if (repeat.paused) return `${repeat.summary} (paused)`;
   if (repeat.ended) return `${repeat.summary} (ended)`;
   return repeat.summary;
 }
 
-/** summarizeRepeat renders a rule in words: every week on Mon, every 2 months on the last day. */
+/** Renders a rule in words: every week on Mon, every 2 months on the last day. */
 export function summarizeRepeat(rule: RepeatRule): string {
   if (rule.unit === undefined) return "repeats";
   let summary = rule.every > 1 ? `every ${rule.every} ${rule.unit}s` : `every ${rule.unit}`;
@@ -144,22 +144,24 @@ function offsetText(unit: RepeatUnit | undefined, offset: RepeatOffset): string 
   return month;
 }
 
-// Out-of-range values render as the Go version did, the first three characters of its unknown-value text.
 function weekdayName(weekday: number): string {
-  return weekdays[weekday] ?? "%!W";
+  return weekdays[weekday] ?? `weekday ${weekday}`;
 }
 
 function monthName(month: number): string {
-  return months[month - 1] ?? "%!M";
+  return months[month - 1] ?? `month ${month}`;
 }
 
+const ordinalRules = new Intl.PluralRules("en-US", { type: "ordinal" });
+const ordinalSuffixes: Readonly<Record<Intl.LDMLPluralRule, string>> = {
+  zero: "th",
+  one: "st",
+  two: "nd",
+  few: "rd",
+  many: "th",
+  other: "th",
+};
+
 function ordinal(n: number): string {
-  if (n < 0) return "last";
-  let suffix = "th";
-  if (n % 100 < 11 || n % 100 > 13) {
-    if (n % 10 === 1) suffix = "st";
-    else if (n % 10 === 2) suffix = "nd";
-    else if (n % 10 === 3) suffix = "rd";
-  }
-  return `${n}${suffix}`;
+  return n < 0 ? "last" : `${n}${ordinalSuffixes[ordinalRules.select(n)]}`;
 }

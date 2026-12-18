@@ -2,35 +2,30 @@ import type { Fetch, FetchInit, FetchResponse } from "../cloud/client.ts";
 import type { CommitBody, WireChange } from "../cloud/wire.ts";
 import { isRecord } from "../json.ts";
 
-export type { WireChange } from "../cloud/wire.ts";
-
-/** WireCommit maps identifiers to their changes. */
-export type WireCommit = CommitBody;
-
-/** ReceivedCommit is a commit a client posted: the head it built on and its body. */
+/** A commit a client posted: the head it built on and its body. */
 export interface ReceivedCommit {
   readonly ancestorIndex: number;
-  readonly body: WireCommit;
+  readonly body: CommitBody;
 }
 
-/** FakeThingsCloud serves an in-memory history over the protocol's routes, for tests. */
+/** Serves an in-memory history over the protocol's routes, for tests. */
 export class FakeThingsCloud {
-  readonly email = "user@example.com";
+  email = "user@example.com";
   readonly password = "correct horse";
   historyKey = "history-key-1";
   pageSize = 2;
   schema = 301;
-  readonly commits: WireCommit[] = [];
+  readonly commits: CommitBody[] = [];
   readonly requests: string[] = [];
-  /** failures answers the next requests with these statuses instead of serving them. */
+  /** Answers the next requests with these statuses instead of serving them. */
   readonly failures: number[] = [];
-  /** received lists every commit posted, accepted or not. */
+  /** Lists every commit posted, accepted or not. */
   readonly received: ReceivedCommit[] = [];
-  /** beforeCommit runs when a commit arrives, before it is checked, as another device writing first would. */
+  /** Runs when a commit arrives, before it is checked, as another device writing first would. */
   beforeCommit: (() => void) | undefined;
-  /** afterCommit runs once a commit is accepted, as another device writing right after would. */
+  /** Runs once a commit is accepted, as another device writing right after would. */
   afterCommit: (() => void) | undefined;
-  /** lostResponses accepts the next commits but fails their requests, as a dropped connection does. */
+  /** Accepts the next commits but fails their requests, as a dropped connection does. */
   lostResponses = 0;
 
   readonly fetch: Fetch = (url: string, init: FetchInit): Promise<FetchResponse> => {
@@ -40,13 +35,13 @@ export class FakeThingsCloud {
     return Promise.resolve(this.#answer(path, init));
   };
 
-  /** append adds commits to the end of the history. */
-  append(...commits: WireCommit[]): void {
+  /** Adds commits to the end of the history. */
+  append(...commits: CommitBody[]): void {
     this.commits.push(...commits);
   }
 
-  /** replaceHistory starts a new history under a new key, as an account reset does. */
-  replaceHistory(...commits: WireCommit[]): void {
+  /** Starts a new history under a new key, as an account reset does. */
+  replaceHistory(...commits: CommitBody[]): void {
     this.historyKey = `${this.historyKey}-next`;
     this.commits.splice(0, this.commits.length, ...commits);
   }
@@ -123,7 +118,7 @@ export class FakeThingsCloud {
   }
 }
 
-function isCommitBody(body: unknown): body is WireCommit {
+function isCommitBody(body: unknown): body is CommitBody {
   if (!isRecord(body)) return false;
   return Object.values(body).every(
     (change) =>
@@ -142,27 +137,27 @@ function respond(status: number, text: string): FetchResponse {
   return { status, text: () => Promise.resolve(text) };
 }
 
-/** create builds a create change. */
+/** Builds a create change. */
 export function create(e: string, p: Readonly<Record<string, unknown>>): WireChange {
   return { t: 0, e, p };
 }
 
-/** modify builds a modify change. */
+/** Builds a modify change. */
 export function modify(e: string, p: Readonly<Record<string, unknown>>): WireChange {
   return { t: 1, e, p };
 }
 
-/** remove builds a delete change. */
+/** Builds a delete change. */
 export function remove(e: string): WireChange {
   return { t: 2, e, p: {} };
 }
 
-/** fullText builds a full-text note. */
+/** Builds a full-text note. */
 export function fullText(text: string): Readonly<Record<string, unknown>> {
   return { _t: "tx", t: 1, ch: 0, v: text };
 }
 
-/** delta builds a note delta of one patch at UTF-8 byte offsets. */
+/** Builds a note delta of one patch at UTF-8 byte offsets. */
 export function delta(
   position: number,
   length: number,

@@ -1,30 +1,29 @@
 import { InputError } from "../change/change.ts";
 import { Operation } from "../cloud/wire.ts";
 import type { CommitBody } from "../cloud/wire.ts";
-import { headingType, projectType, statusOpen, todoType } from "../readmodel/model.ts";
-import { goQuote } from "../quote.ts";
+import { statusCodes, typeCodes } from "../readmodel/codes.ts";
 import { readIdList } from "../replica/codecs.ts";
-import { equalFold } from "../resolve/resolve.ts";
-import { numberColumn, textColumn } from "../sql.ts";
+import { equalsIgnoringCase } from "../text.ts";
+import { numberColumn, requiredNumber, requiredText, textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 
-/** Place is where a to-do sits: under a heading, in a project, in an area, or loose in a start bucket. */
+/** Where a to-do sits: under a heading, in a project, in an area, or loose in a start bucket. */
 export type Place =
   | { readonly kind: "heading"; readonly uuid: string }
   | { readonly kind: "project"; readonly uuid: string }
   | { readonly kind: "area"; readonly uuid: string }
   | { readonly kind: "loose"; readonly start: number };
 
-/** ChecklistLine is a checklist item as the renderer needs it: its identifier and its position. */
+/** A checklist item as the renderer needs it: its identifier and its position. */
 export interface ChecklistLine {
   readonly uuid: string;
   readonly index: number;
 }
 
-/** indexStep is the gap the app leaves between neighbouring items of a list. */
+/** The gap the app leaves between neighbouring items of a list. */
 export const indexStep = 1000;
 
-/** ReplicaFacts answers the questions a cloud write asks of the replica beyond what the read model reports. */
+/** Answers the questions a cloud write asks of the replica beyond what the read model reports. */
 export class ReplicaFacts {
   readonly #db: SqlDatabase;
 
@@ -32,20 +31,20 @@ export class ReplicaFacts {
     this.#db = db;
   }
 
-  /** tagIds resolves tag titles to identifiers, an exact title before one that differs only in case. */
+  /** Resolves tag titles to identifiers, an exact title before one that differs only in case. */
   tagIds(titles: readonly string[]): string[] {
     const tags = this.#db.exec(`SELECT uuid, title FROM TMTag ORDER BY "index"`).map((row) => ({
-      uuid: textColumn(row, "uuid") ?? "",
+      uuid: requiredText(row, "uuid"),
       title: textColumn(row, "title") ?? "",
     }));
     const ids: string[] = [];
     for (const title of titles) {
       const tag =
         tags.find((candidate) => candidate.title === title) ??
-        tags.find((candidate) => equalFold(candidate.title, title));
+        tags.find((candidate) => equalsIgnoringCase(candidate.title, title));
       if (tag === undefined) {
         throw new InputError(
-          `tag ${goQuote(title)} does not exist; Things Cloud writes use existing tags, so create it in Things first`,
+          `tag ${JSON.stringify(title)} does not exist; Things Cloud writes use existing tags, so create it in Things first`,
         );
       }
       if (!ids.includes(tag.uuid)) ids.push(tag.uuid);
@@ -53,24 +52,24 @@ export class ReplicaFacts {
     return ids;
   }
 
-  /** taskTagIds returns the identifiers of an item's tags. */
+  /** Returns the identifiers of an item's tags. */
   taskTagIds(uuid: string): string[] {
     return this.#db
       .exec("SELECT tags FROM TMTaskTag WHERE tasks = ? ORDER BY rowid", uuid)
-      .map((row) => textColumn(row, "tags") ?? "");
+      .map((row) => requiredText(row, "tags"));
   }
 
-  /** checklist returns a to-do's checklist lines in order. */
+  /** Returns a to-do's checklist lines in order. */
   checklist(uuid: string): ChecklistLine[] {
     return this.#db
       .exec(`SELECT uuid, "index" FROM TMChecklistItem WHERE task = ? ORDER BY "index"`, uuid)
       .map((row) => ({
-        uuid: textColumn(row, "uuid") ?? "",
+        uuid: requiredText(row, "uuid"),
         index: numberColumn(row, "index") ?? 0,
       }));
   }
 
-  /** todoIndex returns the position after the last to-do of a place, where the app appends a new one. */
+  /** Returns the position after the last to-do of a place, where the app appends a new one. */
   todoIndex(place: Place): number {
     const where = {
       heading: "heading = ?",
@@ -80,52 +79,52 @@ export class ReplicaFacts {
     }[place.kind];
     const [row] = this.#db.exec(
       `SELECT max("index") AS last FROM TMTask WHERE type = ? AND trashed = 0 AND ${where}`,
-      todoType,
+      typeCodes.todo,
       place.kind === "loose" ? place.start : place.uuid,
     );
     const last = row === undefined ? null : numberColumn(row, "last");
     return last === null ? 0 : last + indexStep;
   }
 
-  /** projectIndex returns the position before the first project of an area, or of no area, where the app puts a new one. */
+  /** Returns the position before the first project of an area, or of no area, where the app puts a new one. */
   projectIndex(area: string | undefined): number {
     const [row] = this.#db.exec(
       `SELECT min("index") AS first FROM TMTask WHERE type = ? AND trashed = 0 AND area IS ?`,
-      projectType,
+      typeCodes.project,
       area ?? null,
     );
     const first = row === undefined ? null : numberColumn(row, "first");
     return first === null ? 0 : first - indexStep;
   }
 
-  /** openTodos counts a project's open to-dos, under its headings or not. */
+  /** Counts a project's open to-dos, under its headings or not. */
   openTodos(project: string): number {
     const [row] = this.#db.exec(
       `SELECT COUNT(*) AS count FROM TMTask
 WHERE type = ? AND status = ? AND trashed = 0
   AND (project = ? OR heading IN (SELECT uuid FROM TMTask WHERE project = ? AND type = ?))`,
-      todoType,
-      statusOpen,
+      typeCodes.todo,
+      statusCodes.incomplete,
       project,
       project,
-      headingType,
+      typeCodes.heading,
     );
-    return row === undefined ? 0 : (numberColumn(row, "count") ?? 0);
+    return requiredNumber(row, "count");
   }
 
-  /** openHeadings returns a project's headings that are not archived. */
+  /** Returns a project's headings that are not archived. */
   openHeadings(project: string): string[] {
     return this.#db
       .exec(
         `SELECT uuid FROM TMTask WHERE project = ? AND type = ? AND status = ? AND trashed = 0 ORDER BY "index"`,
         project,
-        headingType,
-        statusOpen,
+        typeCodes.heading,
+        statusCodes.incomplete,
       )
-      .map((row) => textColumn(row, "uuid") ?? "");
+      .map((row) => requiredText(row, "uuid"));
   }
 
-  /** hasIssues reports whether a sync could not apply a change the history holds for an object or its checklist. */
+  /** Reports whether a sync could not apply a change the history holds for an object or its checklist. */
   hasIssues(uuid: string): boolean {
     const [row] = this.#db.exec(
       `SELECT 1 AS found FROM sync_issues
@@ -136,7 +135,7 @@ WHERE object = ? OR object IN (SELECT uuid FROM TMChecklistItem WHERE task = ?) 
     return row !== undefined;
   }
 
-  /** containerProblem says why the project or heading a to-do sits in keeps it from being written, if one does. */
+  /** Why the project or heading a to-do sits in keeps it from being written, if one does. */
   containerProblem(uuid: string): string | undefined {
     const [row] = this.#db.exec(
       `SELECT HEADING.trashed AS heading_trashed, PROJECT.trashed AS project_trashed,
@@ -155,7 +154,7 @@ WHERE TASK.uuid = ?`,
     return undefined;
   }
 
-  /** exists reports whether the replica holds an object as a to-do, project, heading, or checklist item. */
+  /** Reports whether the replica holds an object as a to-do, project, heading, or checklist item. */
   exists(uuid: string): boolean {
     const [row] = this.#db.exec(
       `SELECT 1 AS found FROM TMTask WHERE uuid = ? UNION ALL SELECT 1 FROM TMChecklistItem WHERE uuid = ? LIMIT 1`,
@@ -166,7 +165,7 @@ WHERE TASK.uuid = ?`,
   }
 
   /**
-   * checkReferences refuses a commit that points at a project, heading, area, tag, or to-do the replica does not
+   * Refuses a commit that points at a project, heading, area, tag, or to-do the replica does not
    * hold live, which a sync since the lookup, or another device, may have taken away.
    */
   checkReferences(body: CommitBody): void {
@@ -178,9 +177,9 @@ WHERE TASK.uuid = ?`,
     const tasks = (value: unknown): string[] =>
       (readIdList(value ?? []) ?? []).filter((id) => !created.has(id));
     for (const change of Object.values(body)) {
-      for (const id of tasks(change.p["pr"])) this.#requireTask(id, projectType, "project");
-      for (const id of tasks(change.p["agr"])) this.#requireTask(id, headingType, "heading");
-      for (const id of tasks(change.p["ts"])) this.#requireTask(id, todoType, "to-do");
+      for (const id of tasks(change.p["pr"])) this.#requireTask(id, typeCodes.project, "project");
+      for (const id of tasks(change.p["agr"])) this.#requireTask(id, typeCodes.heading, "heading");
+      for (const id of tasks(change.p["ts"])) this.#requireTask(id, typeCodes.todo, "to-do");
       for (const id of readIdList(change.p["ar"] ?? []) ?? []) this.#require("TMArea", id, "area");
       for (const id of readIdList(change.p["tg"] ?? []) ?? []) this.#require("TMTag", id, "tag");
     }
@@ -212,6 +211,6 @@ WHERE TASK.uuid = ?`,
 
 function gone(kind: string, uuid: string): InputError {
   return new InputError(
-    `things3: the ${kind} ${goQuote(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
+    `the ${kind} ${JSON.stringify(uuid)} is no longer in Things, or is in the Trash or a repeating series; nothing was sent`,
   );
 }

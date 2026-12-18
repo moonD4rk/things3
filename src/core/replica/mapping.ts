@@ -10,7 +10,7 @@ import {
 } from "./codecs.ts";
 import type { Decoded } from "./codecs.ts";
 
-/** Codec names how a wire property becomes a column value; `note` needs the current text (see fold). */
+/** How a wire property becomes a column value; `note` needs the current text (see fold). */
 export type Codec =
   | "text"
   | "integer"
@@ -22,27 +22,27 @@ export type Codec =
   | "json"
   | "note";
 
-/** ColumnMapping maps one wire property key to one column of the app's table. */
+/** Maps one wire property key to one column of the app's table. */
 export interface ColumnMapping {
   readonly key: string;
   readonly column: string;
   readonly codec: Codec;
 }
 
-/** TagMapping maps a wire tag list to the rows of a link table. */
+/** Maps a wire tag list to the rows of a link table. */
 export interface TagMapping {
   readonly key: string;
   readonly table: string;
   readonly owner: string;
 }
 
-/** EntityMapping maps one entity kind, whatever its version, to its table in the app's schema. */
+/** Maps one entity kind, whatever its version, to its table in the app's schema. */
 export interface EntityMapping {
   readonly entity: string;
   readonly table: string;
   readonly columns: readonly ColumnMapping[];
   readonly tags: TagMapping | undefined;
-  /** ignored lists wire keys the replica deliberately leaves to the raw pages. */
+  /** Lists wire keys the replica deliberately leaves to the raw pages. */
   readonly ignored: readonly string[];
 }
 
@@ -126,20 +126,20 @@ const tag: EntityMapping = {
   ignored: ["xx"],
 };
 
-/** entityMappings are the entity kinds the replica keeps, by name without version. */
+/** The entity kinds the replica keeps, by name without version. */
 export const entityMappings: ReadonlyMap<string, EntityMapping> = new Map(
   [task, checklistItem, area, tag].map((mapping) => [mapping.entity, mapping]),
 );
 
-/** objectTables are the tables that hold objects by identifier, which a tombstone may name. */
+/** The tables that hold objects by identifier, which a tombstone may name. */
 export const objectTables: readonly string[] = [task, checklistItem, area, tag].map((m) => m.table);
 
-/** linkTables are the tag link tables with the column that names the owning object. */
+/** The tag link tables with the column that names the owning object. */
 export const linkTables: readonly TagMapping[] = [task.tags, area.tags].filter(
   (link): link is TagMapping => link !== undefined,
 );
 
-/** ignoredEntities are kinds the replica deliberately leaves to the raw pages. */
+/** Kinds the replica deliberately leaves to the raw pages. */
 export const ignoredEntities: readonly string[] = ["Settings", "Command"];
 
 const decoders: Readonly<Record<Exclude<Codec, "note">, (value: unknown) => Decoded>> = {
@@ -153,7 +153,7 @@ const decoders: Readonly<Record<Exclude<Codec, "note">, (value: unknown) => Deco
   json: decodeJson,
 };
 
-/** decodeColumn converts a wire value for every codec but `note`, which fold applies itself. */
+/** Converts a wire value for every codec but `note`, which fold applies itself. */
 export function decodeColumn(codec: Exclude<Codec, "note">, value: unknown): Decoded {
   return decoders[codec](value);
 }

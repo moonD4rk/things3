@@ -1,6 +1,6 @@
 # RFC 019: Things Cloud Sync and the Replica
 
-Status: Draft Author: @moonD4rk Date: 2026-12-16
+Status: Implemented Author: @moonD4rk Date: 2026-12-16
 
 ## Summary
 
@@ -115,10 +115,11 @@ Failures:
 
 - A start index beyond the head is reported by one reference as an HTTP 500. The client re-reads the head and corrects the cursor rather than retrying blindly.
 - A changed history key means the account was reset. The replica is cleared and rebuilt.
+- Credentials of another account must not reach a replica built for the first one, since the history key alone reads and writes a history. The replica keeps a digest of the email it was synced with, never the email. When the digest differs, the sync asks the service for the account's history key before anything else, a freshness skip included, and rebuilds the replica if the key differs; the same key, as after a change of email, only updates the digest.
 - A schema version above the highest validated one does not stop reads. It disables writes (RFC 021) and is logged.
 - An authentication failure is surfaced as it is; the service never retries a rejected password.
 
-Platform limits that shape this design, to be measured rather than assumed: on the Workers free plan a request may make 50 subrequests and a Durable Object may write 100,000 rows a day; the free-plan CPU allowance for a Durable Object is not stated clearly in the documentation.
+Platform limits that shape this design, to be measured rather than assumed: on the Workers free plan a request may make 50 subrequests and a Durable Object may write 100,000 rows a day; the free-plan CPU allowance for a Durable Object is not stated clearly in the documentation. Amendment 3 measures them on a deployment.
 
 ### 7. The feasibility spike
 
@@ -182,3 +183,33 @@ What remains open, and what closes it:
 | `dds`, `icp`, `do`, and `lai` away from their defaults | A dismissed deadline, a paused series, a deadline lead time, and a reminder interaction |
 | The size and cost of a real history | A GET-only run of the spike on a real account, by its owner |
 | Latency from Cloudflare's network | A deployment, deferred to the end of the rewrite |
+
+## Amendment 2: A Real Account (2026-12-17)
+
+Once every gate of RFC 021 had passed, the replica was run against a real account at its owner's request, read-only apart from the single create of gate 5, and compared with the app's database on a Mac signed in to the same account.
+
+| Question | Result |
+| --- | --- |
+| How large is a real history? | 13,687 commits in 9 pages, 7.4 MB of JSON. A first sync from Node took about 6 s and left a 9.6 MB replica. |
+| Is the mapping complete? | Every replicated column of 5,527 tasks, 195 checklist items, 7 areas, 91 tags, and 915 task tags equals the app's database, except two notes (below). `dds`, `icp`, and `lai` now match away from their defaults; `do` has still been seen only at its default. |
+| Where does the next occurrence come from? | Ten paused series added a rule: the app clears `rt1_nextInstanceStartDate` while a series is paused (`icp`) and keeps `tir`. The generated column does the same, and `replicaVersion` 3 refolds existing replicas. |
+| Which unit do note patches count? | UTF-8 bytes. All 5,979 full texts carry a matching checksum. Of 464 edits sent as patches, 462 apply at UTF-8 byte offsets, 268 of the 270 that touch non-ASCII text among them; at UTF-16 or code-point offsets only 301 would. |
+
+The two patches that fail were computed by the app against a text the history never held: the app's own note matches the patch's checksum, but no earlier change yields the text the patch expects. The replica keeps the earlier text, records the issue, and refuses writes to those two items, as Amendment 1 decided.
+
+Still open: latency from Cloudflare's network and the cost of a first sync of a real history inside a Durable Object, both waiting for a deployment. Amendment 3 answers both.
+
+## Amendment 3: A Real Account on Cloudflare (2026-12-17)
+
+Amendment 2 left two questions for a deployment. The Worker was deployed to its owner's Cloudflare account on the Workers free plan, read-only, and measured with the Durable Object's own counters and Cloudflare's invocation logs, first with the test account and then with the real account of Amendment 2.
+
+| Question | Result |
+| --- | --- |
+| What does a first sync of a real history cost in a Durable Object? | 13,687 commits in 7 pages (7.4 MB) folded in one invocation: 661 ms of CPU, 5.7 s of wall time, 200,687 rows read, and 47,604 rows written. The invocation was not stopped. The Node replica of Amendment 2 holds 9 pages because two later syncs added small ones. |
+| Does it build the same replica? | The row counts equal the Node replica's: 5,527 tasks, 195 checklist items, 7 areas, 91 tags, 915 task tags, and the same two note issues. |
+| What does a tool call cost? | CPU in the object: median 5 ms, 90th percentile 13 ms, at most 67 ms; in the Worker in front of it, at most 3 ms. Rows read, as billed: about 5,600 for `today`, `inbox`, `anytime`, and `list_projects`, which scan the task table once; about 11,400 for `upcoming` and `someday`; 565 for `logbook`; 40 to 210 for areas and tags; and 23,000 for a search. Rows written: 2, the sync's cursor. |
+| How long does a tool call take? | 210 to 320 ms end to end, about 200 ms of it the sync that precedes every call. |
+
+The free plan documents 10 ms of CPU per Worker invocation, and the Durable Object limits list 30 s per request without naming a plan; the object ran 661 ms without being stopped. The first sync's seven pages fit one invocation of 25 pages, so the chain of alarms of section 6 was not needed for this account; it stays for larger histories and for a stricter limit.
+
+The plan's daily allowances bind before its CPU limit. The 5 million rows read allow about 900 view calls or 200 searches a day for this account, and the 100,000 rows written allow two first syncs. Every row a statement scans is billed, `COUNT(*)` included.

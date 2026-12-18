@@ -1,18 +1,19 @@
-import { goQuote } from "../../../core/quote.ts";
+import { WriteRefusedError } from "../../../core/backend.ts";
 import type { Calendar } from "../../../core/readmodel/calendar.ts";
-import { startName, statusName, stoppedAt } from "../../../core/readmodel/model.ts";
+import { stoppedAt } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { repeatText } from "../../../core/readmodel/repeat.ts";
+import { AmbiguousError } from "../../../core/resolve/resolve.ts";
+import { maxCandidates } from "../../../core/tools/result.ts";
 
-/** Format is the output format the --text, --json, and --yaml switches select. */
+/** The output format the --text, --json, and --yaml switches select. */
 export type Format = "text" | "json" | "yaml";
 
-/** shortUuid is the first eight characters of an identifier, as rows show it. */
-export function shortUuid(uuid: string): string {
-  return uuid.length > 8 ? uuid.slice(0, 8) : uuid;
+function shortUuid(uuid: string): string {
+  return uuid.slice(0, 8);
 }
 
-/** itemLine renders one row: STATUS UUID TITLE [| date] [| @container] [| #tags] [| repeats]. */
+/** Renders one row: STATUS UUID TITLE [| date] [| @container] [| #tags] [| repeats]. */
 export function itemLine(item: Item, calendar: Calendar, container = true): string {
   const segments = [
     `${statusMark(item).padEnd(8)} ${shortUuid(item.uuid).padEnd(9)} ${item.title}`,
@@ -24,7 +25,7 @@ export function itemLine(item: Item, calendar: Calendar, container = true): stri
   return segments.filter((segment) => segment !== "").join(" | ");
 }
 
-/** listHeader is the column header above a flat list of rows. */
+/** The column header above a flat list of rows. */
 export const listHeader = "STATUS   UUID      TITLE";
 
 // A to-do's checkbox is square and a project's round, as in the app, so a mixed list needs no type column.
@@ -32,14 +33,13 @@ function statusMark(item: Item): string {
   return item.type === "project" ? `(${statusFill(item.status)})` : checkbox(item.status);
 }
 
-function checkbox(status: number): string {
+function checkbox(status: Item["status"]): string {
   return `[${statusFill(status)}]`;
 }
 
-function statusFill(status: number): string {
-  const name = statusName(status);
-  if (name === "completed") return "x";
-  if (name === "canceled") return "-";
+function statusFill(status: Item["status"]): string {
+  if (status === "completed") return "x";
+  if (status === "canceled") return "-";
   return " ";
 }
 
@@ -51,13 +51,13 @@ function relevantDate(item: Item, calendar: Calendar): string {
   return item.startDate ?? "";
 }
 
-/** containerOf is the "@Project / Heading" or "@Area" segment of a row, or "" for an item on its own. */
+/** The "@Project / Heading" or "@Area" segment of a row, or "" for an item on its own. */
 export function containerOf(item: Item): string {
-  if (item.type === "project" || item.projectTitle === "") {
-    return item.areaTitle === "" ? "" : `@${item.areaTitle}`;
-  }
-  if (item.headingTitle === "") return `@${item.projectTitle}`;
-  return `@${item.projectTitle} / ${item.headingTitle}`;
+  const area = item.area?.title ?? "";
+  const project = item.type === "todo" ? (item.project?.title ?? "") : "";
+  if (project === "") return area === "" ? "" : `@${area}`;
+  const heading = item.type === "todo" ? (item.heading?.title ?? "") : "";
+  return heading === "" ? `@${project}` : `@${project} / ${heading}`;
 }
 
 function tagText(tags: readonly string[]): string {
@@ -72,12 +72,15 @@ function repeatMarker(item: Item): string {
   return "repeats";
 }
 
-/** todoDetail renders one to-do in full, as show prints it. */
+/** Renders one to-do in full, as show prints it. */
 export function todoDetail(todo: Todo, calendar: Calendar): string {
   const lines = [...headLines(todo)];
-  if (todo.projectTitle !== "") lines.push(`Project:  ${todo.projectTitle}`);
-  if (todo.areaTitle !== "") lines.push(`Area:     ${todo.areaTitle}`);
-  if (todo.headingTitle !== "") lines.push(`Heading:  ${todo.headingTitle}`);
+  const project = todo.project?.title ?? "";
+  const area = todo.area?.title ?? "";
+  const heading = todo.heading?.title ?? "";
+  if (project !== "") lines.push(`Project:  ${project}`);
+  if (area !== "") lines.push(`Area:     ${area}`);
+  if (heading !== "") lines.push(`Heading:  ${heading}`);
   lines.push(...tailLines(todo, calendar));
   if (todo.checklist.length > 0) {
     lines.push(
@@ -89,10 +92,11 @@ export function todoDetail(todo: Todo, calendar: Calendar): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** projectDetail renders one project in full, as show prints it. */
+/** Renders one project in full, as show prints it. */
 export function projectDetail(project: Project, calendar: Calendar): string {
   const lines = [...headLines(project)];
-  if (project.areaTitle !== "") lines.push(`Area:     ${project.areaTitle}`);
+  const area = project.area?.title ?? "";
+  if (area !== "") lines.push(`Area:     ${area}`);
   lines.push(...tailLines(project, calendar));
   return `${lines.join("\n")}\n`;
 }
@@ -101,8 +105,8 @@ function headLines(item: Item): string[] {
   const lines = [
     `Title:    ${item.title}`,
     `UUID:     ${item.uuid}`,
-    `Status:   ${statusName(item.status)}`,
-    `Start:    ${startName(item.start)}`,
+    `Status:   ${item.status}`,
+    `Start:    ${item.start}`,
   ];
   if (item.trashed) lines.push("Trashed:  yes");
   if (item.repeating) {
@@ -124,13 +128,13 @@ function tailLines(item: Item, calendar: Calendar): string[] {
   return lines;
 }
 
-/** encode writes a value as indented JSON or as YAML, ending in a newline. */
+/** Writes a value as indented JSON or as YAML, ending in a newline. */
 export function encode(value: unknown, format: "json" | "yaml"): string {
   return format === "json" ? `${JSON.stringify(value, null, 2)}\n` : toYaml(value);
 }
 
-/** toYaml writes JSON-shaped data as block YAML; a string that could read as anything else is quoted. */
-export function toYaml(value: unknown): string {
+/** Writes JSON-shaped data as block YAML; a string that could read as anything else is quoted. */
+function toYaml(value: unknown): string {
   return `${yamlLines(value, "").join("\n")}\n`;
 }
 
@@ -185,45 +189,20 @@ function quoted(text: string): string {
   );
 }
 
-/** Candidate is one row of an ambiguity report. */
-export interface Candidate {
-  readonly uuid: string;
-  readonly type: string;
-  readonly title: string;
+/** Exits 2 for an ambiguous query, which a rerun with one of its candidates fixes, and 1 otherwise. */
+export function exitCodeOf(error: unknown): number {
+  return error instanceof AmbiguousError ? 2 : 1;
 }
 
-/** CliError is a failure with its exit code: 2 for an ambiguous query, which carries the candidates; 1 otherwise. */
-export class CliError extends Error {
-  readonly exitCode: number;
-  readonly candidates: readonly Candidate[];
-
-  constructor(message: string, exitCode = 1, candidates: readonly Candidate[] = []) {
-    super(message);
-    this.exitCode = exitCode;
-    this.candidates = candidates;
-  }
-}
-
-/** notFoundError is the failure of a query that names nothing. */
-export function notFoundError(query: string): CliError {
-  return new CliError(`no item matches ${goQuote(query)}`);
-}
-
-/** ambiguousError is the failure of a query that names several items. */
-export function ambiguousError(query: string, candidates: readonly Candidate[]): CliError {
-  return new CliError(`query ${goQuote(query)} matches ${candidates.length} items`, 2, candidates);
-}
-
-const maxCandidates = 10;
-
-/** errorText renders a failure for standard error in the selected format. */
-export function errorText(error: CliError | Error, format: Format): string {
-  const candidates = error instanceof CliError ? error.candidates : [];
+/** Renders a failure for standard error in the selected format; an ambiguous query lists its candidates. */
+export function errorText(error: unknown, format: Format): string {
+  const message = errorMessage(error);
+  const candidates = error instanceof AmbiguousError ? candidatesOf(error) : [];
   if (format !== "text") {
-    const payload = { error: error.message, ...(candidates.length > 0 ? { candidates } : {}) };
+    const payload = { error: message, ...(candidates.length > 0 ? { candidates } : {}) };
     return format === "json" ? `${JSON.stringify(payload)}\n` : toYaml(payload);
   }
-  const lines = [`Error: ${error.message}`];
+  const lines = [`Error: ${message}`];
   if (candidates.length > 0) {
     for (const candidate of candidates.slice(0, maxCandidates)) {
       lines.push(`  ${candidate.uuid.padEnd(8)}  ${candidate.type.padEnd(8)}  ${candidate.title}`);
@@ -236,4 +215,17 @@ export function errorText(error: CliError | Error, format: Format): string {
     );
   }
   return `${lines.join("\n")}\n`;
+}
+
+function errorMessage(error: unknown): string {
+  if (error instanceof WriteRefusedError) return `${error.message}; ${error.hint}`;
+  return error instanceof Error ? error.message : String(error);
+}
+
+function candidatesOf(error: AmbiguousError): { uuid: string; type: string; title: string }[] {
+  return error.matches.map((match) => ({
+    uuid: shortUuid(match.uuid),
+    type: match.type,
+    title: match.title,
+  }));
 }

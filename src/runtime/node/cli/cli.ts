@@ -1,10 +1,13 @@
 import type { Backend, WriteMode } from "../../../core/backend.ts";
-import { checkGlobals, commands, globalFlags, toCliError } from "./commands.ts";
-import type { Call, Environment, Opened, Selection } from "./commands.ts";
+import { emptyToUndefined } from "../../../core/text.ts";
+import { version } from "../../../core/version.ts";
+import { commands } from "./commands.ts";
 import { completionScript, shells } from "./completion.ts";
-import { helpText, parse, switchesOf, UsageError } from "./parse.ts";
+import { checkGlobals, globalFlags } from "./context.ts";
+import type { Call, Environment, Selection } from "./context.ts";
+import { helpText, parse, switchesOf, unknownCommand, UsageError } from "./parse.ts";
 import type { Command, FlagValues } from "./parse.ts";
-import { errorText } from "./render.ts";
+import { errorText, exitCodeOf } from "./render.ts";
 import type { Format } from "./render.ts";
 
 const program = "things3";
@@ -12,9 +15,7 @@ const program = "things3";
 const helpCommand: Command<Call> = {
   name: "help",
   use: "help [command]",
-  summary: "Help about any command",
-  long: `Help provides help for any command in the application.
-Simply type ${program} help [path to command] for full details.`,
+  summary: "Show help for a command",
   args: [0, 8],
   run: () => Promise.resolve(),
 };
@@ -22,7 +23,7 @@ Simply type ${program} help [path to command] for full details.`,
 const completionCommand: Command<Call> = {
   name: "completion",
   use: "completion <shell>",
-  summary: "Generate the autocompletion script for bash, zsh, or fish",
+  summary: "Print a shell completion script for bash, zsh, or fish",
   examples: [
     "source <(things3 completion zsh)",
     "things3 completion bash > /usr/local/etc/bash_completion.d/things3",
@@ -30,16 +31,17 @@ const completionCommand: Command<Call> = {
   ],
   args: [1, 1],
   run: (call) => {
-    const shell = shells.find((name) => name === call.args[0]);
+    const [name = ""] = call.args;
+    const shell = shells.find((candidate) => candidate === name);
     if (shell === undefined) {
-      throw new UsageError(`unsupported shell "${call.args[0] ?? ""}": use bash, zsh, or fish`);
+      throw new UsageError(`unsupported shell "${name}": use bash, zsh, or fish`);
     }
     call.env.stdout(completionScript(shell, tree, globalFlags));
     return Promise.resolve();
   },
 };
 
-const root: Command<Call> = {
+const tree: Command<Call> = {
   name: program,
   use: program,
   summary: "Query and control Things 3 from the terminal",
@@ -47,35 +49,31 @@ const root: Command<Call> = {
 URL scheme, or anywhere through Things Cloud. Its commands mirror the app's
 sidebar views and interaction verbs.`,
   args: [0, 0],
+  flags: { version: { short: "v", kind: "boolean", usage: "show the version" } },
+  subcommands: [...commands, completionCommand, helpCommand],
   run: () => Promise.resolve(),
 };
 
-const tree: Command<Call> = { ...root, subcommands: [...commands, completionCommand, helpCommand] };
-
-/** runCli runs one command line and resolves with its exit code: 2 for an ambiguous query, 1 for any other failure. */
+/** Runs one command line and resolves with its exit code: 2 for an ambiguous query, 1 for any other failure. */
 export async function runCli(argv: readonly string[], env: Environment): Promise<number> {
-  // Errors met while reading the command line come out in the format it asks for, as Go's did.
+  // A command line that fails to parse still has its errors printed in the format it asks for.
   const switches = switchesOf(argv, globalFlags);
   let format = formatOf((name) => switches.has(name));
-  let opened: Opened | undefined;
+  using opened = new DisposableStack();
   try {
     const parsed = parse(tree, globalFlags, argv);
     format = formatOf((name) => parsed.flags.boolean(name));
     const command = parsed.path.at(-1);
+    if (command === tree && parsed.flags.boolean("version")) {
+      env.stdout(`${version}\n`);
+      return 0;
+    }
     if (command === helpCommand && !parsed.help) {
-      const topic = pathOf(parsed.args);
-      if (topic === undefined) {
-        const names = parsed.args.map((name) => `\`${name}\``).join(" ");
-        env.stdout(
-          `Unknown help topic [${names}]\n${helpText(program, [tree], globalFlags, true)}`,
-        );
-      } else {
-        env.stdout(helpText(program, topic, globalFlags));
-      }
+      env.stdout(helpText(topicOf(parsed.args), globalFlags));
       return 0;
     }
     if (command === undefined || parsed.help || command === tree) {
-      env.stdout(helpText(program, parsed.path, globalFlags));
+      env.stdout(helpText(parsed.path, globalFlags));
       return 0;
     }
     checkGlobals(parsed.flags);
@@ -89,9 +87,9 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
       selection,
       backend: () => {
         ready ??= (async () => {
-          opened = env.open(selection);
-          await opened.backend.prepare();
-          return opened.backend;
+          const { backend } = opened.use(env.open(selection));
+          await backend.prepare();
+          return backend;
         })();
         return ready;
       },
@@ -99,25 +97,24 @@ export async function runCli(argv: readonly string[], env: Environment): Promise
     await command.run(call);
     return 0;
   } catch (error) {
-    const failure = toCliError(error);
-    env.stderr(errorText(failure, format));
-    return failure.exitCode;
-  } finally {
-    opened?.close();
+    env.stderr(errorText(error, format));
+    return exitCodeOf(error);
   }
 }
 
-function pathOf(names: readonly string[]): Command<Call>[] | undefined {
-  const path: Command<Call>[] = [tree];
+function topicOf(names: readonly string[]): Command<Call>[] {
+  const path = [tree];
+  let current = tree;
   for (const name of names) {
-    const next = path.at(-1)?.subcommands?.find((command) => command.name === name);
-    if (next === undefined) return undefined;
+    const next = current.subcommands?.find((command) => command.name === name);
+    if (next === undefined) throw unknownCommand(name, current);
     path.push(next);
+    current = next;
   }
   return path;
 }
 
-// Go printed text when both --json and --yaml were set, the error about them included.
+// Conflicting formats are a usage error, and that error is printed as text.
 function formatOf(on: (name: string) => boolean): Format {
   if (on("json") && on("yaml")) return "text";
   if (on("json")) return "json";
@@ -130,13 +127,9 @@ function selectionOf(flags: FlagValues): Selection {
   if (flags.boolean("dry-run")) writeMode = "preview";
   else if (flags.boolean("no-verify")) writeMode = "send";
   return {
-    backend: optional(flags.string("backend")),
-    db: optional(flags.string("db")),
-    replica: optional(flags.string("replica")),
+    backend: emptyToUndefined(flags.string("backend")),
+    db: emptyToUndefined(flags.string("db")),
+    replica: emptyToUndefined(flags.string("replica")),
     writeMode,
   };
-}
-
-function optional(value: string): string | undefined {
-  return value === "" ? undefined : value;
 }

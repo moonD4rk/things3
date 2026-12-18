@@ -1,14 +1,17 @@
 import type { SqlValue } from "../sql.ts";
+import { nonEmpty } from "../text.ts";
 import { addDays, packCalendarDay } from "./calendar.ts";
 import type { Calendar, CalendarDay } from "./calendar.ts";
+import { startCodes, statusCodes, typeCodes } from "./codes.ts";
+import type { Start, Status, TaskType } from "./model.ts";
 
-/** TrashScope selects how a task query treats the Trash; excluded also drops items inside a trashed project. */
+/** Selects how a task query treats the Trash; excluded also drops items inside a trashed project. */
 export type TrashScope = "excluded" | "only" | "any";
 
-/** TemplateScope selects how a task query treats repeating templates, the rows that schedule a series. */
+/** Selects how a task query treats repeating templates, the rows that schedule a series. */
 export type TemplateScope = "excluded" | "only" | "any";
 
-/** TaskOrder names an ORDER BY of a task query, each matched against the order the app lists items in. */
+/** An ORDER BY of a task query, each matched against the order the app lists items in. */
 export type TaskOrder =
   | "sidebar"
   | "today"
@@ -17,59 +20,59 @@ export type TaskOrder =
   | "stoppedFirst"
   | "modifiedFirst";
 
-/** DateFilter tests a date: that it exists, that it is past or future, or how it compares with a day. */
+/** Tests a date: that it exists, that it is past or future, or how it compares with a day. */
 export type DateFilter =
   | { readonly exists: boolean }
   | { readonly relative: "future" | "past" }
   | { readonly operator: "=" | "<" | "<=" | ">" | ">="; readonly day: CalendarDay };
 
-/** TaskFilter is every condition a task query can carry; an unset field does not filter. */
+/** Every condition a task query can carry; an unset field does not filter. */
 export interface TaskFilter {
-  readonly uuid?: string;
-  readonly uuidPrefix?: string;
-  readonly title?: string;
-  readonly types?: readonly number[];
-  readonly status?: number;
-  /** closed keeps completed and canceled tasks; status takes precedence. */
-  readonly closed?: boolean;
-  readonly start?: number;
-  readonly area?: string;
-  readonly hasArea?: boolean;
-  readonly project?: string;
-  readonly hasProject?: boolean;
-  readonly heading?: string;
-  readonly hasHeading?: boolean;
-  readonly tag?: string;
-  readonly hasTags?: boolean;
-  readonly trash?: TrashScope;
-  readonly templates?: TemplateScope;
-  readonly startDate?: DateFilter;
-  readonly stopDate?: DateFilter;
-  readonly deadline?: DateFilter;
-  /** createdAfter keeps tasks created strictly after this instant, in Unix seconds. */
-  readonly createdAfter?: number;
-  readonly search?: string;
-  /** inToday keeps the tasks the app lists in Today. */
-  readonly inToday?: boolean;
-  /** inUpcoming keeps the tasks the app files under a future day in Upcoming. */
-  readonly inUpcoming?: boolean;
-  /** containerNotSomeday drops tasks of a Someday project, as Anytime does. */
-  readonly containerNotSomeday?: boolean;
-  /** containerOpen drops tasks of a closed project, which the Logbook folds into the project. */
-  readonly containerOpen?: boolean;
-  /** containerNotTrashed drops tasks of a trashed project, which the Trash folds into the project. */
-  readonly containerNotTrashed?: boolean;
-  readonly order?: TaskOrder;
-  readonly limit?: number;
+  readonly uuid?: string | undefined;
+  readonly uuidPrefix?: string | undefined;
+  readonly title?: string | undefined;
+  readonly types?: readonly TaskType[] | undefined;
+  readonly status?: Status | undefined;
+  /** Keeps completed and canceled tasks; status takes precedence. */
+  readonly closed?: boolean | undefined;
+  readonly start?: Start | undefined;
+  readonly area?: string | undefined;
+  readonly hasArea?: boolean | undefined;
+  readonly project?: string | undefined;
+  readonly hasProject?: boolean | undefined;
+  readonly heading?: string | undefined;
+  readonly hasHeading?: boolean | undefined;
+  readonly tag?: string | undefined;
+  readonly hasTags?: boolean | undefined;
+  readonly trash?: TrashScope | undefined;
+  readonly templates?: TemplateScope | undefined;
+  readonly startDate?: DateFilter | undefined;
+  readonly stopDate?: DateFilter | undefined;
+  readonly deadline?: DateFilter | undefined;
+  /** Keeps tasks created strictly after this instant, in Unix seconds. */
+  readonly createdAfter?: number | undefined;
+  readonly search?: string | undefined;
+  /** Keeps the tasks the app lists in Today. */
+  readonly inToday?: boolean | undefined;
+  /** Keeps the tasks the app files under a future day in Upcoming. */
+  readonly inUpcoming?: boolean | undefined;
+  /** Drops tasks of a Someday project, as Anytime does. */
+  readonly containerNotSomeday?: boolean | undefined;
+  /** Drops tasks of a closed project, which the Logbook folds into the project. */
+  readonly containerOpen?: boolean | undefined;
+  /** Drops tasks of a trashed project, which the Trash folds into the project. */
+  readonly containerNotTrashed?: boolean | undefined;
+  readonly order?: TaskOrder | undefined;
+  readonly limit?: number | undefined;
 }
 
-/** Query is a SQL statement with its bound parameters. */
+/** A SQL statement with its bound parameters. */
 export interface Query {
   readonly sql: string;
   readonly params: readonly SqlValue[];
 }
 
-/** QueryContext anchors relative filters: today, and the zone that turns instants into days. */
+/** Anchors relative filters: today, and the zone that turns instants into days. */
 export interface QueryContext {
   readonly today: CalendarDay;
   readonly calendar: Calendar;
@@ -90,12 +93,12 @@ const projectTrashed = "COALESCE(PROJECT.trashed, PROJECT_OF_HEADING.trashed, 0)
 const upcomingDate = `COALESCE((${startDate}), TASK.deadline)`;
 const hasChecklist = "EXISTS (SELECT 1 FROM TMChecklistItem ITEM WHERE ITEM.task = TASK.uuid)";
 
-/** taskTagsCondition is an EXISTS test over a task's tags, narrowed by cond; a dangling link never passes. */
-export function taskTagsCondition(cond = ""): string {
+/** An EXISTS test over a task's tags, narrowed by cond; a dangling link never passes. */
+function taskTagsCondition(cond = ""): string {
   return tagLinkCondition("TMTaskTag", "tasks", "TASK.uuid", cond);
 }
 
-/** areaTagsCondition is taskTagsCondition for an area's tags. */
+/** TaskTagsCondition for an area's tags. */
 export function areaTagsCondition(cond = ""): string {
   return tagLinkCondition("TMAreaTag", "areas", "AREA.uuid", cond);
 }
@@ -105,30 +108,30 @@ function tagLinkCondition(table: string, owner: string, ownerColumn: string, con
   return `EXISTS (SELECT 1 FROM ${table} LINK JOIN TMTag TAG ON TAG.uuid = LINK.tags WHERE LINK.${owner} = ${ownerColumn}${narrowed})`;
 }
 
-/** Conditions collects the conditions of a WHERE clause and the values they bind. */
+/** Collects the conditions of a WHERE clause and the values they bind. */
 export class Conditions {
   readonly #conditions: string[] = [];
   readonly #params: SqlValue[] = [];
 
-  /** add appends a condition and the values its placeholders bind. */
+  /** Appends a condition and the values its placeholders bind. */
   add(condition: string, ...params: SqlValue[]): void {
     this.#conditions.push(condition);
     this.#params.push(...params);
   }
 
-  /** equal adds column = value when value is set, else the existence test when exists is set. */
+  /** Adds column = value when value is set, else the existence test when exists is set. */
   equal(column: string, value: string | undefined, exists?: boolean): void {
     if (value !== undefined) this.add(`${column} = ?`, value);
     else if (exists !== undefined) this.add(`${column} IS ${exists ? "NOT " : ""}NULL`);
   }
 
-  /** truthy adds a boolean column test that reads NULL as nullDefault. */
+  /** Adds a boolean column test that reads NULL as nullDefault. */
   truthy(column: string, value: boolean | undefined, nullDefault: 0 | 1): void {
     if (value === undefined) return;
     this.add(`${value ? "" : "NOT "}IFNULL(${column}, ${nullDefault})`);
   }
 
-  /** tagged adds a tag test: a title takes precedence over has or has not. */
+  /** Adds a tag test: a title takes precedence over has or has not. */
   tagged(
     exists: (cond?: string) => string,
     title: string | undefined,
@@ -138,28 +141,28 @@ export class Conditions {
     else if (has !== undefined) this.add(`${has ? "" : "NOT "}${exists()}`);
   }
 
-  /** where renders the conditions joined with AND, or TRUE when there are none. */
+  /** Renders the conditions joined with AND, or TRUE when there are none. */
   get where(): string {
     return this.#conditions.length === 0 ? "TRUE" : this.#conditions.join("\n  AND ");
   }
 
-  /** params lists the bound values in placeholder order. */
+  /** Lists the bound values in placeholder order. */
   get params(): readonly SqlValue[] {
     return this.#params;
   }
 }
 
-/** containsCondition matches value as a substring, folding ASCII case as LIKE does, without a LIKE pattern. */
-export function containsCondition(column: string): string {
+/** Matches value as a substring, folding ASCII case as LIKE does, without a LIKE pattern. */
+function containsCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) > 0`;
 }
 
-/** prefixCondition matches value as a prefix, folding ASCII case as LIKE does. */
-export function prefixCondition(column: string): string {
+/** Matches value as a prefix, folding ASCII case as LIKE does. */
+function prefixCondition(column: string): string {
   return `instr(lower(${column}), lower(?)) = 1`;
 }
 
-/** buildTaskQuery renders the SELECT for a filter. */
+/** Renders the SELECT for a filter. */
 export function buildTaskQuery(filter: TaskFilter, context: QueryContext): Query {
   const conditions = taskConditions(filter, context);
   const limit =
@@ -219,18 +222,20 @@ function taskConditions(filter: TaskFilter, context: QueryContext): Conditions {
   }
   if (trash === "only") c.add("TASK.trashed = 1");
 
-  const types = filter.types ?? [];
-  if (types.length === 1) c.add(`TASK.type = ${integer(types[0])}`);
-  if (types.length > 1) c.add(`TASK.type IN (${types.map(integer).join(", ")})`);
-  if (filter.status !== undefined) c.add(`TASK.status = ${integer(filter.status)}`);
-  else if (filter.closed === true) c.add("TASK.status != 0");
-  if (filter.start !== undefined) c.add(`TASK.start = ${integer(filter.start)}`);
+  const types = (filter.types ?? []).map((type) => integer(typeCodes[type]));
+  const [only, ...more] = types;
+  if (only !== undefined) {
+    c.add(more.length === 0 ? `TASK.type = ${only}` : `TASK.type IN (${types.join(", ")})`);
+  }
+  if (filter.status !== undefined) c.add(`TASK.status = ${integer(statusCodes[filter.status])}`);
+  else if (filter.closed === true) c.add(`TASK.status != ${integer(statusCodes.incomplete)}`);
+  if (filter.start !== undefined) c.add(`TASK.start = ${integer(startCodes[filter.start])}`);
 
   c.equal("TASK.uuid", filter.uuid);
-  if (filter.uuidPrefix !== undefined && filter.uuidPrefix !== "") {
+  if (nonEmpty(filter.uuidPrefix)) {
     c.add(prefixCondition("TASK.uuid"), filter.uuidPrefix);
   }
-  if (filter.title !== undefined && filter.title !== "") {
+  if (nonEmpty(filter.title)) {
     c.add(containsCondition("TASK.title"), filter.title);
   }
 
@@ -263,7 +268,7 @@ function taskConditions(filter: TaskFilter, context: QueryContext): Conditions {
   packedDayCondition(c, "TASK.deadline", filter.deadline, context.today);
 
   if (filter.createdAfter !== undefined) c.add("TASK.creationDate > ?", filter.createdAfter);
-  if (filter.search !== undefined && filter.search !== "") {
+  if (nonEmpty(filter.search)) {
     c.add(
       `(${containsCondition("TASK.title")} OR ${containsCondition("TASK.notes")})`,
       filter.search,
@@ -289,8 +294,8 @@ function packedDayCondition(
   }
 }
 
-// The Go version compares the day of an instant in SQLite's localtime; comparing instants keeps that meaning
-// in any zone, including a Worker's, which has none.
+// Comparing instants, not days in SQLite's localtime, keeps a filter's meaning in any zone, a Worker's included,
+// which has none.
 function instantDayCondition(
   c: Conditions,
   column: string,
@@ -326,8 +331,8 @@ function instantDayCondition(
   }
 }
 
-// Both date encodings hold four-digit years; the floor is January 2 because the Go version's zero time packs
-// to "no date", and a comparison with the first of January must keep meaning the same thing.
+// Both date encodings hold four-digit years; the floor is January 2 because 0001-01-01 packs to "no date", and a
+// comparison with it must keep meaning the same thing.
 function clampDay(day: CalendarDay): CalendarDay {
   if (day < "0001-01-02") return "0001-01-02";
   return day > "9999-12-31" ? "9999-12-31" : day;
@@ -350,6 +355,6 @@ function taskOrder(order: TaskOrder): string {
   return taskOrders[order];
 }
 
-function integer(value: number | undefined): string {
-  return String(Math.trunc(value ?? 0));
+function integer(value: number): string {
+  return String(Math.trunc(value));
 }

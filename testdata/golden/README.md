@@ -25,3 +25,5 @@ go test ./internal/mcpserver -run '^TestGolden$' -update
 ```
 
 Without `-update` the test fails when an answer drifts from its file or a file has no case. The whole package runs in the zone of `meta.json`, whatever the machine's zone.
+
+Four files carry one edit by hand, since the TypeScript tools no longer start an error message with `things3: `: `add_project/error_when`, `add_todo/error_tag_comma`, `add_todo/error_when`, and `schedule/error_when`. A regenerated file drops that prefix the same way.

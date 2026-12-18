@@ -1,12 +1,12 @@
 import type { Calendar } from "../readmodel/calendar.ts";
-import { startName, statusName, stoppedAt } from "../readmodel/model.ts";
-import type { Area, Heading, Item, Tag } from "../readmodel/model.ts";
+import { stoppedAt } from "../readmodel/model.ts";
+import type { Area, Heading, Item, Ref, Tag } from "../readmodel/model.ts";
 import { repeatText } from "../readmodel/repeat.ts";
-import type { AreaOutput, ItemOutput, Ref, TagOutput } from "./result.ts";
+import type { AreaOutput, ItemOutput, TagOutput } from "./result.ts";
 
 const notesLimit = 200;
 
-/** itemOutput converts a to-do or project to the shape the tools report. */
+/** Converts a to-do or project to the shape the tools report. */
 export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
   const stopped = stoppedAt(item);
   const todo = item.type === "todo" ? item : undefined;
@@ -14,16 +14,12 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
     type: item.type,
     uuid: item.uuid,
     title: item.title,
-    status: statusName(item.status),
-    start: startName(item.start),
+    status: item.status,
+    start: item.start,
     ...(item.notes === "" ? {} : { notes: item.notes }),
-    ...(todo && todo.projectUuid !== ""
-      ? { project: { uuid: todo.projectUuid, title: todo.projectTitle } }
-      : {}),
-    ...(item.areaUuid === "" ? {} : { area: { uuid: item.areaUuid, title: item.areaTitle } }),
-    ...(todo && todo.headingUuid !== ""
-      ? { heading: { uuid: todo.headingUuid, title: todo.headingTitle } }
-      : {}),
+    ...(todo?.project === undefined ? {} : { project: refOutput(todo.project) }),
+    ...(item.area === undefined ? {} : { area: refOutput(item.area) }),
+    ...(todo?.heading === undefined ? {} : { heading: refOutput(todo.heading) }),
     ...(item.tags.length === 0 ? {} : { tags: item.tags }),
     ...(item.startDate === undefined ? {} : { when: item.startDate }),
     ...(item.deadline === undefined ? {} : { deadline: item.deadline }),
@@ -33,7 +29,7 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
           checklist: todo.checklist.map((line) => ({
             uuid: line.uuid,
             title: line.title,
-            status: statusName(line.status),
+            status: line.status,
           })),
         }
       : {}),
@@ -46,7 +42,7 @@ export function itemOutput(item: Item, calendar: Calendar): ItemOutput {
   };
 }
 
-/** shortenNotes cuts the notes of list items to 200 code points and flags each item it cut. */
+/** Cuts the notes of list items to 200 code points and flags each item it cut. */
 export function shortenNotes(items: readonly ItemOutput[]): ItemOutput[] {
   return items.map((item) => {
     const points = Array.from(item.notes ?? "");
@@ -55,7 +51,7 @@ export function shortenNotes(items: readonly ItemOutput[]): ItemOutput[] {
   });
 }
 
-/** areaOutput converts an area. */
+/** Converts an area. */
 export function areaOutput(area: Area): AreaOutput {
   return {
     uuid: area.uuid,
@@ -64,16 +60,20 @@ export function areaOutput(area: Area): AreaOutput {
   };
 }
 
-/** tagOutput converts a tag. */
+/** Converts a tag. */
 export function tagOutput(tag: Tag): TagOutput {
   return {
     uuid: tag.uuid,
     title: tag.title,
-    ...(tag.shortcut === "" ? {} : { shortcut: tag.shortcut }),
+    ...(tag.shortcut === undefined ? {} : { shortcut: tag.shortcut }),
   };
 }
 
-/** headingRef converts a heading to an inline reference. */
+/** Converts a heading to an inline reference. */
 export function headingRef(heading: Heading): Ref {
-  return { uuid: heading.uuid, title: heading.title };
+  return refOutput(heading);
+}
+
+function refOutput(ref: Ref): Ref {
+  return { uuid: ref.uuid, title: ref.title };
 }

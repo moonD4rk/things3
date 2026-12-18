@@ -4,25 +4,26 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { systemClock } from "../../core/clock.ts";
+import { CloudBackend, coalesceRuns } from "../../core/cloud-backend.ts";
 import { ThingsCloudClient } from "../../core/cloud/client.ts";
 import type { Logger } from "../../core/logger.ts";
 import { Calendar } from "../../core/readmodel/calendar.ts";
 import { ReadModel } from "../../core/readmodel/store.ts";
 import { defaultConfirmOptions } from "../../core/scheme/confirm.ts";
 import { readAuthToken, SchemeWriter } from "../../core/scheme/writer.ts";
-import { CloudBackend, singleFlight } from "../../core/sync/backend.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
+import { emptyToUndefined } from "../../core/text.ts";
 import { createServer } from "../../core/tools/server.ts";
 import { version } from "../../core/version.ts";
 import { findDatabase, openAppDatabase } from "./database.ts";
 import { runCli } from "./cli/cli.ts";
-import type { Opened, Selection, ServeOptions } from "./cli/commands.ts";
+import type { Opened, Selection, ServeOptions } from "./cli/context.ts";
 import { UsageError } from "./cli/parse.ts";
 import { leveledLogger } from "./logger.ts";
 import { schemeRunner } from "./scheme.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
-/** main runs the command line and resolves with the exit code. */
+/** Runs the command line and resolves with the exit code. */
 export function main(args: readonly string[]): Promise<number> {
   return runCli(args, {
     stdout: (text) => {
@@ -37,7 +38,7 @@ export function main(args: readonly string[]): Promise<number> {
 }
 
 function openBackend(selection: Selection, logger: Logger): Opened {
-  const kind = selection.backend ?? nonEmpty(process.env["THINGS_BACKEND"]) ?? "local";
+  const kind = selection.backend ?? emptyToUndefined(process.env["THINGS_BACKEND"]) ?? "local";
   if (kind === "local") return openLocal(selection);
   if (kind === "cloud") return openCloud(selection, logger);
   throw new UsageError(`invalid backend "${kind}": use local or cloud`);
@@ -45,7 +46,7 @@ function openBackend(selection: Selection, logger: Logger): Opened {
 
 async function serve(selection: Selection, options: ServeOptions): Promise<void> {
   const logger = leveledLogger(options.logLevel);
-  const opened = openBackend(selection, logger);
+  using opened = openBackend(selection, logger);
   const { readOnly, maxLimit } = options;
   const handle = serveStdio(
     () =>
@@ -57,20 +58,20 @@ async function serve(selection: Selection, options: ServeOptions): Promise<void>
     },
   );
   logger.info("serving MCP over stdio", { backend: opened.backend.kind, readOnly });
-  await new Promise<void>((resolve) => {
-    const stop = (): void => {
-      void handle.close().finally(() => {
-        process.stdin.destroy();
-        resolve();
-      });
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-    // A pipe closes at end of input; a file or /dev/null only ends.
-    process.stdin.once("end", resolve);
-    process.stdin.once("close", resolve);
-  });
-  opened.close();
+  await stopped();
+  await handle.close();
+  process.stdin.destroy();
+}
+
+// A signal stops the server, and so does the end of input: a pipe closes, a file or /dev/null only ends.
+function stopped(): Promise<undefined> {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  const stop = (): void => {
+    resolve(undefined);
+  };
+  process.once("SIGINT", stop).once("SIGTERM", stop);
+  process.stdin.once("end", stop).once("close", stop);
+  return promise;
 }
 
 function openLocal(selection: Selection): Opened {
@@ -93,15 +94,15 @@ function openLocal(selection: Selection): Opened {
         mode: selection.writeMode,
       }),
     },
-    close: () => {
+    [Symbol.dispose]: () => {
       db.close();
     },
   };
 }
 
 function openCloud(selection: Selection, logger: Logger): Opened {
-  const email = nonEmpty(process.env["THINGS_EMAIL"]);
-  const password = nonEmpty(process.env["THINGS_PASSWORD"]);
+  const email = emptyToUndefined(process.env["THINGS_EMAIL"]);
+  const password = emptyToUndefined(process.env["THINGS_PASSWORD"]);
   if (email === undefined || password === undefined) {
     throw new Error("the cloud backend needs THINGS_EMAIL and THINGS_PASSWORD");
   }
@@ -111,7 +112,7 @@ function openCloud(selection: Selection, logger: Logger): Opened {
     fetch: (url, init) => fetch(url, init),
     appInstanceId: "things3-node",
   });
-  const sync = singleFlight(async () => {
+  const sync = coalesceRuns(async () => {
     const report = await syncReplica({
       db,
       client,
@@ -135,7 +136,7 @@ function openCloud(selection: Selection, logger: Logger): Opened {
       writeMode: selection.writeMode,
       logger,
     }),
-    close: () => {
+    [Symbol.dispose]: () => {
       db.close();
     },
   };
@@ -143,10 +144,11 @@ function openCloud(selection: Selection, logger: Logger): Opened {
 
 // The replica holds the account's tasks and its history key, so only the user may read it.
 function replicaPath(given: string | undefined): string {
-  const dataHome = nonEmpty(process.env["XDG_DATA_HOME"]) ?? join(homedir(), ".local", "share");
+  const dataHome =
+    emptyToUndefined(process.env["XDG_DATA_HOME"]) ?? join(homedir(), ".local", "share");
   const path =
-    nonEmpty(given) ??
-    nonEmpty(process.env["THINGS_REPLICA"]) ??
+    emptyToUndefined(given) ??
+    emptyToUndefined(process.env["THINGS_REPLICA"]) ??
     join(dataHome, "things3", "replica.sqlite");
   mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   closeSync(openSync(path, "a", 0o600));
@@ -154,23 +156,21 @@ function replicaPath(given: string | undefined): string {
 }
 
 function accountCalendar(): Calendar {
-  const zone = nonEmpty(process.env["THINGS_TIMEZONE"]);
+  const zone = emptyToUndefined(process.env["THINGS_TIMEZONE"]);
   if (zone === undefined) return new Calendar(systemTimeZone());
   try {
     return new Calendar(zone);
-  } catch {
-    throw new UsageError("THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin");
+  } catch (error) {
+    throw new UsageError("THINGS_TIMEZONE must name an IANA time zone, such as Europe/Berlin", {
+      cause: error,
+    });
   }
 }
 
-// An empty or unknown TZ leaves the platform without a zone; Go reads that as UTC, and so does this.
+// An empty or unknown TZ leaves the platform without a zone, which counts as UTC.
 function systemTimeZone(): string {
   const zone: unknown = new Intl.DateTimeFormat().resolvedOptions().timeZone;
   return typeof zone === "string" && zone !== "Etc/Unknown" ? zone : "UTC";
-}
-
-function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
 }
 
 if (import.meta.main) process.exitCode = await main(process.argv.slice(2));

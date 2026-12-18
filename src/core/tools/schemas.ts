@@ -1,62 +1,86 @@
 import type { JsonSchemaType } from "@modelcontextprotocol/server";
 import type { BackendKind } from "../backend.ts";
 import { statuses } from "../change/change.ts";
-import { listIds } from "../scheme/url.ts";
+import type { Status } from "../readmodel/model.ts";
 import { viewNames } from "../readmodel/views.ts";
+import { listNames } from "../scheme/url.ts";
 
-/** JsonSchema is a JSON Schema document, as the tools advertise their inputs and outputs. */
+/** A JSON Schema document, as the tools advertise their inputs and outputs. */
 export type JsonSchema = JsonSchemaType;
 
-/** PageLimits are the page sizes of a session: the default, and the cap a caller may not exceed. */
+declare const accepts: unique symbol;
+
+/** A JSON Schema whose type records the value it accepts, so a tool's input type is inferred from it. */
+export interface Schema<T> extends JsonSchema {
+  readonly [accepts]?: T;
+}
+
+/** The value a schema accepts. */
+export type Infer<S> = S extends Schema<infer T> ? T : never;
+
+interface ObjectSchema<T> extends Schema<T> {
+  readonly type: "object";
+}
+
+type Shape = Readonly<Record<string, Schema<unknown>>>;
+
+type Fields<P extends Shape, R extends keyof P> = {
+  readonly [K in keyof P as K extends R ? K : never]: Infer<P[K]>;
+} & {
+  readonly [K in keyof P as K extends R ? never : K]?: Infer<P[K]> | undefined;
+};
+
+/** The page sizes of a session: the default, and the cap a caller may not exceed. */
 export interface PageLimits {
   readonly defaultLimit: number;
   readonly maxLimit: number;
 }
 
-/** statusFilters are the statuses list_projects and search accept. */
-export const statusFilters = ["incomplete", "completed", "canceled", "any"];
+const statusFilters: readonly (Status | "any")[] = ["incomplete", "completed", "canceled", "any"];
 
-/** searchTypes are the item types search accepts. */
-export const searchTypes = ["todo", "project", "any"];
+const searchTypes: readonly ("todo" | "project" | "any")[] = ["todo", "project", "any"];
 
-function described(schema: JsonSchema, description: string | undefined): JsonSchema {
+function described<T>(schema: Schema<T>, description: string | undefined): Schema<T> {
   return description === undefined ? schema : { ...schema, description };
 }
 
-function string(description?: string): JsonSchema {
-  return described({ type: "string" }, description);
+function string(description?: string): Schema<string> {
+  return described<string>({ type: "string" }, description);
 }
 
-function boolean(description?: string): JsonSchema {
-  return described({ type: "boolean" }, description);
+function boolean(description?: string): Schema<boolean> {
+  return described<boolean>({ type: "boolean" }, description);
 }
 
-function integer(description?: string): JsonSchema {
-  return described({ type: "integer" }, description);
+function integer(description?: string): Schema<number> {
+  return described<number>({ type: "integer" }, description);
 }
 
-function enumeration(values: readonly string[], description: string): JsonSchema {
+function enumeration<V extends string>(values: readonly V[], description: string): Schema<V> {
   return { type: "string", enum: values, description };
 }
 
-function list(items: JsonSchema, description?: string): JsonSchema {
-  return described({ type: ["null", "array"], items }, description);
+function list<T>(items: Schema<T>, description?: string): Schema<readonly T[] | null> {
+  return described<readonly T[] | null>({ type: ["null", "array"], items }, description);
 }
 
-function object(
-  properties: Readonly<Record<string, JsonSchema>>,
-  required: readonly string[],
-  nullable = false,
-): JsonSchema {
+function object<P extends Shape, R extends keyof P & string>(
+  properties: P,
+  required: readonly R[],
+): ObjectSchema<Fields<P, R>> {
   return {
-    type: nullable ? ["null", "object"] : "object",
+    type: "object",
     additionalProperties: false,
     properties,
     ...(required.length === 0 ? {} : { required }),
   };
 }
 
-const ref = object({ uuid: string(), title: string() }, ["uuid", "title"], true);
+function nullable<T>(schema: ObjectSchema<T>): Schema<T | null> {
+  return { ...schema, type: ["null", "object"] };
+}
+
+const ref = nullable(object({ uuid: string(), title: string() }, ["uuid", "title"]));
 const statusText = "incomplete, completed, or canceled";
 
 const itemProperties = {
@@ -88,31 +112,31 @@ const itemProperties = {
   trashed: boolean("true when the item is in the Trash, where it is read-only"),
   completed_at: string("when the item was completed or canceled, RFC 3339"),
 };
-const itemRequired = ["type", "uuid", "title", "status", "start"];
-const item = object(itemProperties, itemRequired);
+const item = object(itemProperties, ["type", "uuid", "title", "status", "start"]);
 
-const toolError = object(
-  {
-    code: string("one of invalid_input, not_found, ambiguous, execution_failed"),
-    message: string("human-readable explanation of the failure"),
-    hint: string("an optional suggestion for how to retry successfully"),
-    candidates: list(
-      object(
-        {
-          uuid: string("the full UUID to retry with"),
-          type: string("todo or project"),
-          title: string("the item title"),
-        },
-        ["uuid", "type", "title"],
+const toolError = nullable(
+  object(
+    {
+      code: string("one of invalid_input, not_found, ambiguous, execution_failed"),
+      message: string("human-readable explanation of the failure"),
+      hint: string("an optional suggestion for how to retry successfully"),
+      candidates: list(
+        object(
+          {
+            uuid: string("the full UUID to retry with"),
+            type: string("todo or project"),
+            title: string("the item title"),
+          },
+          ["uuid", "type", "title"],
+        ),
+        "for an ambiguous target, the matching items to disambiguate between",
       ),
-      "for an ambiguous target, the matching items to disambiguate between",
-    ),
-  },
-  ["code", "message"],
-  true,
+    },
+    ["code", "message"],
+  ),
 );
 
-function page(items: JsonSchema): JsonSchema {
+function page<T>(items: Schema<T>) {
   return object(
     {
       success: boolean(),
@@ -126,7 +150,10 @@ function page(items: JsonSchema): JsonSchema {
   );
 }
 
-function pageInput(limits: PageLimits): Record<string, JsonSchema> {
+function pageInput(limits: PageLimits): {
+  readonly limit: Schema<number>;
+  readonly page: Schema<number>;
+} {
   return {
     limit: {
       type: "integer",
@@ -138,25 +165,25 @@ function pageInput(limits: PageLimits): Record<string, JsonSchema> {
   };
 }
 
-/** itemPageOutput is the output of list_todos, list_projects, and search. */
+/** The output of list_todos, list_projects, and search. */
 export const itemPageOutput = page(item);
 
-/** areaPageOutput is the output of list_areas. */
+/** The output of list_areas. */
 export const areaPageOutput = page(
   object({ uuid: string(), title: string(), tags: list(string()) }, ["uuid", "title"]),
 );
 
-/** tagPageOutput is the output of list_tags. */
+/** The output of list_tags. */
 export const tagPageOutput = page(
   object({ uuid: string(), title: string(), shortcut: string() }, ["uuid", "title"]),
 );
 
-/** getOutput is the output of get. */
+/** The output of get. */
 export const getOutput = object(
   {
     success: boolean(),
     error: toolError,
-    item: object(itemProperties, itemRequired, true),
+    item: nullable(item),
     todos: list(item, "a project's incomplete todos"),
     headings: list(
       object({ uuid: string(), title: string() }, ["uuid", "title"]),
@@ -166,8 +193,8 @@ export const getOutput = object(
   ["success"],
 );
 
-/** writeOutput is the output of every write: whether it succeeded, and whether it was confirmed. */
-export function writeOutput(kind: BackendKind): JsonSchema {
+/** The output of every write: whether it succeeded, and whether it was confirmed. */
+export function writeOutput(kind: BackendKind) {
   return object(
     {
       success: boolean(),
@@ -178,17 +205,14 @@ export function writeOutput(kind: BackendKind): JsonSchema {
           : "whether the write read back from Things Cloud as it was sent",
       ),
       message: string(),
-      item: described(
-        object(itemProperties, itemRequired, true),
-        "the item as it stands after a confirmed write",
-      ),
+      item: described(nullable(item), "the item as it stands after a confirmed write"),
     },
     ["success", "verified"],
   );
 }
 
-/** openOutput is the output of open: the result of a write, with the link and whether it was followed. */
-export function openOutput(kind: BackendKind): JsonSchema {
+/** The output of open: the result of a write, with the link and whether it was followed. */
+export function openOutput(kind: BackendKind) {
   return object(
     {
       success: boolean(),
@@ -199,10 +223,7 @@ export function openOutput(kind: BackendKind): JsonSchema {
           : "true when the link was opened on this machine",
       ),
       message: string(),
-      item: described(
-        object(itemProperties, itemRequired, true),
-        "the item as it stands after a confirmed write",
-      ),
+      item: described(nullable(item), "the item as it stands after a confirmed write"),
       url: string("the things:/// link to the item, list, or search"),
       opened: boolean("true when the link was opened in the Things app on this machine"),
     },
@@ -210,26 +231,31 @@ export function openOutput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** listTodosInput is the input of list_todos. */
-export function listTodosInput(limits: PageLimits): JsonSchema {
+const days: Schema<number | null> = {
+  type: ["null", "integer"],
+  description: "day window for upcoming/logbook/deadlines; logbook defaults to 30, 0 = all",
+};
+
+/** The input of list_todos. */
+export function listTodosInput(limits: PageLimits) {
   return object(
     {
       view: enumeration(viewNames, "the sidebar view to list"),
       project: string("keep only todos in this project (UUID, prefix, or title)"),
       area: string("keep only items in this area (UUID, prefix, or title)"),
       tag: string("keep only items carrying this tag, case-insensitive"),
-      days: {
-        type: ["null", "integer"],
-        description: "day window for upcoming/logbook/deadlines; logbook defaults to 30, 0 = all",
-      },
+      days,
       ...pageInput(limits),
     },
     ["view"],
   );
 }
 
-/** listProjectsInput is the input of list_projects. */
-export function listProjectsInput(limits: PageLimits): JsonSchema {
+/** The arguments of list_todos. */
+export type ListTodosInput = Infer<ReturnType<typeof listTodosInput>>;
+
+/** The input of list_projects. */
+export function listProjectsInput(limits: PageLimits) {
   return object(
     {
       area: string("keep only projects in this area (UUID, prefix, or title)"),
@@ -241,13 +267,19 @@ export function listProjectsInput(limits: PageLimits): JsonSchema {
   );
 }
 
-/** pageOnlyInput is the input of list_areas and list_tags. */
-export function pageOnlyInput(limits: PageLimits): JsonSchema {
+/** The arguments of list_projects. */
+export type ListProjectsInput = Infer<ReturnType<typeof listProjectsInput>>;
+
+/** The input of list_areas and list_tags. */
+export function pageOnlyInput(limits: PageLimits) {
   return object(pageInput(limits), []);
 }
 
-/** searchInput is the input of search. */
-export function searchInput(limits: PageLimits): JsonSchema {
+/** The paging every list accepts. */
+export type PageInput = Infer<ReturnType<typeof pageOnlyInput>>;
+
+/** The input of search. */
+export function searchInput(limits: PageLimits) {
   return object(
     {
       query: string("the text to search for in titles and notes"),
@@ -260,7 +292,10 @@ export function searchInput(limits: PageLimits): JsonSchema {
   );
 }
 
-/** getInput is the input of get. */
+/** The arguments of search. */
+export type SearchInput = Infer<ReturnType<typeof searchInput>>;
+
+/** The input of get. */
 export const getInput = object(
   {
     id: string(
@@ -270,15 +305,21 @@ export const getInput = object(
   ["id"],
 );
 
-/** openInput is the input of open. */
+/** The arguments of get. */
+export type GetInput = Infer<typeof getInput>;
+
+/** The input of open. */
 export const openInput = object(
   {
     target: string("an item to reveal (UUID, prefix, or title)"),
-    view: enumeration(Object.keys(listIds), "a built-in list to open"),
+    view: enumeration(listNames, "a built-in list to open"),
     query: string("text to open the app's search for"),
   },
   [],
 );
+
+/** The arguments of open; exactly one must be set. */
+export type OpenInput = Infer<typeof openInput>;
 
 const whenText = "today, tomorrow, evening, anytime, someday, or YYYY-MM-DD";
 
@@ -288,8 +329,8 @@ function tagsText(kind: BackendKind): string {
     : "tag names; each must already exist in Things";
 }
 
-/** addTodoInput is the input of add_todo. */
-export function addTodoInput(kind: BackendKind): JsonSchema {
+/** The input of add_todo. */
+export function addTodoInput(kind: BackendKind) {
   return object(
     {
       title: string("the todo title"),
@@ -307,8 +348,11 @@ export function addTodoInput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** addProjectInput is the input of add_project. */
-export function addProjectInput(kind: BackendKind): JsonSchema {
+/** The arguments of add_todo. */
+export type AddTodoInput = Infer<ReturnType<typeof addTodoInput>>;
+
+/** The input of add_project. */
+export function addProjectInput(kind: BackendKind) {
   return object(
     {
       title: string("the project title"),
@@ -324,7 +368,10 @@ export function addProjectInput(kind: BackendKind): JsonSchema {
   );
 }
 
-/** completeInput is the input of complete. */
+/** The arguments of add_project. */
+export type AddProjectInput = Infer<ReturnType<typeof addProjectInput>>;
+
+/** The input of complete. */
 export const completeInput = object(
   {
     target: string("the item to update (UUID, prefix, or title)"),
@@ -333,7 +380,10 @@ export const completeInput = object(
   ["target", "status"],
 );
 
-/** scheduleInput is the input of schedule. */
+/** The arguments of complete. */
+export type CompleteInput = Infer<typeof completeInput>;
+
+/** The input of schedule. */
 export const scheduleInput = object(
   {
     target: string("the item to schedule (UUID, prefix, or title)"),
@@ -343,7 +393,10 @@ export const scheduleInput = object(
   ["target", "when"],
 );
 
-/** moveInput is the input of move. */
+/** The arguments of schedule. */
+export type ScheduleInput = Infer<typeof scheduleInput>;
+
+/** The input of move. */
 export const moveInput = object(
   {
     target: string("the item to move (UUID, prefix, or title)"),
@@ -352,7 +405,10 @@ export const moveInput = object(
   ["target", "to"],
 );
 
-/** editInput is the input of edit. */
+/** The arguments of move. */
+export type MoveInput = Infer<typeof moveInput>;
+
+/** The input of edit. */
 export const editInput = object(
   {
     target: string("the item to edit (UUID, prefix, or title)"),
@@ -374,3 +430,6 @@ export const editInput = object(
   },
   ["target"],
 );
+
+/** The arguments of edit. */
+export type EditInput = Infer<typeof editInput>;

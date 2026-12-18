@@ -1,13 +1,13 @@
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { describe, expect, it } from "vitest";
-import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
-import { ThingsCloudClient } from "../cloud/client.ts";
-import { Calendar } from "../readmodel/calendar.ts";
-import { create, FakeThingsCloud } from "../testing/fake-cloud.ts";
-import { createServer } from "../tools/server.ts";
-import { CloudBackend, ReplicaNotReadyError, singleFlight } from "./backend.ts";
-import { syncReplica } from "./sync.ts";
+import { NodeSqlDatabase } from "../runtime/node/sqlite.ts";
+import { CloudBackend, coalesceRuns, ReplicaNotReadyError } from "./cloud-backend.ts";
+import { ThingsCloudClient } from "./cloud/client.ts";
+import { Calendar } from "./readmodel/calendar.ts";
+import { create, FakeThingsCloud } from "./testing/fake-cloud.ts";
+import { createServer } from "./tools/server.ts";
+import { syncReplica } from "./sync/sync.ts";
 
 function todo(title: string): ReturnType<typeof create> {
   return create("Task6", { tt: title, tp: 0, ss: 0, st: 0, tr: false, ix: 0, cd: 1, md: 1 });
@@ -17,7 +17,7 @@ function cloudBackend(cloud: FakeThingsCloud, maxPages?: number): CloudBackend {
   const db = new NodeSqlDatabase(":memory:");
   const client = new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" });
   const clock = { now: () => Date.parse("2026-12-17T12:00:00Z") };
-  const sync = singleFlight(() =>
+  const sync = coalesceRuns(() =>
     syncReplica(
       { db, client, credentials: () => ({ email: cloud.email, password: cloud.password }), clock },
       maxPages === undefined ? {} : { maxPages },
@@ -86,10 +86,10 @@ describe("the cloud backend", () => {
   });
 });
 
-describe("singleFlight", () => {
+describe("coalesceRuns", () => {
   it("shares a running step among concurrent callers, then runs afresh", async () => {
     let runs = 0;
-    const step = singleFlight(async () => {
+    const step = coalesceRuns(async () => {
       runs += 1;
       await Promise.resolve();
       return runs;
@@ -102,7 +102,7 @@ describe("singleFlight", () => {
     const order: string[] = [];
     let release: (() => void) | undefined;
     let runs = 0;
-    const step = singleFlight(async () => {
+    const step = coalesceRuns(async () => {
       runs += 1;
       const run = runs;
       order.push(`start ${run}`);
@@ -125,7 +125,7 @@ describe("singleFlight", () => {
 
   it("lets the next call retry after a failure", async () => {
     let runs = 0;
-    const step = singleFlight(() => {
+    const step = coalesceRuns(() => {
       runs += 1;
       return runs === 1 ? Promise.reject(new Error("offline")) : Promise.resolve(runs);
     });

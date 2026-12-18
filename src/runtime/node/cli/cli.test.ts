@@ -1,33 +1,35 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished } from "vitest";
 import type { WriteMode } from "../../../core/backend.ts";
 import { isRecord } from "../../../core/json.ts";
 import { Calendar } from "../../../core/readmodel/calendar.ts";
-import { statusOpen } from "../../../core/readmodel/model.ts";
+import { version } from "../../../core/version.ts";
+import type { Ref, TaskFields } from "../../../core/readmodel/model.ts";
 import type { Item, Project, Todo } from "../../../core/readmodel/model.ts";
 import { ReadModel } from "../../../core/readmodel/store.ts";
+import { AmbiguousError } from "../../../core/resolve/resolve.ts";
 import * as views from "../../../core/readmodel/views.ts";
 import { defaultConfirmOptions } from "../../../core/scheme/confirm.ts";
 import { readAuthToken, SchemeWriter } from "../../../core/scheme/writer.ts";
 import { fixtureCopy } from "../fixture.ts";
 import type { FixtureCopy } from "../fixture.ts";
 import { runCli } from "./cli.ts";
-import { commands, globalFlags } from "./commands.ts";
-import type { Call, Environment, Selection, ServeOptions } from "./commands.ts";
+import { commands } from "./commands.ts";
+import { globalFlags } from "./context.ts";
+import type { Call, Environment, Selection, ServeOptions } from "./context.ts";
 import { defaultPageSize } from "./list.ts";
 import type { Command } from "./parse.ts";
 import { UsageError } from "./parse.ts";
-import { ambiguousError, containerOf, errorText } from "./render.ts";
+import { containerOf, errorText } from "./render.ts";
 
 const now = Date.parse("2025-04-01T12:00:00-04:00");
 const clock = { now: () => now };
 const calendar = new Calendar("America/New_York");
-const copies: FixtureCopy[] = [];
 
-// Fixture rows and counts the Go suite names.
+// Fixture rows and counts.
 const uuid = {
   todoInToday: "5pUx6PESj3ctFYbgth1PXY",
   completedInToday: "56dtXSk3A373M6n4eqGyr3",
@@ -42,32 +44,30 @@ const authToken = "vKkylosuSuGwxrz7qcklOw";
 const hint =
   "hint: rerun with a UUID from the list as the query (a prefix of 4 or more characters also works)";
 
-afterAll(() => {
-  for (const copy of copies) copy.remove();
-});
-
-/** Ran is what one command line printed and how it exited. */
+/** What one command line printed and how it exited. */
 interface Ran {
   readonly code: number;
   readonly stdout: string;
   readonly stderr: string;
-  /** sent are the things:/// URLs handed to the app, in order. */
+  /** The things:/// URLs handed to the app, in order. */
   readonly sent: readonly string[];
   readonly opened: readonly string[];
-  /** selections are the backends the command line asked for, in order. */
+  /** The backends the command line asked for, in order. */
   readonly selections: readonly Selection[];
-  /** served are the options of the MCP servers the command line started. */
+  /** The options of the MCP servers the command line started. */
   readonly served: readonly ServeOptions[];
 }
 
-/** cli runs a command line over a copy of the fixture, with the clock of the golden files. */
+/** Runs a command line over a copy of the fixture, with the clock of the golden files. */
 async function cli(...args: string[]): Promise<Ran> {
   return cliOn(fixture(), ...args);
 }
 
 function fixture(...statements: string[]): FixtureCopy {
   const copy = fixtureCopy(...statements);
-  copies.push(copy);
+  onTestFinished(() => {
+    copy[Symbol.dispose]();
+  });
   return copy;
 }
 
@@ -112,7 +112,7 @@ async function cliOn(copy: FixtureCopy, ...args: string[]): Promise<Ran> {
             mode,
           }),
         },
-        close: () => undefined,
+        [Symbol.dispose]: () => undefined,
       };
     },
     serve: (selection, options) => {
@@ -125,12 +125,12 @@ async function cliOn(copy: FixtureCopy, ...args: string[]): Promise<Ran> {
   return { code, stdout, stderr, sent, opened, selections, served };
 }
 
-/** fixtureModel reads a fresh copy of the fixture as the commands do, for expectations taken from the core. */
+/** Reads a fresh copy of the fixture as the commands do, for expectations taken from the core. */
 function fixtureModel(): ReadModel {
   return new ReadModel(fixture().db, clock, calendar);
 }
 
-/** uuidOf finds the entity of an exact title among those read from the fixture. */
+/** Finds the entity of an exact title among those read from the fixture. */
 function uuidOf(
   entities: readonly { readonly uuid: string; readonly title: string }[],
   title: string,
@@ -144,26 +144,26 @@ function lines(text: string): string[] {
   return text.split("\n").filter((line) => line !== "");
 }
 
-/** lineContaining is the first line of text that contains needle. */
+/** The first line of text that contains needle. */
 function lineContaining(text: string, needle: string): string {
   const line = text.split("\n").find((entry) => entry.includes(needle));
   if (line === undefined) throw new Error(`no line contains ${needle} in:\n${text}`);
   return line;
 }
 
-/** rows are the item rows of a text list: a square mark for a to-do, a round one for a project. */
+/** The item rows of a text list: a square mark for a to-do, a round one for a project. */
 function rows(text: string): string[] {
   return lines(text).filter((line) => line.startsWith("[") || line.startsWith("("));
 }
 
-/** headers are the lines of a text list that are neither rows, the column header, nor the footer. */
+/** The lines of a text list that are neither rows, the column header, nor the footer. */
 function headers(text: string): string[] {
   return lines(text).filter(
     (line) => !/^[[(]/u.test(line) && !line.startsWith("STATUS") && !line.startsWith("-- "),
   );
 }
 
-/** Envelope is the JSON of a list command: one page of items and where it sits in the whole list. */
+/** The JSON of a list command: one page of items and where it sits in the whole list. */
 interface Envelope {
   readonly items: readonly Readonly<Record<string, unknown>>[];
   readonly total: number;
@@ -171,7 +171,7 @@ interface Envelope {
   readonly pages: number;
 }
 
-/** envelope parses the JSON a list command prints. */
+/** Parses the JSON a list command prints. */
 function envelope(text: string): Envelope {
   const value = record(text);
   const items = value["items"];
@@ -191,26 +191,26 @@ function envelope(text: string): Envelope {
   return { items: objects, total, page, pages };
 }
 
-/** record parses JSON that must be an object. */
+/** Parses JSON that must be an object. */
 function record(text: string): Readonly<Record<string, unknown>> {
   const value: unknown = JSON.parse(text);
   if (!isRecord(value)) throw new Error(`not a JSON object:\n${text}`);
   return value;
 }
 
-/** stringField is a string field of a decoded item, or undefined when it is absent. */
+/** A string field of a decoded item, or undefined when it is absent. */
 function stringField(item: Readonly<Record<string, unknown>>, key: string): string | undefined {
   const value = item[key];
   return typeof value === "string" ? value : undefined;
 }
 
-/** yamlNumber reads a top-level whole number from YAML output. */
+/** Reads a top-level whole number from YAML output. */
 function yamlNumber(yaml: string, key: string): number | undefined {
   const match = new RegExp(`^${key}: (\\d+)$`, "mu").exec(yaml);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-/** sortDate is the instant --sort date orders an item by: when it closed, else its deadline, else its day. */
+/** The instant --sort date orders an item by: when it closed, else its deadline, else its day. */
 function sortDate(item: Readonly<Record<string, unknown>>): number | undefined {
   const stopped = stringField(item, "completed_at");
   if (stopped !== undefined) return Date.parse(stopped) / 1000;
@@ -218,21 +218,21 @@ function sortDate(item: Readonly<Record<string, unknown>>): number | undefined {
   return day === undefined ? undefined : calendar.startOf(day);
 }
 
-/** deadlineWindow counts the deadlines listed under the given flags, and those without a deadline. */
+/** Counts the deadlines listed under the given flags, and those without a deadline. */
 async function deadlineWindow(...flags: string[]): Promise<{ total: number; undated: number }> {
   const list = envelope((await cli("deadlines", "--json", "--all", ...flags)).stdout);
   const undated = list.items.filter((item) => item["deadline"] === undefined).length;
   return { total: list.total, undated };
 }
 
-/** logbookTitles are the titles of the whole logbook sorted by title, lowercased for comparison. */
+/** The titles of the whole logbook sorted by title, lowercased for comparison. */
 async function logbookTitles(...flags: string[]): Promise<string[]> {
   const args = ["logbook", "--days", "0", "--all", "--sort", "title", "--json", ...flags];
   const list = envelope((await cli(...args)).stdout);
   return list.items.map((item) => (stringField(item, "title") ?? "").toLowerCase());
 }
 
-/** candidateLines checks an ambiguity report in text: the error, one line per candidate, and the hint. */
+/** Checks an ambiguity report in text: the error, one line per candidate, and the hint. */
 function candidateLines(stderr: string, error: string, candidate: RegExp): string[] {
   const [first, ...rest] = lines(stderr);
   expect(first).toBe(`Error: ${error}`);
@@ -242,7 +242,7 @@ function candidateLines(stderr: string, error: string, candidate: RegExp): strin
   return candidates;
 }
 
-/** dryRunUrl runs a write with --dry-run and parses the things:/// URL it prints instead of sending. */
+/** Runs a write with --dry-run and parses the things:/// URL it prints instead of sending. */
 function dryRunUrl(...args: string[]): Promise<URL> {
   return dryRunUrlOn(fixture(), ...args);
 }
@@ -256,12 +256,12 @@ async function dryRunUrlOn(copy: FixtureCopy, ...args: string[]): Promise<URL> {
   return url;
 }
 
-/** params are the decoded parameters of a URL, so their order does not matter. */
+/** The decoded parameters of a URL, so their order does not matter. */
 function params(url: URL): Record<string, string> {
   return Object.fromEntries(url.searchParams);
 }
 
-/** documented lists a command tree, each command with its path as help names it. */
+/** Lists a command tree, each command with its path as help names it. */
 function documented(
   list: readonly Command<Call>[],
   parent = "",
@@ -272,14 +272,13 @@ function documented(
   });
 }
 
-const blank = {
+const blank: TaskFields = {
   uuid: "ItemUuid",
   title: "Item",
-  status: statusOpen,
+  status: "incomplete",
   notes: "",
-  start: 1,
-  areaUuid: "",
-  areaTitle: "",
+  start: "anytime",
+  area: undefined,
   tags: [],
   startDate: undefined,
   deadline: undefined,
@@ -294,28 +293,30 @@ const blank = {
   repeat: undefined,
 };
 
-/** todoIn is a to-do placed under the titled project, heading, and area. */
+/** A to-do placed under the titled project, heading, and area. */
 function todoIn(place: {
-  readonly projectTitle?: string;
-  readonly headingTitle?: string;
-  readonly areaTitle?: string;
+  readonly project?: string;
+  readonly heading?: string;
+  readonly area?: string;
 }): Todo {
   return {
     ...blank,
     type: "todo",
-    projectUuid: "",
-    projectTitle: "",
-    headingUuid: "",
-    headingTitle: "",
+    project: titled(place.project),
+    heading: titled(place.heading),
+    area: titled(place.area),
     evening: false,
     checklist: [],
-    ...place,
   };
 }
 
-/** projectIn is a project in the titled area, or on its own for "". */
-function projectIn(areaTitle: string): Project {
-  return { ...blank, type: "project", areaTitle };
+/** A project in the titled area, or on its own without one. */
+function projectIn(area?: string): Project {
+  return { ...blank, type: "project", area: titled(area) };
+}
+
+function titled(title: string | undefined): Ref | undefined {
+  return title === undefined ? undefined : { uuid: `${title}Uuid`, title };
 }
 
 describe("the command line", () => {
@@ -400,16 +401,16 @@ describe("views, collections, and lookups", () => {
     expect(envelope((await cli("anytime", "--json")).stdout).total).toBe(10);
   });
 
-  it.each<[string, readonly string[], (read: ReadModel) => Item[]]>([
-    ["inbox", ["inbox"], views.inbox],
-    ["today", ["today"], views.today],
-    ["upcoming", ["upcoming"], views.upcoming],
-    ["anytime", ["anytime"], views.anytime],
-    ["someday", ["someday"], views.someday],
-    ["deadlines", ["deadlines"], views.deadlines],
-    ["trash", ["trash"], views.trash],
-    ["logbook", ["logbook", "--days", "0"], views.logbook],
-  ])("prints exactly the core's %s view, in its order", async (_name, args, view) => {
+  it.for<{ name: string; args: readonly string[]; view: (read: ReadModel) => Item[] }>([
+    { name: "inbox", args: ["inbox"], view: views.inbox },
+    { name: "today", args: ["today"], view: views.today },
+    { name: "upcoming", args: ["upcoming"], view: views.upcoming },
+    { name: "anytime", args: ["anytime"], view: views.anytime },
+    { name: "someday", args: ["someday"], view: views.someday },
+    { name: "deadlines", args: ["deadlines"], view: views.deadlines },
+    { name: "trash", args: ["trash"], view: views.trash },
+    { name: "logbook", args: ["logbook", "--days", "0"], view: views.logbook },
+  ])("prints exactly the core's $name view, in its order", async ({ args, view }) => {
     const want = view(fixtureModel());
     expect(want.length).toBeGreaterThan(0);
     const ran = await cli(...args, "--all", "--json");
@@ -491,10 +492,10 @@ describe("views, collections, and lookups", () => {
     expect(ran.selections).toMatchObject([{ db: "elsewhere/main.sqlite" }]);
   });
 
-  it("refuses a stray argument in Cobra's words", async () => {
+  it("refuses a stray argument", async () => {
     const ran = await cli("inbox", "extra");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe('Error: unknown command "extra" for "things3 inbox"\n');
+    expect(ran.stderr).toBe("Error: things3 inbox takes no arguments\n");
   });
 
   it("prints text by default", async () => {
@@ -514,21 +515,15 @@ describe("views, collections, and lookups", () => {
   it("refuses --json with --yaml, naming both", async () => {
     const ran = await cli("inbox", "--json", "--yaml");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe(
-      "Error: if any flags in the group [text json yaml] are set none of the others can be; [json yaml] were all set\n",
-    );
+    expect(ran.stderr).toBe("Error: --json and --yaml cannot be used together\n");
   });
 
-  it("names the conflicting flags sorted, checking the groups by name, as Cobra does", async () => {
+  it("names the first pair of flags that exclude each other", async () => {
     const ran = await cli("add", "x", "--project", "P", "--area", "A", "--heading", "H");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe(
-      "Error: if any flags in the group [area heading] are set none of the others can be; [area heading] were all set\n",
-    );
-    const two = await cli("add", "x", "--project", "P", "--area", "A");
-    expect(two.stderr).toBe(
-      "Error: if any flags in the group [project area] are set none of the others can be; [area project] were all set\n",
-    );
+    expect(ran.stderr).toBe("Error: --project and --area cannot be used together\n");
+    const two = await cli("add", "x", "--area", "A", "--heading", "H");
+    expect(two.stderr).toBe("Error: --area and --heading cannot be used together\n");
   });
 
   it("sorts projects by title with --sort title", async () => {
@@ -574,7 +569,7 @@ describe("views, collections, and lookups", () => {
   it("groups the root help, and every command has a capitalized summary and examples", async () => {
     const help = (await cli("--help")).stdout;
     for (const group of ["Views:", "Collections:", "Lookup:"]) expect(help).toContain(group);
-    const listed = commands.filter((command) => command.name !== "version");
+    const listed = commands;
     const described = documented(listed);
     expect(
       described.filter(({ command }) => !/^\p{Lu}/u.test(command.summary)).map(({ path }) => path),
@@ -591,9 +586,9 @@ describe("views, collections, and lookups", () => {
 
   it("lists the incomplete projects, every status with --status any, and one area's with --area", async () => {
     const read = fixtureModel();
-    const incomplete = read.projects({ status: statusOpen });
+    const incomplete = read.projects({ status: "incomplete" });
     const every = read.projects({});
-    const inArea1 = read.projects({ status: statusOpen, area: uuidOf(read.areas(), "Area 1") });
+    const inArea1 = read.projects({ status: "incomplete", area: uuidOf(read.areas(), "Area 1") });
     expect(every.length).toBeGreaterThan(incomplete.length);
     expect(envelope((await cli("projects", "--json")).stdout).total).toBe(incomplete.length);
     expect(envelope((await cli("projects", "--status", "any", "--json")).stdout).total).toBe(
@@ -615,20 +610,20 @@ describe("views, collections, and lookups", () => {
     expect(text.code).toBe(2);
     const candidates = candidateLines(
       text.stderr,
-      'query "Area" matches 3 items',
+      '"Area" matches 3 items',
       /^ {2}\S{8} {2}area {6}Area \d$/u,
     );
     expect(candidates).toHaveLength(3);
     const json = await cli("projects", "--area", "Area", "--json");
     expect(json.code).toBe(2);
     expect(record(json.stderr)).toMatchObject({
-      error: 'query "Area" matches 3 items',
+      error: '"Area" matches 3 items',
       candidates: [{ type: "area" }, { type: "area" }, { type: "area" }],
     });
   });
 
   it("leaves the status filter alone under --all", async () => {
-    const incomplete = fixtureModel().projects({ status: statusOpen }).length;
+    const incomplete = fixtureModel().projects({ status: "incomplete" }).length;
     expect(envelope((await cli("projects", "--all", "--json")).stdout).total).toBe(incomplete);
   });
 
@@ -717,12 +712,12 @@ describe("views, collections, and lookups", () => {
   });
 
   it("lists ten candidates of an ambiguous query and counts the rest", () => {
-    const candidates = Array.from({ length: 15 }, () => ({
-      uuid: "abcd1234",
-      type: "todo",
+    const matches = Array.from({ length: 15 }, () => ({
+      ...todoIn({}),
+      uuid: "abcd1234Uuid",
       title: "item",
     }));
-    const text = lines(errorText(ambiguousError("x", candidates), "text"));
+    const text = lines(errorText(new AmbiguousError("x", matches), "text"));
     expect(text.filter((line) => line === "  abcd1234  todo      item")).toHaveLength(10);
     expect(text).toContain("  ... and 5 more");
   });
@@ -735,24 +730,24 @@ describe("the list pipeline", () => {
     );
   });
 
-  it.each<[string, Item, string]>([
-    [
-      "a to-do under a heading",
-      todoIn({ projectTitle: "Launch", headingTitle: "Docs" }),
-      "@Launch / Docs",
-    ],
-    ["a to-do in a project", todoIn({ projectTitle: "Launch" }), "@Launch"],
-    ["a to-do in an area", todoIn({ areaTitle: "Work" }), "@Work"],
-    [
-      "a to-do in a project of an area",
-      todoIn({ projectTitle: "Launch", areaTitle: "Work" }),
-      "@Launch",
-    ],
-    ["a heading without its project", todoIn({ headingTitle: "Docs" }), ""],
-    ["a to-do on its own", todoIn({}), ""],
-    ["a project in an area", projectIn("Work"), "@Work"],
-    ["a project on its own", projectIn(""), ""],
-  ])("renders the container of %s", (_name, item, want) => {
+  it.for<{ name: string; item: Item; want: string }>([
+    {
+      name: "a to-do under a heading",
+      item: todoIn({ project: "Launch", heading: "Docs" }),
+      want: "@Launch / Docs",
+    },
+    { name: "a to-do in a project", item: todoIn({ project: "Launch" }), want: "@Launch" },
+    { name: "a to-do in an area", item: todoIn({ area: "Work" }), want: "@Work" },
+    {
+      name: "a to-do in a project of an area",
+      item: todoIn({ project: "Launch", area: "Work" }),
+      want: "@Launch",
+    },
+    { name: "a heading without its project", item: todoIn({ heading: "Docs" }), want: "" },
+    { name: "a to-do on its own", item: todoIn({}), want: "" },
+    { name: "a project in an area", item: projectIn("Work"), want: "@Work" },
+    { name: "a project on its own", item: projectIn(), want: "" },
+  ])("renders the container of $name", ({ item, want }) => {
     expect(containerOf(item)).toBe(want);
   });
 
@@ -768,26 +763,38 @@ describe("the list pipeline", () => {
     );
   });
 
-  it.each([
-    ["the first page", ["-n", "2"], "-- 1-2 of 4 (page 1/2) | next: --page 2 | all: --all"],
-    [
-      "a middle page",
-      ["-n", "1", "--page", "2"],
-      "-- 2-2 of 4 (page 2/4) | next: --page 3 | all: --all",
-    ],
-    ["the last page", ["-n", "2", "--page", "2"], "-- 3-4 of 4 (page 2/2) | all: --all"],
-    ["a page past the end", ["-n", "2", "--page", "3"], "-- 0-0 of 4 (page 3/2) | all: --all"],
-  ])("ends %s with its footer", async (_name, args, footer) => {
+  it.for([
+    {
+      name: "the first page",
+      args: ["-n", "2"],
+      footer: "-- 1-2 of 4 (page 1/2) | next: --page 2 | all: --all",
+    },
+    {
+      name: "a middle page",
+      args: ["-n", "1", "--page", "2"],
+      footer: "-- 2-2 of 4 (page 2/4) | next: --page 3 | all: --all",
+    },
+    {
+      name: "the last page",
+      args: ["-n", "2", "--page", "2"],
+      footer: "-- 3-4 of 4 (page 2/2) | all: --all",
+    },
+    {
+      name: "a page past the end",
+      args: ["-n", "2", "--page", "3"],
+      footer: "-- 0-0 of 4 (page 3/2) | all: --all",
+    },
+  ])("ends $name with its footer", async ({ args, footer }) => {
     const ran = await cli("deadlines", ...args);
     expect(ran.code).toBe(0);
     expect(lines(ran.stdout).at(-1)).toBe(footer);
   });
 
-  it.each([
-    ["-n 0", ["-n", "0"]],
-    ["--all", ["--all"]],
-    ["--json", ["--json"]],
-  ])("prints no footer under %s", async (_name, args) => {
+  it.for([
+    { name: "-n 0", args: ["-n", "0"] },
+    { name: "--all", args: ["--all"] },
+    { name: "--json", args: ["--json"] },
+  ])("prints no footer under $name", async ({ args }) => {
     const ran = await cli("deadlines", ...args);
     expect(ran.code).toBe(0);
     expect(ran.stdout).not.toContain("(page ");
@@ -818,10 +825,10 @@ describe("the list pipeline", () => {
     expect(descending).toEqual(descending.toSorted().toReversed());
   });
 
-  it.each([
-    ["ascending", false],
-    ["descending", true],
-  ])("sorts by date %s with undated items last", async (_name, desc) => {
+  it.for([
+    { name: "ascending", desc: false },
+    { name: "descending", desc: true },
+  ])("sorts by date $name with undated items last", async ({ desc }) => {
     const args = ["anytime", "--all", "--sort", "date", "--json", ...(desc ? ["--desc"] : [])];
     const dates = envelope((await cli(...args)).stdout).items.map(sortDate);
     const dated = dates.filter((date) => date !== undefined);
@@ -851,10 +858,10 @@ describe("the list pipeline", () => {
     expect(second.items[0]?.["uuid"]).not.toBe(third.items[0]?.["uuid"]);
   });
 
-  it.each([
-    ["-n 0", ["-n", "0"]],
-    ["--all", ["--all"]],
-  ])("lists every item on one page under %s", async (_name, args) => {
+  it.for([
+    { name: "-n 0", args: ["-n", "0"] },
+    { name: "--all", args: ["--all"] },
+  ])("lists every item on one page under $name", async ({ args }) => {
     const list = envelope((await cli("deadlines", "--json", ...args)).stdout);
     expect([list.page, list.pages, list.total, list.items.length]).toEqual([
       1,
@@ -936,7 +943,7 @@ describe("writes", () => {
     expect(ran.stdout).toBe("");
     const candidates = candidateLines(
       ran.stderr,
-      'query "Project in" matches 3 items',
+      '"Project in" matches 3 items',
       /^ {2}\S{8} {2}project {3}Project in /u,
     );
     expect(candidates).toHaveLength(3);
@@ -971,7 +978,7 @@ describe("writes", () => {
     });
   });
 
-  // The day of today is the harness clock's: the Go builders read the system clock instead.
+  // The day of today is the harness clock's.
   it.each([
     ["evening", "evening"],
     ["someday", "someday"],
@@ -986,7 +993,7 @@ describe("writes", () => {
     const ran = await cli("schedule", "To-Do in Today", "tdoay", "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(
-      'Error: things3: unrecognized when value "tdoay" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)\n',
+      'Error: unrecognized when value "tdoay" (expected today, tomorrow, evening, anytime, someday, or yyyy-mm-dd)\n',
     );
   });
 
@@ -1036,22 +1043,22 @@ describe("writes", () => {
     expect(text.code).toBe(2);
     expect(text.stdout).toBe("");
     expect(text.sent).toEqual([]);
-    expect(lines(text.stderr)[0]).toBe('Error: query "Project in" matches 3 items');
+    expect(lines(text.stderr)[0]).toBe('Error: "Project in" matches 3 items');
     expect(text.stderr).toContain("  project   ");
     expect(lines(text.stderr).at(-1)).toBe(hint);
     const json = await cli("done", "Project in", "--json");
     expect(json.code).toBe(2);
     expect(record(json.stderr)).toMatchObject({
-      error: 'query "Project in" matches 3 items',
+      error: '"Project in" matches 3 items',
       candidates: [{ type: "project" }, { type: "project" }, { type: "project" }],
     });
   });
 
-  it.each([
-    ["a view", ["today"], "today"],
-    ["an item", ["To-Do in Today"], uuid.todoInToday],
-    ["today when given nothing", [], "today"],
-  ])("opens %s", async (_name, args, id) => {
+  it.for([
+    { name: "a view", args: ["today"], id: "today" },
+    { name: "an item", args: ["To-Do in Today"], id: uuid.todoInToday },
+    { name: "today when given nothing", args: [], id: "today" },
+  ])("opens $name", async ({ args, id }) => {
     const url = await dryRunUrl("open", ...args);
     expect(url.pathname).toBe("/show");
     expect(params(url)).toEqual({ id });
@@ -1158,7 +1165,7 @@ describe("writes", () => {
   it("requires --to to move", async () => {
     const ran = await cli("move", "To-Do in Today");
     expect(ran.code).toBe(1);
-    expect(ran.stderr).toBe('Error: required flag(s) "to" not set\n');
+    expect(ran.stderr).toBe("Error: things3 move needs --to\n");
   });
 
   it("completes a project by updating the project", async () => {
@@ -1171,36 +1178,64 @@ describe("writes", () => {
     });
   });
 
-  it.each([
-    ["--prepend-notes", ["--prepend-notes", "first"], "prepend-notes", "first"],
-    ["--clear-notes", ["--clear-notes"], "notes", ""],
-    ["an empty --notes, which also clears", ["--notes", ""], "notes", ""],
-    ["--clear-tags", ["--clear-tags"], "tags", ""],
-    ["--checklist", ["--checklist", "one", "--checklist", "two"], "checklist-items", "one\ntwo"],
-    [
-      "--append-checklist",
-      ["--append-checklist", "Passport"],
-      "append-checklist-items",
-      "Passport",
-    ],
-    ["--prepend-checklist", ["--prepend-checklist", "Keys"], "prepend-checklist-items", "Keys"],
-    ["--clear-checklist", ["--clear-checklist"], "checklist-items", ""],
-    ["--reminder, keeping the scheduled day", ["--reminder", "09:30"], "when", "2021-03-28@09:30"],
-  ])("maps %s onto the update", async (_name, flags, param, want) => {
+  it.for([
+    {
+      name: "--prepend-notes",
+      flags: ["--prepend-notes", "first"],
+      param: "prepend-notes",
+      want: "first",
+    },
+    { name: "--clear-notes", flags: ["--clear-notes"], param: "notes", want: "" },
+    {
+      name: "an empty --notes, which also clears",
+      flags: ["--notes", ""],
+      param: "notes",
+      want: "",
+    },
+    { name: "--clear-tags", flags: ["--clear-tags"], param: "tags", want: "" },
+    {
+      name: "--checklist",
+      flags: ["--checklist", "one", "--checklist", "two"],
+      param: "checklist-items",
+      want: "one\ntwo",
+    },
+    {
+      name: "--append-checklist",
+      flags: ["--append-checklist", "Passport"],
+      param: "append-checklist-items",
+      want: "Passport",
+    },
+    {
+      name: "--prepend-checklist",
+      flags: ["--prepend-checklist", "Keys"],
+      param: "prepend-checklist-items",
+      want: "Keys",
+    },
+    { name: "--clear-checklist", flags: ["--clear-checklist"], param: "checklist-items", want: "" },
+    {
+      name: "--reminder, keeping the scheduled day",
+      flags: ["--reminder", "09:30"],
+      param: "when",
+      want: "2021-03-28@09:30",
+    },
+  ])("maps $name onto the update", async ({ flags, param, want }) => {
     expect(params(await dryRunUrl("edit", "To-Do in Today", ...flags))[param]).toBe(want);
   });
 
-  it.each([
-    ["a checklist on a project", ["Project in Today", "--append-checklist", "x"]],
-    ["a reminder without a day", ["To-Do in Anytime", "--reminder", "09:00"]],
-    ["notes with clear-notes", ["To-Do in Today", "--notes", "x", "--clear-notes"]],
-    ["empty notes with clear-notes", ["To-Do in Today", "--notes", "", "--clear-notes"]],
-    [
-      "a deadline with clear-deadline",
-      ["To-Do in Today", "--deadline", "2026-08-01", "--clear-deadline"],
-    ],
-    ["a bad reminder", ["To-Do in Today", "--reminder", "9am"]],
-  ])("refuses an edit with %s without building a URL", async (_name, args) => {
+  it.for([
+    { name: "a checklist on a project", args: ["Project in Today", "--append-checklist", "x"] },
+    { name: "a reminder without a day", args: ["To-Do in Anytime", "--reminder", "09:00"] },
+    { name: "notes with clear-notes", args: ["To-Do in Today", "--notes", "x", "--clear-notes"] },
+    {
+      name: "empty notes with clear-notes",
+      args: ["To-Do in Today", "--notes", "", "--clear-notes"],
+    },
+    {
+      name: "a deadline with clear-deadline",
+      args: ["To-Do in Today", "--deadline", "2026-08-01", "--clear-deadline"],
+    },
+    { name: "a bad reminder", args: ["To-Do in Today", "--reminder", "9am"] },
+  ])("refuses an edit with $name without building a URL", async ({ args }) => {
     const ran = await cli("edit", ...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stdout).not.toContain("things://");
@@ -1219,7 +1254,7 @@ describe("writes", () => {
     );
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(
-      "Error: things3: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)\n",
+      "Error: reminder requires a concrete date, today, tomorrow, or evening (not someday or anytime)\n",
     );
   });
 
@@ -1240,15 +1275,20 @@ describe("writes", () => {
 });
 
 describe("resolving queries", () => {
-  it.each([
-    ["a trashed to-do from the trash", "trash", uuid.trashedTodo, "Trashed:  yes"],
-    [
-      "the repeating series from upcoming",
-      "upcoming",
-      uuid.template,
-      "Series:   the repeating series itself, read-only",
-    ],
-  ])("shows %s by the UUID the view prints", async (_name, view, id, state) => {
+  it.for([
+    {
+      name: "a trashed to-do from the trash",
+      view: "trash",
+      id: uuid.trashedTodo,
+      state: "Trashed:  yes",
+    },
+    {
+      name: "the repeating series from upcoming",
+      view: "upcoming",
+      id: uuid.template,
+      state: "Series:   the repeating series itself, read-only",
+    },
+  ])("shows $name by the UUID the view prints", async ({ view, id, state }) => {
     const short = id.slice(0, 8);
     expect((await cli(view, "--all")).stdout).toContain(short);
     const detail = await cli("show", short);
@@ -1272,7 +1312,7 @@ describe("resolving queries", () => {
       '"Repeating To-Do" is a repeating series, which only the Things app itself can change',
     ],
   ];
-  it.each(
+  it.for(
     readOnly.flatMap(([id, reason]) =>
       [
         ["done", id],
@@ -1280,9 +1320,9 @@ describe("resolving queries", () => {
         ["schedule", id, "today"],
         ["move", id, "--to", "Area 1"],
         ["edit", id, "--title", "x"],
-      ].map((args): [string, string[], string] => [args.join(" "), args, reason]),
+      ].map((args) => ({ name: args.join(" "), args, reason })),
     ),
-  )("refuses %s, explaining why", async (_name, args, reason) => {
+  )("refuses $name, explaining why", async ({ args, reason }) => {
     const ran = await cli(...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toBe(`Error: ${reason}\n`);
@@ -1357,10 +1397,8 @@ describe("the mcp command", () => {
     const own = ["read-only", "log-level", "max-limit"];
     expect(mcp?.group).toBe("Actions");
     expect(mcp?.examples?.length).toBeGreaterThan(0);
-    expect(own.filter((name) => mcp?.flags?.some((flag) => flag.name === name) !== true)).toEqual(
-      [],
-    );
-    expect(globalFlags.filter((flag) => own.includes(flag.name))).toEqual([]);
+    expect(own.filter((name) => !Object.hasOwn(mcp?.flags ?? {}, name))).toEqual([]);
+    expect(Object.keys(globalFlags).filter((name) => own.includes(name))).toEqual([]);
     expect((await cli("inbox", "--read-only")).code).toBe(1);
   });
 
@@ -1395,18 +1433,12 @@ describe("the mcp command", () => {
   });
 });
 
-describe("the command line as pflag and Cobra read it", () => {
-  it("takes pflag's forms of a flag and its value", async () => {
-    for (const forms of [
-      ["-n=1"],
-      ["-n1"],
-      ["-n", "+1"],
-      ["--limit=1"],
-      ["--all=false", "-n", "1"],
-    ]) {
+describe("the command line", () => {
+  it("takes a flag's value in each usual form", async () => {
+    for (const forms of [["-n1"], ["-n", "1"], ["--limit=1"], ["--limit", "1"], ["-jn", "1"]]) {
       expect(envelope((await cli("inbox", "--json", ...forms)).stdout).items).toHaveLength(1);
     }
-    const all = envelope((await cli("inbox", "-j=true", "--all=true", "-n", "1")).stdout);
+    const all = envelope((await cli("inbox", "-j", "--all", "-n", "1")).stdout);
     expect(all.items).toHaveLength(count.inbox);
     expect((await cli("logbook", "--days", "-7")).stderr).toBe(
       "Error: invalid --days -7: the window must be zero or positive\n",
@@ -1414,40 +1446,48 @@ describe("the command line as pflag and Cobra read it", () => {
   });
 
   it.each([
-    [["--json=yes"], 'invalid argument "yes" for "-j, --json" flag: must be true or false'],
-    [["-n", "x"], 'invalid argument "x" for "-n, --limit" flag: must be an integer'],
-    [["--bogus"], "unknown flag: --bogus"],
-    [["-z"], "unknown shorthand flag: 'z' in -z"],
-    [["--tag"], "flag needs an argument: --tag"],
-    [["-n"], "flag needs an argument: 'n' in -n"],
-  ])("refuses %j in pflag's words", async (flags, message) => {
+    [["--json=yes"], "--json takes no value"],
+    [["-n", "x"], '-n, --limit needs a whole number, not "x"'],
+    [["--bogus"], "unknown option --bogus"],
+    [["--limt", "3"], "unknown option --limt; did you mean --limit?"],
+    [["-z"], "unknown option -z"],
+    [["--tag"], "--tag needs a value"],
+    [["-n"], "-n, --limit needs a value"],
+  ])("refuses %j", async (flags, message) => {
     expect(await cli("inbox", ...flags)).toMatchObject({ code: 1, stderr: `Error: ${message}\n` });
   });
 
   it("reports a usage error in the format the command line asks for", async () => {
-    expect((await cli("show", "--json")).stderr).toBe('{"error":"accepts 1 arg(s), received 0"}\n');
-    expect((await cli("move", "x", "--yaml")).stderr).toBe(
-      'error: "required flag(s) \\"to\\" not set"\n',
+    expect((await cli("show", "--json")).stderr).toBe(
+      '{"error":"things3 show expects 1 argument, got 0; usage: things3 show <query> [options]"}\n',
     );
+    expect((await cli("move", "x", "--yaml")).stderr).toBe("error: things3 move needs --to\n");
     expect((await cli("today", "--text", "--json")).stderr).toBe(
-      '{"error":"if any flags in the group [text json yaml] are set none of the others can be; [json text] were all set"}\n',
+      '{"error":"--text and --json cannot be used together"}\n',
     );
   });
 
   it("suggests a command close to an unknown one, and refuses one before its help", async () => {
     expect((await cli("todya")).stderr).toBe(
-      'Error: unknown command "todya" for "things3"\n\nDid you mean this?\n\ttoday\n\n',
+      'Error: unknown command "todya"; did you mean "today"?\n',
     );
     expect(await cli("bogus", "--help")).toMatchObject({
       code: 1,
-      stderr: 'Error: unknown command "bogus" for "things3"\n',
+      stderr: 'Error: unknown command "bogus"\n',
     });
   });
 
-  it("serves help wherever the help command stands, and names a topic it does not know", async () => {
+  it("prints the version", async () => {
+    for (const flag of ["--version", "-v"]) {
+      expect(await cli(flag)).toMatchObject({ code: 0, stdout: `${version}\n` });
+    }
+  });
+
+  it("serves help wherever the help command stands, and refuses a topic it does not know", async () => {
     const help = (await cli("help", "today")).stdout;
-    expect(help).toContain("things3 today [flags]");
+    expect(help).toContain("Usage: things3 today [options]");
     for (const args of [
+      ["today", "--help"],
       ["--json", "help", "today"],
       ["-n", "5", "help", "today"],
       ["--db", "elsewhere", "help", "today"],
@@ -1455,30 +1495,26 @@ describe("the command line as pflag and Cobra read it", () => {
     ]) {
       expect(await cli(...args)).toMatchObject({ code: 0, stdout: help });
     }
-    expect((await cli("help", "-h")).stdout).toMatch(
-      /^Help provides help for any command in the application\.\n/u,
-    );
-    const unknown = await cli("help", "bogus");
-    expect(unknown.code).toBe(0);
-    expect(unknown.stdout).toMatch(
-      /^Unknown help topic \[`bogus`\]\nUsage:\n {2}things3 \[command\]\n/u,
-    );
+    expect((await cli("help", "-h")).stdout).toMatch(/^Show help for a command\n/u);
+    expect(await cli("help", "bogus")).toMatchObject({
+      code: 1,
+      stderr: 'Error: unknown command "bogus"\n',
+    });
   });
 
-  it("states defaults in help and lists flags by name, as pflag did", async () => {
+  it("states defaults and value names in help", async () => {
     expect((await cli("logbook", "--help")).stdout).toContain(
-      "limit to the last N days (0 = all) (default 30)",
+      "limit to the last N days (0 = all) (default: 30)",
     );
-    expect((await cli("mcp", "--help")).stdout).toContain('(default "info")');
-    expect((await cli("projects", "--help")).stdout).toContain('(default "incomplete")');
+    expect((await cli("mcp", "--help")).stdout).toContain("(default: info)");
+    expect((await cli("projects", "--help")).stdout).toContain("(default: incomplete)");
+    expect((await cli("move", "--help")).stdout).toContain("--to <destination>");
     const root = (await cli("--help")).stdout;
-    expect(root).toMatch(/--page int +page number, 1-based \(list commands\) \(default 1\)/u);
-    expect(root).toMatch(/--all\[=true\|false\] +show all items/u);
-    const flags = root
-      .slice(root.indexOf("Flags:"))
-      .split("\n")
-      .flatMap((line) => /^ +(?:-\w, )? *--([a-z-]+)/u.exec(line)?.[1] ?? []);
-    expect(flags).toEqual(flags.toSorted());
+    expect(root).toMatch(/--page <n> +page number, 1-based \(list commands\) \(default: 1\)/u);
+    expect(root).toMatch(/--db <path> +Things database path/u);
+    expect(root).toMatch(/-j, --json +output as JSON/u);
+    expect(root).toMatch(/-v, --version +show the version/u);
+    expect(root).not.toContain("[=true|false]");
   });
 
   it.each([
@@ -1488,14 +1524,14 @@ describe("the command line as pflag and Cobra read it", () => {
     [["schedule", "To-Do in Today", ""], "unrecognized when value"],
     [["schedule", "To-Do in Today", "today", "--reminder", ""], 'invalid reminder "": use HH:MM'],
     [["edit", "To-Do in Today", "--deadline", ""], 'invalid deadline "": use YYYY-MM-DD'],
-  ])("refuses %j, a date or time given empty, as Go did", async (args, message) => {
+  ])("refuses %j, a date or time given empty", async (args, message) => {
     const ran = await cli(...args, "--dry-run");
     expect(ran.code).toBe(1);
     expect(ran.stderr).toContain(message);
     expect(ran.stdout).toBe("");
   });
 
-  it("reads a lone empty repeatable value as none, as pflag did", async () => {
+  it("ignores empty values of a repeatable flag", async () => {
     const edit = await cli(
       "edit",
       "To-Do in Inbox with Checklist Items",
@@ -1525,10 +1561,10 @@ describe("the command line as pflag and Cobra read it", () => {
 });
 
 describe("shell completion", () => {
-  const folder = mkdtempSync(join(tmpdir(), "things3-completion-"));
-  writeFileSync(join(folder, "main.sqlite"), "");
+  const folder = mkdtempDisposableSync(join(tmpdir(), "things3-completion-"));
+  writeFileSync(join(folder.path, "main.sqlite"), "");
   afterAll(() => {
-    rmSync(folder, { recursive: true, force: true });
+    folder.remove();
   });
 
   async function offered(...words: string[]): Promise<string[]> {
@@ -1541,7 +1577,7 @@ describe("shell completion", () => {
       'printf "%s\\n" "${COMPREPLY[@]}"',
     ].join("\n");
     const run = spawnSync("bash", ["-c", probe, "bash", "things3", ...words], {
-      cwd: folder,
+      cwd: folder.path,
       encoding: "utf8",
     });
     return run.stdout.split("\n").filter((line) => line !== "");
@@ -1549,6 +1585,7 @@ describe("shell completion", () => {
 
   it.each([
     [["tod"], ["today"]],
+    [["--ver"], ["--version"]],
     [
       ["edit", "Buy", "--cl"],
       ["--clear-notes", "--clear-deadline", "--clear-tags", "--clear-checklist"],

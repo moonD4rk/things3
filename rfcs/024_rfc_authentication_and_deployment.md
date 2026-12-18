@@ -1,6 +1,6 @@
 # RFC 024: Authentication and Deployment
 
-Status: Draft Author: @moonD4rk Date: 2026-12-17
+Status: In progress Author: @moonD4rk Date: 2026-12-17
 
 ## Summary
 
@@ -19,7 +19,7 @@ RFC 018 left two questions to the end: how a client proves it may use a deployme
 
 The Worker as built requires `Authorization: Bearer <THINGS_MCP_TOKEN>` on every route, compares digests in constant time, and serves nothing at all while the secret is unset. That stays, as the default:
 
-- The owner generates the token (32 random bytes, for example `openssl rand -base64 32`) and stores it with `wrangler secret put`. Guessing it is infeasible, so no rate limit is needed for it.
+- The owner generates the token (32 random bytes, for example `openssl rand -base64 32`) and stores it as a secret of the Worker. Guessing it is infeasible, so no rate limit is needed for it.
 - Every client this project targets can send it: Claude's custom connectors send a fixed request header on personal plans (their `static_headers` authentication), and Claude Code and the desktop clients take headers in their MCP configuration.
 - A second, optional secret, `THINGS_MCP_READ_TOKEN`, grants the read tools only: the server built for it is the read-only server of the `--read-only` flag, without the writes and `open`. A client the owner trusts less, or one that should never write, gets that token.
 - Rotation replaces the secret; clients are updated by hand. A grace period with two accepted tokens is not built until someone needs it.
@@ -39,10 +39,11 @@ OAuth is the second step, not the first: it adds a KV namespace, an Access appli
 
 ### 4. Deploying the Worker
 
-- From a checkout: `pnpm install`, `wrangler login`, the three secrets with `wrangler secret put` (`THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`), `THINGS_TIMEZONE` in `wrangler.jsonc`, then `pnpm exec wrangler deploy`. A "Deploy to Cloudflare" button on the repository page may replace the first steps, if it can prompt for the secrets without writing them anywhere else.
-- The Workers free plan is the target: SQLite-backed Durable Objects are on it, and the first sync is chained through alarms so each invocation stays inside its limits (RFC 019 section 6). Whether a large real history fits is still unmeasured (RFC 019 amendment 1); the documentation recommends the free plan only once a real account's full sync has been measured from Cloudflare's network.
-- The address is the `workers.dev` one unless the owner adds a custom domain. The spike routes are removed from the Worker before the switch, so a deployment has one route, `/mcp`.
-- Writes stay off in the documented setup until the gates of RFC 021 pass on a real account. The documentation says how to turn them on and what that risks.
+- From a checkout: `pnpm install`, `pnpm exec cf auth login`, then `pnpm exec cf deploy --secrets-file <file>`, where the file is a dotenv file outside the repository with `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`, and `THINGS_WRITES=1` for writes. `cloudflare.config.ts` declares the four as required secrets, so the repository holds no deployer's setting. A "Deploy to Cloudflare" button on the repository page may replace the first steps, if it can prompt for the secrets without writing them anywhere else.
+- The Workers free plan is the target, and it serves one account (RFC 019 amendment 3): a real account's first sync of 13,687 commits ran in one Durable Object invocation with 661 ms of CPU, which the plan did not stop, and a tool call costs a few milliseconds. The daily allowances, reset at 00:00 UTC, bind first. A view reads about 5,600 rows of the 5 million a day, so about 900 calls fit, or about 200 searches. The first sync writes about 48,000 of the 100,000 rows, so two rebuilds in a day, for another account or a refold after a mapping fix, use nearly all of it. The paid plan is the fallback if either allowance becomes too tight, or if the plan ever stops a first sync.
+- A deploy can reach the Durable Object minutes after the Worker in front of it: in the measurement, the object's requests in the seconds after a deploy still ran the previous version, with the previous account's secrets, and the object ran the new version six minutes later.
+- The address is the `workers.dev` one unless the owner adds a custom domain. The spike routes of RFC 019 are removed from the Worker, so a deployment has one route, `/mcp`.
+- Writes stay off in the documented setup. The gates of RFC 021 passed on a real account on 2026-12-17; the documentation says how to turn writes on, with `THINGS_WRITES=1`, and what that risks.
 - Logs keep the observability setting of today, and the rule that a log line never carries a credential or item content.
 - An update is `git pull` and another deploy: a change to the replica's mapping bumps `replicaVersion` and the next sync refolds the stored pages (RFC 019). Removing a deployment deletes its replica, a copy; the account in Things Cloud is untouched.
 
@@ -56,5 +57,8 @@ OAuth is the second step, not the first: it adds a KV namespace, an Access appli
 ## Implementation Notes
 
 - Order: the read token and the removal of the spike routes first, since both are small and needed before any deployment; then the deployment documentation and a measured full sync of a real account; then the single executable and the release workflow at the switch; OAuth last, when a client needs it.
+- Progress (2026-12-17): the bearer token and the deployment are built, and a real account was measured on the free plan (RFC 019 amendment 3). A claude.ai custom connector that sends the token in its `Authorization` request header connected and listed the tools, so Claude's clients need no OAuth. The read token and the removal of the spike routes followed the same day. Still to build: the single executable with its release workflow; OAuth waits for a client that needs it.
+- Tooling (2026-12-17): the Worker is deployed with `cf`, Cloudflare's command line, and bundled by Vite with the Cloudflare Vite plugin. `cloudflare.config.ts` replaced `wrangler.jsonc`; the Durable Object is an export with SQLite storage, reached through `ctx.exports`. `THINGS_TIMEZONE` became a secret: `cf` has no `keep_vars`, and the configuration holds no deployer's setting.
 - Facts about clients and libraries that this RFC relies on (Claude's header and OAuth support, the provider library's support for Client ID Metadata Documents, the button's handling of secrets, the executable builder of Node 26) are checked against their documentation when each step is built, and this RFC is amended where they differ.
+- As built (2026-12-17): the Worker passes the caller's access to the Durable Object in the `things3-access` header, overwriting any value the caller sent, and the object serves the read-only server unless the header grants full access. A read token equal to the full one grants only the reads.
 - Tests: the Worker's authentication is tested in the workers project, as the bearer token is today: missing, wrong, read-only, and full tokens, and the read-only server's tool list.

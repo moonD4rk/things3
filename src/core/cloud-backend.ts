@@ -1,38 +1,40 @@
-import type { Backend, WriteMode, Writer } from "../backend.ts";
-import type { Clock } from "../clock.ts";
-import { CloudWriter } from "../commit/writer.ts";
-import type { CommitClient } from "../commit/writer.ts";
-import type { Logger } from "../logger.ts";
-import type { Calendar } from "../readmodel/calendar.ts";
-import { ReadModel } from "../readmodel/store.ts";
-import { ensureReplicaSchema } from "../replica/schema.ts";
-import type { SqlDatabase } from "../sql.ts";
-import { readSyncState } from "./store.ts";
+import type { Backend, WriteMode, Writer } from "./backend.ts";
+import type { Clock } from "./clock.ts";
+import { CloudWriter } from "./commit/writer.ts";
+import type { CommitClient } from "./commit/writer.ts";
+import type { Logger } from "./logger.ts";
+import type { Calendar } from "./readmodel/calendar.ts";
+import { ReadModel } from "./readmodel/store.ts";
+import { ensureReplicaSchema } from "./replica/schema.ts";
+import type { SqlDatabase } from "./sql.ts";
+import { readSyncState } from "./sync/store.ts";
 
-/** CloudBackendOptions configures a CloudBackend. */
+/** Configures a CloudBackend. */
 export interface CloudBackendOptions {
   readonly db: SqlDatabase;
   readonly clock: Clock;
   readonly calendar: Calendar;
-  /** sync advances the replica toward the head of the history; it must not run twice at once. */
+  /** Advances the replica toward the head of the history; it must not run twice at once. */
   readonly sync: () => Promise<unknown>;
-  /** writes commits the write tools' changes; without it the backend serves only reads and open. */
+  /** Commits the write tools' changes; without it the backend serves only reads and open. */
   readonly writes?: CommitClient | undefined;
-  /** newIdentifier makes the identifiers of created objects; random canonical ones by default. */
-  readonly newIdentifier?: (() => string) | undefined;
+  /** Makes the identifiers of created objects; random canonical ones by default. */
+  readonly createIdentifier?: (() => string) | undefined;
   readonly logger?: Logger | undefined;
-  /** writeMode says how far the writer carries a change; verify by default. */
+  /** How far the writer carries a change; verify by default. */
   readonly writeMode?: WriteMode | undefined;
 }
 
-/** ReplicaNotReadyError says the replica has not been built up to the head of the history yet. */
+/** Thrown while the replica has not been built up to the head of the history. */
 export class ReplicaNotReadyError extends Error {
+  override name = "ReplicaNotReadyError";
+
   constructor(folded: number, head: number) {
     super(`the replica is still syncing from Things Cloud (${folded} of ${head} changes)`);
   }
 }
 
-/** CloudBackend serves the tools from a replica of the account that it syncs before every call. */
+/** Serves the tools from a replica of the account that it syncs before every call. */
 export class CloudBackend implements Backend {
   readonly kind = "cloud";
   readonly model: ReadModel;
@@ -52,14 +54,14 @@ export class CloudBackend implements Backend {
         client: options.writes,
         sync: options.sync,
         clock: options.clock,
-        ...(options.logger === undefined ? {} : { logger: options.logger }),
-        ...(options.newIdentifier === undefined ? {} : { newIdentifier: options.newIdentifier }),
-        ...(options.writeMode === undefined ? {} : { mode: options.writeMode }),
+        logger: options.logger,
+        createIdentifier: options.createIdentifier,
+        mode: options.writeMode,
       });
     }
   }
 
-  /** prepare syncs, then refuses while the first sync, or a refold after a format change, is unfinished. */
+  /** Syncs, then refuses while the first sync, or a refold after a format change, is unfinished. */
   async prepare(): Promise<void> {
     await this.#sync();
     const state = readSyncState(this.#db);
@@ -69,18 +71,18 @@ export class CloudBackend implements Backend {
     }
   }
 
-  /** open never runs a link: there is no app next to the replica, so the caller gets the link instead. */
+  /** Never runs a link: there is no app next to the replica, so the caller gets the link instead. */
   open(): Promise<boolean> {
     return Promise.resolve(false);
   }
 }
 
 /**
- * singleFlight wraps an async step so that runs never overlap. A call waits for a run that starts after it was
+ * Wraps an async step so that runs never overlap. A call waits for a run that starts after it was
  * made, since a run already under way may have fetched too early to see what the caller expects; calls made
  * before that run starts share it.
  */
-export function singleFlight<T>(step: () => Promise<T>): () => Promise<T> {
+export function coalesceRuns<T>(step: () => Promise<T>): () => Promise<T> {
   let tail: Promise<unknown> = Promise.resolve();
   let pending: Promise<T> | undefined;
   return () => {

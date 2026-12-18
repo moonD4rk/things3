@@ -7,14 +7,14 @@ import { applyNotePatches, readNoteChange } from "../replica/notes.ts";
 import { quoteIdentifier, textColumn } from "../sql.ts";
 import type { SqlDatabase, SqlValue } from "../sql.ts";
 
-/** FoldIssue records a change the replica could not apply as sent; the raw page keeps the original. */
+/** Records a change the replica could not apply as sent; the raw page keeps the original. */
 export interface FoldIssue {
   readonly commitIndex: number;
   readonly object: string;
   readonly problem: string;
 }
 
-/** FoldReport summarizes one folded page. */
+/** Summarizes one folded page. */
 export interface FoldReport {
   readonly commits: number;
   readonly changes: number;
@@ -38,7 +38,7 @@ interface Removal {
 type Pending = Upsert | Removal;
 
 /**
- * foldPage applies a page of commits to the replica tables. Successive changes to one object collapse
+ * Applies a page of commits to the replica tables. Successive changes to one object collapse
  * in memory first, so each affected row is written once. Run it inside the transaction that also
  * records the page and advances the cursor.
  */

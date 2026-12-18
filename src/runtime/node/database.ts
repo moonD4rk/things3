@@ -2,6 +2,7 @@ import { existsSync, globSync } from "node:fs";
 import { join } from "node:path";
 import { textColumn } from "../../core/sql.ts";
 import type { SqlDatabase } from "../../core/sql.ts";
+import { emptyToUndefined } from "../../core/text.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
 
 const container = "Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac";
@@ -9,36 +10,38 @@ const databaseFile = "Things Database.thingsdatabase/main.sqlite";
 // Version 21 and older predate the schema the read model speaks.
 const newestUnsupportedVersion = 21;
 
-/** DatabaseNotFoundError says no Things database is where it was looked for. */
+/** Thrown when no Things database is where it was looked for. */
 export class DatabaseNotFoundError extends Error {
+  override name = "DatabaseNotFoundError";
+
   constructor(path?: string) {
-    super(
-      path === undefined ? "things3: database not found" : `things3: database not found: ${path}`,
-    );
+    super(path === undefined ? "database not found" : `database not found: ${path}`);
   }
 }
 
-/** DatabaseVersionError says the database is older than the schema the read model speaks. */
+/** Thrown when the database is older than the schema the read model speaks. */
 export class DatabaseVersionError extends Error {
+  override name = "DatabaseVersionError";
+
   constructor(found: string) {
     super(
-      `things3: database version ${found} is not supported (version ${newestUnsupportedVersion + 1} or newer is required)`,
+      `database version ${found} is not supported (version ${newestUnsupportedVersion + 1} or newer is required)`,
     );
   }
 }
 
-/** DatabaseSearch says where to look for the app's database. */
+/** Where to look for the app's database. */
 export interface DatabaseSearch {
-  /** path is given on the command line and wins over everything else. */
+  /** Given on the command line and wins over everything else. */
   readonly path?: string | undefined;
-  /** environment is the THINGSDB variable. */
+  /** The THINGSDB variable. */
   readonly environment?: string | undefined;
   readonly home: string;
 }
 
-/** findDatabase locates the app's database: an explicit path, then THINGSDB, then the app's container. */
+/** Locates the app's database: an explicit path, then THINGSDB, then the app's container. */
 export function findDatabase(search: DatabaseSearch): string {
-  const given = nonEmpty(search.path) ?? nonEmpty(search.environment);
+  const given = emptyToUndefined(search.path) ?? emptyToUndefined(search.environment);
   if (given !== undefined) {
     const path = expandHome(given, search.home);
     if (!existsSync(path)) throw new DatabaseNotFoundError(path);
@@ -52,15 +55,12 @@ export function findDatabase(search: DatabaseSearch): string {
   throw new DatabaseNotFoundError();
 }
 
-/** openAppDatabase opens the app's database read-only, once its version shows a schema the read model speaks. */
+/** Opens the app's database read-only, once its version shows a schema the read model speaks. */
 export function openAppDatabase(path: string): NodeSqlDatabase {
-  const db = new NodeSqlDatabase(path, { readOnly: true });
-  try {
-    checkVersion(db);
-  } catch (error) {
-    db.close();
-    throw error;
-  }
+  using opening = new DisposableStack();
+  const db = opening.use(new NodeSqlDatabase(path, { readOnly: true }));
+  checkVersion(db);
+  opening.move();
   return db;
 }
 
@@ -76,8 +76,4 @@ function checkVersion(db: SqlDatabase): void {
 function expandHome(path: string, home: string): string {
   if (path === "~") return home;
   return path.startsWith("~/") ? join(home, path.slice(2)) : path;
-}
-
-function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { equalFold } from "./resolve.ts";
+import { equalsIgnoringCase } from "./text.ts";
 
-describe("equalFold", () => {
+describe("equalsIgnoringCase", () => {
   it.each([
     ["Errand", "errand", true],
     ["ÉTÉ", "été", true],
@@ -10,7 +10,7 @@ describe("equalFold", () => {
     ["straße", "STRASSE", false],
     ["home", "homes", false],
     ["", "", true],
-  ])("compares %j and %j as %s, folding one code point at a time like Go", (a, b, equal) => {
-    expect(equalFold(a, b)).toBe(equal);
+  ])("compares %j and %j as %s, folding one code point at a time", (a, b, equal) => {
+    expect(equalsIgnoringCase(a, b)).toBe(equal);
   });
 });

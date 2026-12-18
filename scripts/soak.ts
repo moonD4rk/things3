@@ -5,11 +5,11 @@ import { parseArgs } from "node:util";
 import { Client } from "@modelcontextprotocol/client";
 import { InMemoryTransport } from "@modelcontextprotocol/server";
 import { systemClock } from "../src/core/clock.ts";
+import { CloudBackend, coalesceRuns } from "../src/core/cloud-backend.ts";
 import { ThingsCloudClient } from "../src/core/cloud/client.ts";
-import { newIdentifier } from "../src/core/cloud/identifier.ts";
+import { randomIdentifier } from "../src/core/cloud/identifier.ts";
 import { isRecord } from "../src/core/json.ts";
 import { addDays, Calendar } from "../src/core/readmodel/calendar.ts";
-import { CloudBackend, singleFlight } from "../src/core/sync/backend.ts";
 import { syncReplica } from "../src/core/sync/sync.ts";
 import { createServer } from "../src/core/tools/server.ts";
 import { stderrLogger } from "../src/runtime/node/logger.ts";
@@ -52,12 +52,12 @@ async function main(): Promise<void> {
 
   const path =
     values.replica ?? join(mkdtempSync(join(tmpdir(), "things3-soak-")), "replica.sqlite");
-  const db = new NodeSqlDatabase(path);
+  using db = new NodeSqlDatabase(path);
   const client = new ThingsCloudClient({
     fetch: (url, init) => fetch(url, init),
     appInstanceId: "things3-soak",
   });
-  const sync = singleFlight(() =>
+  const sync = coalesceRuns(() =>
     syncReplica({
       db,
       client,
@@ -74,8 +74,8 @@ async function main(): Promise<void> {
     sync,
     writes: client,
     logger: stderrLogger,
-    newIdentifier: () =>
-      newIdentifier((bytes) => {
+    createIdentifier: () =>
+      randomIdentifier((bytes) => {
         crypto.getRandomValues(bytes);
         made += 1;
         if (made % 2 === 1) bytes[0] = 0;
@@ -85,18 +85,15 @@ async function main(): Promise<void> {
   await createServer(backend, { version: "soak" }).connect(serverTransport);
   const mcp = new Client({ name: "things3-soak", version: "0" });
   await mcp.connect(clientTransport);
-  try {
-    const area = (await everything(mcp, "list_areas")).find((item) => item["title"] === soakArea);
-    if (area === undefined) {
-      throw new Error(`refusing to write: the account has no area titled "${soakArea}"`);
-    }
-    const tagged = (await everything(mcp, "list_tags")).some((item) => item["title"] === soakTag);
-    for (let round = 1; round <= rounds; round += 1) await soak(mcp, round, tagged, backend);
-    console.log(`soak passed: ${rounds} round(s), ${made} identifiers created`);
-  } finally {
-    await mcp.close();
-    db.close();
+  await using session = new AsyncDisposableStack();
+  session.defer(() => mcp.close());
+  const area = (await everything(mcp, "list_areas")).find((item) => item["title"] === soakArea);
+  if (area === undefined) {
+    throw new Error(`refusing to write: the account has no area titled "${soakArea}"`);
   }
+  const tagged = (await everything(mcp, "list_tags")).some((item) => item["title"] === soakTag);
+  for (let round = 1; round <= rounds; round += 1) await soak(mcp, round, tagged, backend);
+  console.log(`soak passed: ${rounds} round(s), ${made} identifiers created`);
 }
 
 // Lists page at 100 items at most, so a long list takes several calls.
@@ -197,7 +194,9 @@ function list(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 1;
-});
+}

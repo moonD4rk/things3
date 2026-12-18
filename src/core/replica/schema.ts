@@ -1,17 +1,17 @@
 import type { SqlDatabase } from "../sql.ts";
 
-/** replicaVersion changes whenever folding or the app tables change; a mismatch refolds the raw pages. */
-export const replicaVersion = 2;
+/** Changes whenever folding or the app tables change; a mismatch refolds the raw pages. */
+export const replicaVersion = 3;
 
-/** appTables are the replicated tables, named and typed as in the Things app's own database. */
-export const appTables = [
+/** The replicated tables, named and typed as in the Things app's own database. */
+export const appTables: readonly string[] = [
   "TMTask",
   "TMChecklistItem",
   "TMArea",
   "TMTag",
   "TMTaskTag",
   "TMAreaTag",
-] as const;
+];
 
 const appSchema = [
   `CREATE TABLE IF NOT EXISTS TMTask (
@@ -45,9 +45,10 @@ const appSchema = [
     "rt1_instanceCreationPaused" INTEGER,
     "rt1_instanceCreationCount" INTEGER,
     "rt1_afterCompletionReferenceDate" INTEGER,
-    -- The wire has no key for it: the app keeps a series' next start day in the template's tir.
+    -- The wire has no key for it: the app keeps a series' next start day in the template's tir, and clears it on pause.
     "rt1_nextInstanceStartDate" INTEGER GENERATED ALWAYS AS
-      (CASE WHEN "rt1_recurrenceRule" IS NOT NULL THEN "todayIndexReferenceDate" END) VIRTUAL,
+      (CASE WHEN "rt1_recurrenceRule" IS NOT NULL AND coalesce("rt1_instanceCreationPaused", 0) = 0
+        THEN "todayIndexReferenceDate" END) VIRTUAL,
     "repeater" BLOB
   )`,
   `CREATE INDEX IF NOT EXISTS index_TMTask_stopDate ON TMTask(stopDate)`,
@@ -90,6 +91,7 @@ const syncSchema = [
   `CREATE TABLE IF NOT EXISTS sync_state (
     "id" INTEGER PRIMARY KEY CHECK ("id" = 1),
     "history_key" TEXT NOT NULL,
+    "account_digest" TEXT NOT NULL,
     "next_index" INTEGER NOT NULL,
     "folded_index" INTEGER NOT NULL,
     "head_index" INTEGER NOT NULL,
@@ -111,23 +113,23 @@ const syncSchema = [
   )`,
 ];
 
-/** ensureReplicaSchema creates whatever replica tables do not exist yet. */
+/** Creates whatever replica tables do not exist yet. */
 export function ensureReplicaSchema(db: SqlDatabase): void {
   // The app's own database has a Meta table; a sync into it would overwrite what the app wrote.
   if (db.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Meta'").length > 0) {
-    throw new Error("things3: this is the Things app's database, not a replica");
+    throw new Error("this is the Things app's database, not a replica");
   }
   for (const statement of [...appSchema, ...syncSchema]) db.exec(statement);
 }
 
-/** dropAppTables removes the folded tables and their issues, keeping the raw pages for a refold. */
+/** Removes the folded tables and their issues, keeping the raw pages for a refold. */
 export function dropAppTables(db: SqlDatabase): void {
   for (const table of appTables) db.exec(`DROP TABLE IF EXISTS ${table}`);
   db.exec("DELETE FROM sync_issues");
   for (const statement of appSchema) db.exec(statement);
 }
 
-/** clearReplica forgets the history entirely: tables, raw pages, issues, and the cursor. */
+/** Forgets the history entirely: tables, raw pages, issues, and the cursor. */
 export function clearReplica(db: SqlDatabase): void {
   for (const table of appTables) db.exec(`DROP TABLE IF EXISTS ${table}`);
   for (const table of ["sync_state", "raw_pages", "sync_issues"])

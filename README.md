@@ -10,9 +10,9 @@
 
 | Phase | RFC | State |
 | --- | --- | --- |
-| Things Cloud sync and replica | 019 | Implemented; spike done on a test account |
+| Things Cloud sync and replica | 019 | Implemented; checked against a test account and a real one |
 | Read model and tools on the replica | 020 | Implemented: the read tools on both backends |
-| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; the soak on a test account is next |
+| Writes through Things Cloud | 021 | Implemented behind `THINGS_WRITES`; every gate passed, the real account included |
 | Local backend: app database and URL scheme | 022 | Implemented: reads, writes, and `open` |
 | CLI on both backends | 023 | Implemented: the Go CLI's commands, flags, and output |
 | Authentication and deployment | 024 | Draft |
@@ -23,7 +23,7 @@
 - Things Cloud keeps each account as an append-only history of commits. A sync pulls the commits after its cursor and folds them into a SQLite replica whose tables and columns are named and typed like the Things app's own database, so one read model serves the replica and the app's database alike.
 - The raw pages are kept beside the replica: a fix to the mapping refolds the history without downloading it again.
 - On Cloudflare each account is one Durable Object that owns its replica. The same core runs on Node over `node:sqlite`.
-- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`, and stay off for real accounts until the gates of RFC 021 pass.
+- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`; they were soaked on a disposable account before the first write to a real one (RFC 021).
 
 ## Use
 
@@ -61,11 +61,11 @@ THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin \
   node src/runtime/node/main.ts mcp --backend cloud
 ```
 
-`THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
+`THINGS_WRITES=1` turns the write tools on. The replica is kept in `$XDG_DATA_HOME/things3/replica.sqlite` (by default under `~/.local/share`), readable only by its owner, because it holds the account's tasks and its history key; credentials of another account rebuild it from that account's history, and the app's own database is refused as a replica. On either backend, `THINGS_TIMEZONE` names the zone that decides what today is, and the system's zone does without it.
 
 ### On the command line
 
-`things3` is also the command line of the Go version (RFC 012 and RFC 013), with the same commands, flags, text output, and exit codes, on either backend. From a checkout, `pnpm things3 <command>` runs it.
+`things3` is also a command line with the commands, flags, text output, and exit codes of the Go version (RFC 012 and RFC 013), on either backend; its parsing, messages, and help follow the conventions of Node command lines (RFC 023). From a checkout, `pnpm things3 <command>` runs it.
 
 ```bash
 things3 today                                   # the Today list, This Evening last
@@ -82,13 +82,22 @@ things3 --backend cloud inbox                   # the same commands through Thin
 | Collections | `projects`, `areas`, `tags` |
 | Lookup | `show`, `search` |
 | Actions | `add`, `add project`, `done`, `cancel`, `schedule`, `move`, `edit`, `open` |
-| Other | `mcp`, `completion bash\|zsh\|fish`, `version`, `help` |
+| Other | `mcp`, `completion bash\|zsh\|fish`, `help`, and the `--version` flag |
 
 Lists take `--json` or `--yaml` (an `items`, `total`, `page`, `pages` envelope, items shaped as the MCP tools report them), `--limit`/`-n` (10 by default), `--page`, `--all`, `--sort`, `--desc`, and `--tag`. Writes take `--dry-run`, which prints the `things:///` link or the Things Cloud commit without sending it and needs no `THINGS_WRITES`, and `--no-verify`, which sends without reading the change back. Every command takes `--backend`, `--db`, and `--replica`, and reads the same environment, as `mcp` does. An ambiguous query exits 2 and lists its candidates; any other failure exits 1.
 
 ### On Cloudflare
 
-The Worker serves the tools at `/mcp` from the account's Durable Object. It needs the secrets `THINGS_EMAIL`, `THINGS_PASSWORD`, and `THINGS_MCP_TOKEN`, and the variable `THINGS_TIMEZONE`; the variable `THINGS_WRITES=1` turns the write tools on. Until the deployment RFC settles how users sign in, every request must carry `Authorization: Bearer <THINGS_MCP_TOKEN>`, and the Worker serves nothing without the secret. The spike routes (`THINGS_SPIKE=1`) take the same token and never return the history key.
+The Worker serves the tools at `/mcp` from the account's Durable Object. `cloudflare.config.ts` declares it for `cf`, Cloudflare's command line, with four required secrets: `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_MCP_TOKEN`, and `THINGS_TIMEZONE`. The optional secret `THINGS_WRITES=1` turns the write tools on; a write becomes part of the account's history and cannot be undone. The optional secret `THINGS_MCP_READ_TOKEN` is a second token that gets only the read tools. The repository holds no deployer's setting: the secrets go up with a deploy from a dotenv file kept outside it.
+
+```bash
+pnpm exec cf auth login
+pnpm exec cf deploy --secrets-file <file>
+```
+
+One account fits the Workers free plan (RFC 019 amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks. A changed secret can take a few minutes after a deploy to reach the Durable Object.
+
+Every request must carry `Authorization: Bearer <token>` with `THINGS_MCP_TOKEN`, or `THINGS_MCP_READ_TOKEN` for a client that should only read (RFC 024), and the Worker serves nothing while neither is set. In a Claude custom connector, add the `Authorization` request header with the token as its value, and Claude adds the `Bearer` prefix; in Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`.
 
 ## Development
 
@@ -99,32 +108,34 @@ pnpm install
 pnpm run check     # type check (Node and Workers), lint, format check, tests
 pnpm test          # Vitest: the node and workers projects
 pnpm run coverage  # node project with V8 coverage
-pnpm run build     # bundle the Worker without deploying it
+pnpm run build     # bundle the Worker with Vite into .cloudflare/output
+pnpm run dev       # serve the Worker locally
 pnpm things3 mcp   # serve the tools over stdio from this Mac's Things database
 ```
 
-The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vitest 5 with the Cloudflare Vitest plugin, and Wrangler 4. Node runs the sources directly, so scripts need no build step.
+The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with the Cloudflare Vite plugin, Vitest 5 with the Cloudflare Vitest plugin, and `cf`, which reads `cloudflare.config.ts`, builds and deploys the Worker, and generates its types. Node runs the sources directly, so scripts need no build step.
 
 | Path | Contents |
 | --- | --- |
 | `src/core/` | Platform-free code: protocol client, codecs, replica schema, fold, sync, read model, resolution, changes, the two write renderers (URL scheme and Things Cloud commits), and the MCP tools |
 | `src/runtime/node/` | The `things3` command and its command line (`cli/`), database discovery, URL execution, and the `node:sqlite` adapter |
 | `src/runtime/cloudflare/` | The Durable Object and the Worker |
-| `scripts/spike.ts` | The feasibility spike of RFC 019 |
+| `scripts/protocol.ts` | Protocol tooling, grown from the RFC 019 spike: a GET-only sync into a replica, key counts, a comparison with the app's database, and the scrubbed tapes the tests replay |
 | `scripts/soak.ts` | The write soak of RFC 021, for a disposable account only |
 | `testdata/main.sqlite` | A Things app database, the reference for the replica schema |
 | `testdata/tapes/` | Recorded Things Cloud responses from a disposable account, with secrets scrubbed |
-| `testdata/golden/` | Answers of the Go server over the fixture, which the TypeScript tools must reproduce exactly |
+| `testdata/golden/` | Answers of the Go server over the fixture, less its `things3: ` error prefix, which the TypeScript tools must reproduce exactly |
 
-### Feasibility spike
+### Protocol tooling
 
 ```bash
-THINGS_EMAIL=... THINGS_PASSWORD=... pnpm spike sync /tmp/replica.sqlite --latency 5
-pnpm spike histogram /tmp/replica.sqlite
-pnpm spike compare /tmp/replica.sqlite /tmp/things-copy.sqlite
+THINGS_EMAIL=... THINGS_PASSWORD=... pnpm protocol sync /tmp/replica.sqlite --latency 5
+pnpm protocol histogram /tmp/replica.sqlite
+pnpm protocol compare /tmp/replica.sqlite /tmp/things-copy.sqlite
+pnpm protocol tapes /tmp/replica.sqlite testdata/tapes
 ```
 
-`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, and `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account. The spike sends only GET requests. Its replica holds the account's data: keep it outside the repository.
+`sync` measures a full sync and the latency of no-change syncs, `histogram` counts the entity kinds and property keys in the history, `compare` lists per-column differences against a copy of the app's database on a Mac signed in to the same account, and `tapes` writes the scrubbed responses the tests replay, from a disposable account only. A new cloud write needs a capture made this way (RFC 021). The tooling sends only GET requests. Its replica holds the account's data: keep it outside the repository.
 
 ### Write soak
 

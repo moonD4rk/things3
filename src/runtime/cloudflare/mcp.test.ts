@@ -1,13 +1,13 @@
 import { exports } from "cloudflare:workers";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { FetchInit } from "../../core/cloud/client.ts";
+import type { CommitBody, WireChange } from "../../core/cloud/wire.ts";
 import { isRecord } from "../../core/json.ts";
 import { create, FakeThingsCloud } from "../../core/testing/fake-cloud.ts";
-import type { WireChange, WireCommit } from "../../core/testing/fake-cloud.ts";
 
 const endpoint = "https://example.com/mcp";
-const firstCommit: WireCommit = {
+const firstCommit: CommitBody = {
   T1: create("Task6", { tt: "Plan", tp: 0, ss: 0, st: 0, tr: false, ix: 0, cd: 1, md: 1 }),
 };
 
@@ -31,30 +31,59 @@ function serveCloud(cloud: FakeThingsCloud): void {
   });
 }
 
-async function connect(token: string): Promise<Client> {
+async function connect(token: string, headers: Record<string, string> = {}): Promise<Client> {
   const transport = new StreamableHTTPClientTransport(new URL(endpoint), {
     fetch: (url, init) => exports.default.fetch(new Request(url, init)),
-    requestInit: { headers: { Authorization: `Bearer ${token}` } },
+    requestInit: { headers: { ...headers, Authorization: `Bearer ${token}` } },
   });
   const client = new Client({ name: "test", version: "0" });
   await client.connect(transport);
   return client;
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("the MCP endpoint of the Worker", () => {
-  it.each([
-    ["no token", {}],
-    ["a wrong token", { Authorization: "Bearer wrong" }],
-  ])("refuses a request with %s", async (_name, headers) => {
+  it.for([
+    { name: "no token", headers: {} },
+    { name: "a wrong token", headers: { Authorization: "Bearer wrong" } },
+  ])("refuses a request with $name", async ({ headers }) => {
     const response = await exports.default.fetch(
       new Request(endpoint, { method: "POST", headers, body: "{}" }),
     );
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate")).toBe('Bearer realm="things3"');
+  });
+
+  it.for(["/", "/spike/stats", "/mcp/"])("answers %s as not found", async (path) => {
+    const response = await exports.default.fetch(`https://example.com${path}`, {
+      headers: { Authorization: "Bearer test-token" },
+    });
+    expect(response.status).toBe(404);
+  });
+
+  it.for([
+    { name: "alone", headers: {} },
+    { name: "with a forged grant of full access", headers: { "things3-access": "full" } },
+  ])("serves only the read tools to the read token $name", async ({ headers }) => {
+    const cloud = new FakeThingsCloud();
+    cloud.append(firstCommit);
+    serveCloud(cloud);
+    const client = await connect("read-token", headers);
+    const { tools } = await client.listTools();
+    const inbox = await client.callTool({ name: "list_todos", arguments: { view: "inbox" } });
+    const added = client.callTool({ name: "add_todo", arguments: { title: "Sneak" } });
+    await expect(added).rejects.toThrow("Tool add_todo not found");
+    await client.close();
+
+    expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "get",
+      "list_areas",
+      "list_projects",
+      "list_tags",
+      "list_todos",
+      "search",
+    ]);
+    expect(inbox.structuredContent).toMatchObject({ success: true, total: 1 });
+    expect(cloud.requests.some((request) => request.startsWith("POST "))).toBe(false);
   });
 
   it("serves the tools from the replica, synced before the call", async () => {
@@ -107,7 +136,7 @@ describe("the test environment", () => {
   });
 });
 
-function bulkCommit(): WireCommit {
+function bulkCommit(): CommitBody {
   const bulk: Record<string, WireChange> = { G1: create("Tag4", { tt: "Bulk" }) };
   for (let index = 0; index < 120; index += 1) {
     bulk[`B${index}`] = create("Task6", {

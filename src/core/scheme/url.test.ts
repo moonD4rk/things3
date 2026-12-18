@@ -7,7 +7,7 @@ describe("things:/// links", () => {
     expect(showUrl(listIds.projects)).toBe("things:///show?id=all-projects");
   });
 
-  it("encodes a search query as Go's url.Values does, with spaces as %20", () => {
+  it("encodes a search query with spaces as %20", () => {
     expect(searchUrl("milk & eggs")).toBe("things:///search?query=milk%20%26%20eggs");
     expect(searchUrl("naïve")).toBe("things:///search?query=na%C3%AFve");
   });

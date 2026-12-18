@@ -1,22 +1,18 @@
 import type { SqlDatabase, SqlRow, SqlValue } from "../../core/sql.ts";
 
-/** DurableObjectSqlDatabase is a SqlDatabase over a Durable Object's SQLite storage. */
+/** A SqlDatabase over a Durable Object's SQLite storage. */
 export class DurableObjectSqlDatabase implements SqlDatabase {
   readonly #storage: DurableObjectStorage;
-  /** rowsRead and rowsWritten accumulate what the platform bills, for measuring a sync. */
-  rowsRead = 0;
-  rowsWritten = 0;
 
   constructor(storage: DurableObjectStorage) {
     this.#storage = storage;
   }
 
   exec(sql: string, ...params: SqlValue[]): SqlRow[] {
-    const cursor = this.#storage.sql.exec(sql, ...params.map(toBinding));
-    const rows = cursor.toArray().map(fromStorage);
-    this.rowsRead += cursor.rowsRead;
-    this.rowsWritten += cursor.rowsWritten;
-    return rows;
+    return this.#storage.sql
+      .exec(sql, ...params.map(toBinding))
+      .toArray()
+      .map(fromStorage);
   }
 
   transaction<T>(body: () => T): T {

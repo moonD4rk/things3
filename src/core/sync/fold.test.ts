@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { NodeSqlDatabase } from "../../runtime/node/sqlite.ts";
 import { parseItemsPage } from "../cloud/wire.ts";
+import type { CommitBody } from "../cloud/wire.ts";
 import { packDay, packTime } from "../replica/codecs.ts";
 import { ensureReplicaSchema } from "../replica/schema.ts";
 import type { SqlRow } from "../sql.ts";
 import { create, delta, fullText, modify, remove } from "../testing/fake-cloud.ts";
-import type { WireCommit } from "../testing/fake-cloud.ts";
 import { foldPage } from "./fold.ts";
 import type { FoldReport } from "./fold.ts";
 
@@ -22,7 +22,7 @@ afterEach(() => {
   db.close();
 });
 
-function fold(...commits: WireCommit[]): FoldReport {
+function fold(...commits: CommitBody[]): FoldReport {
   const page = parseItemsPage({
     items: commits,
     "current-item-index": commits.length,
@@ -226,7 +226,7 @@ describe("foldPage", () => {
     expect(task("T1")).toMatchObject({ title: "legacy" });
   });
 
-  it("gives a repeating template the next start day the app derives from tir", () => {
+  it("gives a repeating template the next start day the app derives from tir, none while paused", () => {
     const rule = {
       fu: 256,
       fa: 1,
@@ -246,6 +246,10 @@ describe("foldPage", () => {
     });
     expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: packDay(day(2026, 12, 23)) });
     expect(task("T1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+    fold({ S1: modify("Task7", { icp: true }) });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: null });
+    fold({ S1: modify("Task7", { icp: false }) });
+    expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: packDay(day(2026, 12, 23)) });
     fold({ S1: modify("Task7", { tir: null }) });
     expect(task("S1")).toMatchObject({ rt1_nextInstanceStartDate: null });
   });

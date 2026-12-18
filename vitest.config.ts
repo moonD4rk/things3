@@ -3,6 +3,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
+    restoreMocks: true,
     coverage: {
       provider: "v8",
       reporter: ["text-summary", "lcov"],
@@ -23,13 +24,14 @@ export default defineConfig({
       {
         plugins: [
           cloudflareTest({
-            wrangler: { configPath: "./wrangler.jsonc" },
+            config: true,
             miniflare: {
               bindings: {
                 THINGS_EMAIL: "user@example.com",
                 THINGS_PASSWORD: "correct horse",
                 THINGS_TIMEZONE: "America/New_York",
                 THINGS_MCP_TOKEN: "test-token",
+                THINGS_MCP_READ_TOKEN: "read-token",
                 THINGS_WRITES: "1",
               },
               // Tests never reach the network: a request that escapes the fakes fails here.

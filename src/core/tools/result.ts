@@ -1,17 +1,20 @@
-import { goQuote } from "../quote.ts";
-import { AmbiguousError, matchTitle, matchUuid, NotFoundError } from "../resolve/resolve.ts";
+import { WriteRefusedError } from "../backend.ts";
+import { InputError } from "../change/change.ts";
+import type { ChecklistItem, Item, Ref } from "../readmodel/model.ts";
+import { AmbiguousError, NotFoundError, ReadOnlyError } from "../resolve/resolve.ts";
+import type { Match } from "../resolve/resolve.ts";
 
-/** ErrorCode is the machine-readable vocabulary a model corrects itself against. */
+/** The machine-readable vocabulary a model corrects itself against. */
 export type ErrorCode = "invalid_input" | "not_found" | "ambiguous" | "execution_failed";
 
-/** Candidate is one item of an ambiguity report. */
+/** One item of an ambiguity report. */
 export interface Candidate {
   readonly uuid: string;
-  readonly type: string;
+  readonly type: Match["type"];
   readonly title: string;
 }
 
-/** ToolError is a failure reported inside the result, next to success false. */
+/** A failure reported inside the result, next to success false. */
 export interface ToolError {
   readonly code: ErrorCode;
   readonly message: string;
@@ -19,26 +22,20 @@ export interface ToolError {
   readonly candidates?: readonly Candidate[];
 }
 
-/** Ref is an inline reference to a related project, area, or heading. */
-export interface Ref {
-  readonly uuid: string;
-  readonly title: string;
-}
-
-/** ChecklistOutput is one checklist line of a to-do. */
+/** One checklist line of a to-do. */
 export interface ChecklistOutput {
   readonly uuid: string;
   readonly title: string;
-  readonly status: string;
+  readonly status: ChecklistItem["status"];
 }
 
-/** ItemOutput is a to-do or project as the tools report it. Empty fields are left out. */
+/** A to-do or project as the tools report it. Empty fields are left out. */
 export interface ItemOutput {
-  readonly type: string;
+  readonly type: Item["type"];
   readonly uuid: string;
   readonly title: string;
-  readonly status: string;
-  readonly start: string;
+  readonly status: Item["status"];
+  readonly start: Item["start"];
   readonly notes?: string;
   readonly notes_truncated?: boolean;
   readonly project?: Ref;
@@ -57,21 +54,21 @@ export interface ItemOutput {
   readonly completed_at?: string;
 }
 
-/** AreaOutput is an area as list_areas reports it. */
+/** An area as list_areas reports it. */
 export interface AreaOutput {
   readonly uuid: string;
   readonly title: string;
   readonly tags?: readonly string[];
 }
 
-/** TagOutput is a tag as list_tags reports it. */
+/** A tag as list_tags reports it. */
 export interface TagOutput {
   readonly uuid: string;
   readonly title: string;
   readonly shortcut?: string;
 }
 
-/** PageResult is the envelope of every list: items is never null, and total and pages describe the whole. */
+/** The envelope of every list: items is never null, and total and pages describe the whole. */
 export interface PageResult<T> {
   readonly success: boolean;
   readonly error?: ToolError;
@@ -81,7 +78,7 @@ export interface PageResult<T> {
   readonly pages: number;
 }
 
-/** GetResult is the answer of get; a project brings its open to-dos and its headings. */
+/** The answer of get; a project brings its open to-dos and its headings. */
 export interface GetResult {
   readonly success: boolean;
   readonly error?: ToolError;
@@ -90,7 +87,7 @@ export interface GetResult {
   readonly headings?: readonly Ref[];
 }
 
-/** WriteResult is the answer of a write: whether it succeeded, and whether it was seen in the database. */
+/** The answer of a write: whether it succeeded, and whether it was seen in the database. */
 export interface WriteResult {
   readonly success: boolean;
   readonly error?: ToolError;
@@ -99,50 +96,44 @@ export interface WriteResult {
   readonly item?: ItemOutput;
 }
 
-/** OpenResult is the answer of open: the link it built and whether it was followed on this machine. */
+/** The answer of open: the link it built and whether it was followed on this machine. */
 export interface OpenResult extends WriteResult {
   readonly url?: string;
   readonly opened?: boolean;
 }
 
-const maxCandidates = 10;
+/** The most candidates an ambiguity report lists. */
+export const maxCandidates = 10;
 
-/** invalidInput reports a request the caller must fix. */
-export function invalidInput(message: string): ToolError {
-  return { code: "invalid_input", message };
-}
-
-/** notFound reports a query that matched nothing. */
-export function notFound(query: string): ToolError {
-  return { code: "not_found", message: `no item matches "${query}"` };
-}
-
-/** localFailureHint is the hint of a link or write that the Mac could not carry out. */
-export const localFailureHint = "write tools require macOS with Things 3 installed and running";
-
-/** executionFailed reports something the backend could not carry out: a link, a write, or a sync. */
-export function executionFailed(error: unknown, hint = localFailureHint): ToolError {
-  return {
-    code: "execution_failed",
-    message: error instanceof Error ? error.message : String(error),
-    hint,
-  };
-}
-
-/** resolutionError turns a resolution failure into a ToolError, and rethrows anything else. */
-export function resolutionError(query: string, error: unknown): ToolError {
-  if (error instanceof NotFoundError) return notFound(query);
+/**
+ * Maps a failure to the error a tool reports: the request's own faults by their kind, and anything
+ * else as an execution failure, with the refusal's own hint or else `hint`.
+ */
+export function toolError(error: unknown, hint?: string): ToolError {
+  if (error instanceof InputError || error instanceof ReadOnlyError) {
+    return { code: "invalid_input", message: error.message };
+  }
+  if (error instanceof NotFoundError) return { code: "not_found", message: error.message };
   if (error instanceof AmbiguousError) {
     return {
       code: "ambiguous",
-      message: `${goQuote(query)} matches ${error.matches.length} items`,
+      message: error.message,
       hint: "retry with one of the candidate UUIDs, or a 4+ character prefix",
       candidates: error.matches.slice(0, maxCandidates).map((match) => ({
-        uuid: matchUuid(match),
-        type: match.kind,
-        title: matchTitle(match),
+        uuid: match.uuid,
+        type: match.type,
+        title: match.title,
       })),
     };
   }
-  throw error;
+  return executionFailed(error, error instanceof WriteRefusedError ? error.hint : hint);
+}
+
+/** The error of a backend that could not carry out a link, a write, or a sync. */
+export function executionFailed(error: unknown, hint?: string): ToolError {
+  return {
+    code: "execution_failed",
+    message: error instanceof Error ? error.message : String(error),
+    ...(hint === undefined ? {} : { hint }),
+  };
 }

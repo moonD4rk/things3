@@ -10,21 +10,36 @@
 
 ## Get started
 
+### Let your agent install it
+
+Paste this into Claude Code, or any agent with a shell:
+
+```text
+Install things3 by following https://raw.githubusercontent.com/moonD4rk/things3/main/INSTALL.md
+```
+
 ### On a Mac with Things
 
 ```bash
 brew install moond4rk/tap/things3
-claude mcp add things3 -- things3 mcp
+things3 setup
 ```
 
-Reads work at once, with no password and no network. To let the assistant write, turn on Things URLs in the app's settings.
+`setup` registers the server and a skill in Claude Code and Claude Desktop. Reads work at once, with no password and no network. To let the assistant write, turn on Things URLs in the app's settings.
 
 <details>
-<summary>Claude Desktop, npm, and the server's options</summary>
+<summary>What setup does, npm, and setting up by hand</summary>
 
 `npm install --global @moond4rk/things3` installs it with Node 26 or later, and `npx -y @moond4rk/things3 <command>` runs it without installing it.
 
-In Claude Desktop, add the server to `claude_desktop_config.json`:
+`things3 setup` can be run again at any time, and stores no credentials ([RFC 026](rfcs/026_rfc_agent_setup.md)):
+
+- In each agent it finds, it registers `things3 mcp` as an MCP server. In Claude Code it also installs a skill, a short file that sends the agent to `things3 guide` for the rules and commands of the installed version.
+- An entry named `things3` that it did not write is left alone unless `--force` is given.
+- `--dry-run` shows what would change, `--agent` and `--only mcp|skill` narrow it, and `--read-only` and the global `--backend` are passed on to the server.
+- `things3 setup status` reports each part, and `things3 setup remove` undoes it.
+
+By hand, `claude mcp add things3 -- things3 mcp` adds the server to Claude Code. In Claude Desktop, add it to `claude_desktop_config.json`:
 
 ```json
 {
@@ -93,10 +108,10 @@ If the button stops with "You must reinstall the Cloudflare GitHub App", your Gi
 ```bash
 npm install --global @moond4rk/things3
 export THINGS_EMAIL=... THINGS_PASSWORD=...
-things3 mcp --backend cloud
+things3 setup --backend cloud
 ```
 
-Linux, Windows, or a server, with Things Cloud turned on in the app. In an MCP client's configuration, add `--backend` and `cloud` to the arguments, and the variables to the server's `env`.
+Linux, Windows, or a server, with Things Cloud turned on in the app. The server reads the two variables from its environment; `setup` never stores them. In another MCP client's configuration, the command is `things3` with the arguments `mcp`, `--backend`, and `cloud`, and the variables go in the server's `env`.
 
 <details>
 <summary>Variables and the replica</summary>
@@ -192,7 +207,8 @@ The same reads and writes are commands named after the app's sidebar and its ver
 | Collections | `projects`, `areas`, `tags` |
 | Lookup | `show`, `search` |
 | Actions | `add`, `add project`, `done`, `cancel`, `schedule`, `move`, `edit`, `open` |
-| Other | `mcp`, `completion bash\|zsh\|fish`, `help`, and the `--version` flag |
+| Agents | `mcp`, `setup`, `setup status`, `setup remove`, `guide` |
+| Other | `completion bash\|zsh\|fish`, `help`, and the `--version` flag |
 
 - **Output**: text by default. `--json` and `--yaml` print an envelope of `items`, `total`, `page`, and `pages`, with items shaped as the MCP tools report them.
 - **Lists** take `--limit`/`-n` (10 by default), `--page`, `--all`, `--sort`, `--desc`, and `--tag`.

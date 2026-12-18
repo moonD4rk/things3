@@ -1,0 +1,16 @@
+{
+  "tool": "schedule",
+  "arguments": {
+    "target": "zzznope",
+    "when": "2025-05-01"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"zzznope\""
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

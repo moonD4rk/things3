@@ -1,0 +1,14 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "DciSFacytdrNG1nRaMJPgY"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"DciSFacytdrNG1nRaMJPgY\""
+    },
+    "success": false
+  },
+  "urls": []
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "complete",
+  "arguments": {
+    "status": "incomplete",
+    "target": "Completed To-Do in Today"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&canceled=false&completed=false&id=56dtXSk3A373M6n4eqGyr3"
+  ]
+}

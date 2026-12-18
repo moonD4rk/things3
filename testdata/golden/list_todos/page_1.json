@@ -1,0 +1,51 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "limit": 3,
+    "page": 1,
+    "view": "anytime"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Office"
+        ],
+        "title": "To-Do in Today",
+        "type": "todo",
+        "uuid": "5pUx6PESj3ctFYbgth1PXY",
+        "when": "2021-03-28"
+      },
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Pending"
+        ],
+        "title": "To-Do in Anytime",
+        "type": "todo",
+        "uuid": "QqhVksfbsAVaNnwB1x3CuD"
+      },
+      {
+        "deadline": "2021-03-28",
+        "repeat": "every week after completion",
+        "repeating": true,
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Repeating To-Do",
+        "type": "todo",
+        "uuid": "K9bx7h1xCJdevvyWardZDq",
+        "when": "2020-12-19"
+      }
+    ],
+    "page": 1,
+    "pages": 4,
+    "success": true,
+    "total": 10
+  },
+  "urls": []
+}

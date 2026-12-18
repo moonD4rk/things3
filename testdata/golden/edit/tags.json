@@ -1,0 +1,18 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "tags": [
+      "Home",
+      "Office"
+    ],
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=5pUx6PESj3ctFYbgth1PXY&tags=Home%2COffice"
+  ]
+}

@@ -1,0 +1,109 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "area": "Area 1",
+    "days": 0,
+    "view": "logbook"
+  },
+  "result": {
+    "items": [
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:32:52-04:00",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled Project in Area",
+        "type": "project",
+        "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:25:00-04:00",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed Project",
+        "type": "project",
+        "uuid": "CmpltdProjTestFixture01"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:15:32-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Area 1",
+        "type": "todo",
+        "uuid": "UwNEL2WdQTd92ZLa2HkHnc"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:15:29-04:00",
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Area 1",
+        "type": "todo",
+        "uuid": "BWzcy7ZSQ6T48AX8vsaPC8"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "heading": {
+          "title": "Heading",
+          "uuid": "6QpDLSHZMRAUSAeZ9mNvgt"
+        },
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled To-Do in Heading",
+        "type": "todo",
+        "uuid": "RqRi38gMxTFyhPh2X1vH1i"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:14:12-04:00",
+        "heading": {
+          "title": "Heading",
+          "uuid": "6QpDLSHZMRAUSAeZ9mNvgt"
+        },
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed To-Do in Heading",
+        "type": "todo",
+        "uuid": "2qBNNhNuDUBEGcB2tVRH9W"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 6
+  },
+  "urls": []
+}

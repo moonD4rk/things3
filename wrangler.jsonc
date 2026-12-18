@@ -1,0 +1,12 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "things3",
+  "main": "src/runtime/cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT", "class_name": "ThingsAccount" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ThingsAccount"] }],
+  "secrets": { "required": ["THINGS_EMAIL", "THINGS_PASSWORD", "THINGS_MCP_TOKEN"] },
+  "observability": { "enabled": true },
+}

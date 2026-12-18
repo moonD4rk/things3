@@ -1,0 +1,18 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "checklist": [
+      "one",
+      "two"
+    ],
+    "target": "3Eva4XFof6zWb9iSfYy4ej"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&checklist-items=one%0Atwo&id=3Eva4XFof6zWb9iSfYy4ej"
+  ]
+}

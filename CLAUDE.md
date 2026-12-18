@@ -4,96 +4,81 @@ Guidance for Claude Code when working in this repository.
 
 ## What This Is
 
-**things3** is two things in one repo, wired as separate Go modules via `go.work`:
+**things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
 
-- A Go **library** (repo root): read-only access to the Things 3 macOS SQLite database plus type-safe `things:///` URL-scheme building and execution. A port of Python `things.py` with full API parity.
-- A **CLI** (`cmd/things3`): mirrors the app's sidebar views and interaction verbs on top of the library.
-- An **MCP server** (`things3 mcp`, `cmd/things3/internal/mcpserver`): the same verbs exposed as Model Context Protocol tools over stdio for AI assistants, sharing the CLI's resolve/verify infrastructure. One brew-installed binary serves humans and models alike.
+Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019, implemented), read model and tools on the replica (RFC 020), cloud writes (RFC 021), local backend (RFC 022).
 
-The single most important architectural fact: **reads and writes take different roads**. Reads query the SQLite database directly (`internal/database`). Writes can only go through the fire-and-forget URL scheme (`internal/scheme`) - there is no write access to the database, and the scheme's limits are hard boundaries, never worked around: no delete or trash, no move-to-Inbox, checklist items replaced or added but never edited one by one, repeating series read-only, tags never created, auth token auto-read from the DB.
+The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
 ## Commands
 
-Run in both modules (repo root and `cmd/things3`):
-
 ```bash
-go build ./... && go test ./...                    # Build and test
-golangci-lint run                                  # Lint
-gofumpt -l -w .                                    # Format (stricter than gofmt)
-goimports -w -local github.com/moond4rk/things3 .  # Format imports
+pnpm install
+pnpm run check        # type check (Node and Workers), lint, format check, tests
+pnpm test             # Vitest: the node and workers projects
+pnpm run lint         # Oxlint with type-aware rules
+pnpm run format       # Oxfmt
+pnpm run build        # bundle the Worker (wrangler deploy --dry-run)
+pnpm spike <command>  # the RFC 019 feasibility spike, see scripts/spike.ts
+pnpm things3 mcp      # the stdio MCP server over this Mac's Things database
 ```
 
-## Library Architecture
+## Architecture
 
-Core principles, in order of importance:
+- `src/core/` imports nothing platform-specific, and the linter enforces it: no `node:*`, no `cloudflare:*`, no `process` or `Buffer`. Runtimes inject `SqlDatabase` (synchronous `exec` and `transaction`), `Clock`, `Fetch`, and `Logger`.
+- `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
+- `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
+- `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
+- `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page. `CloudBackend` syncs before every tool call.
+- `src/core/readmodel/`: the port of the Go read model: filters to SQL, the eight views of RFC 016, and repeat rules. `src/core/resolve/` resolves ids and titles, and refuses trashed items and repeating series as write targets.
+- `src/core/change/`: a write in terms no backend owns (`NewTodo`, `Schedule`, `Edit`, ...), its parsers and rules, and the checks that a change would leave an item as it is. Each backend's `Writer` renders it.
+- `src/core/scheme/`: the local renderer. `write.ts` builds `things:///` URLs as the Go builders did, `confirm.ts` polls the database for the result, and `SchemeWriter` sends one write at a time.
+- `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with Go's JSON Schemas, and generates the instructions from the backend.
+- `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
 
-- **Single entry point**: `NewClient()` is the only public constructor (functional options via `ClientOption`). Everything hangs off `Client`.
-- **Typed, copy-on-write query builders**: one builder per domain type (`Todos()`, `Projects()`, `Headings()`, `Areas()`, `Tags()`), no union Task type. Chainable filters clone the builder and return interfaces; terminals are `All`/`First`/`Count`. Generic sub-builders (`StatusFilter[T]`, `StartFilter[T]`, `DateFilter[T]`) keep filter chains type-safe.
-- **Flat data model**: no nested items. Upward relationships come inline for free from SQL JOINs (`todo.ProjectTitle`, `todo.AreaTitle`); downward relationships are separate builder queries (`Todos().InProject(uuid)`).
-- **Effective containers**: a todo reports where it lives, not what its row stores. The database leaves `project` and `area` NULL on a todo under a heading, and `area` NULL on anything inside a project; the read model resolves both (`internal/database/sql.go`), and `InProject`/`InArea` filter on the same expressions.
-- **Scopes are opt-out**: queries return live items only. `IncludeTrashed()` lifts the trash exclusion (which also hides todos inside a trashed project), `IncludeTemplates()` the repeating-template exclusion; a lookup by UUID wants both.
-- **Views live on Client and mean what the app means**: `Inbox`, `Today`, `Upcoming`, `Anytime`, `Someday`, `Logbook`, `Deadlines`, `Trash` each return `[]Item` (a todo or a project, since the app's lists mix them) with the membership and order of the app's own list. The rules were derived by diffing against the app through AppleScript (`tell application "Things3" to get id of to dos of list "Today"`); re-run that comparison before changing one. Membership rules that need an OR (`InToday`, `InUpcoming`) and the container predicates live in `internal/database` as `TaskFilter` fields; a view is a filter plus an order, never a builder trick.
-- **Naming**: `With*` identity, `In*` relationship, `Has*` existence; enums type-prefixed (`StatusCompleted`, `StartInbox`).
+Facts that are easy to get wrong:
 
-Domain facts that are easy to get wrong:
+- Days pack as `year<<16 | month<<12 | day<<7`; the wire sends Unix seconds at midnight UTC. 0001-01-01 means unset and 4001-01-01 means decided per occurrence. Reminder times pack as `hour<<26 | minute<<20`; the wire sends seconds after midnight (`ato`).
+- Status 0/2/3 = incomplete/canceled/completed; start 0/1/2 = inbox/anytime/someday; `startBucket` 1 is This Evening. A todo scheduled for a later day has start 2 and a start date.
+- Notes arrive as full text (`t: 1`) or as patches at UTF-8 byte offsets (`t: 2`), each checked with CRC-32. A patch that does not apply keeps the stored text and records a `sync_issues` row. The app stores an empty note as `''`, not NULL.
+- The app stores a repeat rule as an XML property list; the replica stores the wire's JSON. Decoders take the parsed object.
+- No wire key carries a series' next start day: the app keeps it in the template's `tir`, and the replica derives `rt1_nextInstanceStartDate` from it as a generated column.
+- Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
+- A modify of a row the replica does not have is recorded, never turned into a create.
+- Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.
+- The CI job names are required status checks of a Terraform-managed ruleset: rename them only together with it.
+- Durable Object SQL caps a `LIKE` pattern at 50 bytes and a statement at 100 bound parameters: the read model matches with `instr(lower(...))` and chunks tag lookups. Values are always bound.
+- An instant's day comes from `Calendar` in the account's zone, never from SQLite's `localtime`, which is UTC in a Worker.
+- Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `singleFlight`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
+- A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
+- The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` after the lookups of a call, as the Go builders did.
 
-- Enums map database integers: Status 0/2/3 = incomplete/canceled/completed; StartBucket 0/1/2 = inbox/anytime/someday.
-- Things stores dates in custom binary formats (`year<<16 | month<<12 | day<<7`, packed time); all conversion is centralized in `internal/database/date.go` - never hand-roll it. The year field is open-ended, not 11 bits: 0001-01-01 means "unset" and 4001-01-01 means "decided per occurrence" (a repeating template's deadline). Neither sentinel is a date.
-- Timestamps are fractional Unix seconds and decode at microsecond precision; write verification depends on it to tell two writes within the same second apart.
-- "Today" comes from the client's clock (`WithClock`, `Client.Now`), never from SQLite's `now` or a bare `time.Now()`, so a pinned clock governs every relative filter and view.
-- Repeating tasks: future occurrences are never materialized as rows. Only the template row (`rt1_recurrenceRule` set) exists, carrying the single next occurrence in `rt1_nextInstanceStartDate`. Normal queries exclude templates; `Upcoming()` opts them back in. A template's `StartDate` is always its next occurrence, and `Template` flags it. The rule itself (`rt1_recurrenceRule`) is an XML property list with two-letter keys, decoded in `internal/database/recurrence.go` and exposed as `Repeat` on the series and on every instance; its day and month offsets are zero-based.
-- View rules that are easy to get wrong: a todo in a Someday project still has `start = 1` itself (Anytime hides it by its project); a Someday todo inside a project is not in the Someday list; the Logbook and the Trash fold a closed or trashed project's todos into the project's row; Upcoming files an unscheduled item under its deadline and lists series without a next occurrence last; the default order is the sidebar's (area, project, heading, index).
+## Privacy and the Test Account
 
-## CLI Architecture (cmd/things3)
-
-Cobra with factory functions (`NewXxxCmd()`, registered explicitly in `NewRootCmd()`; no `init()` except the pinned `version.go` - do not touch it). Four command groups: **Views** (`today`, `inbox`, `upcoming`, `anytime`, `someday`, `logbook`, `deadlines`, `trash`), **Collections** (`projects`, `areas`, `tags`), **Lookup** (`show`, `search`), **Actions** (`add`, `done`, `cancel`, `schedule`, `move`, `edit`, `open`, `mcp`).
-
-### One uniform global flag surface
-
-All flags are persistent on root; every command shows the same surface, non-list commands accept-and-ignore the list flags (deliberate trade-off):
-
-- Format: `--text` (default) / `-j, --json` / `-y, --yaml`, mutually exclusive booleans
-- List shaping: `-n` (page size), `--page`, `--all`, `--sort date|created|modified|title`, `--desc`, `--tag`
-- `--db <path>` overrides discovery (precedence: `--db` > `THINGSDB` env > auto)
-
-Every list of todos and projects goes through one pipeline (`outputItems`): fetch -> tag-filter -> sort -> paginate, default page size 10 in every format. A text row marks its type by shape, as the app does (`[ ]` todo, `( )` project), so no list needs a type column; in `json`/`yaml` every item leads with `type`. Text prints a pagination footer; `json`/`yaml` lists are a self-describing envelope `{items, total, page, pages}` where `items` is always `[]`, never `null`. Detail views, write results, and stderr error objects stay bare. Write commands add `--dry-run` (print URL, do not execute) and `--no-verify`.
-
-### Resolve -> execute -> verify
-
-Every action follows `runWrite` (`write.go`): resolve the target, execute the URL scheme, poll the database to confirm. Three cobra-free internal packages carry the logic and are candidates for promotion into the library:
-
-- `internal/resolve`: tiered matching - exact UUID -> UUID prefix (>= 4 chars) -> exact title -> title substring. Several matches narrow to the live ones, then to the single open one (`PreferOpen`; reopening uses `PreferClosed`), because a repeating task leaves same-titled completed copies behind. The UUID tiers reach trashed items and repeating templates so every 8-char UUID the CLI prints is a valid query; `ResolveTarget` then refuses those two for writes (`ReadOnlyError`), since the URL scheme cannot modify them.
-- `internal/change`: what an edit or a schedule means. The CLI flags and the MCP parameters each map onto a `change.Edit` or `change.Schedule`, and `Apply` builds the update, so both surfaces share one set of rules (a field and its clear counterpart are exclusive, a checklist is todo-only, a reminder re-sends the day the item already has). Add a write rule here, never in a command or a tool handler.
-- `internal/verify`: polls the DB (2s budget, injectable clock) to confirm a fire-and-forget write landed. A schedule, move, or edit is confirmed by a change against the resolved target: an advanced `ModifiedAt`, or a different checklist, because Things leaves a todo's modification date alone when only its checklist changes (`ResolveTarget` loads the checklist for that reason). Such a write that changes nothing is indistinguishable from a dropped one and reports unverified; `done` and `cancel` are verified by the status itself and do not have the problem.
-
-### Exit-code contract
-
-- **0** - success, including empty lists and sent-but-unconfirmed writes
-- **1** - any error (bad flags, DB failure, not found, unparseable input)
-- **2** - ambiguous target: candidates printed with a UUID-targeting hint, nothing executed
-
-Commands only return errors; `main.go` owns rendering (`RenderError`, format-aware: JSON errors go to stderr as `{"error", "candidates"}`) and `os.Exit`. Wrap DB command bodies with `withClient` (never open/close the client inline); write through `cmd.OutOrStdout()`; set `GroupID` and a realistic `Example` on every command.
-
-### MCP server (`mcp` command, `internal/mcpserver`)
-
-`things3 mcp` serves a stdio Model Context Protocol server (RFC 014): thirteen verb-shaped tools mirroring the CLI (six read, six write, `open`) built on the same `internal/resolve` and `internal/verify`. The `mcpserver` package is cobra-free and owns the tool handlers, JSON-Schema registration (enum injection for named string types), pagination, and library-to-MCP conversion; `cmd/mcp.go` is a thin wrapper that builds the client via `withClient` and runs the server (`--read-only`, `--log-level`). Pagination defaults to 20 (max 100) in the same `{items, total, page, pages}` envelope. Domain failures ride the output envelope as a structured `ToolError` (`invalid_input`/`not_found`/`ambiguous`/`execution_failed`); Go errors (hence MCP `isError`) are reserved for transport failures. `--read-only` registers only the read tools (write tools and `open` are never registered). One long-lived client serves the whole session: reads run concurrently, writes serialize under a mutex. Both stdin EOF and SIGINT/SIGTERM exit 0. Logs are `slog` to stderr; stdout is the protocol.
+- Never log, print, or commit credentials, the account email, or the history key, which reads a history without a password.
+- A real account's history is private data and is never committed. Tests use synthesized histories (`src/core/testing/fake-cloud.ts`) and scrubbed tapes from a disposable test account (`testdata/tapes/`, refreshed with `pnpm spike tapes`).
+- Against a real account, only GET requests until the gates of RFC 021 pass.
 
 ## Development Workflow
 
-1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). Current specs: RFC 009 (library query/model), RFC 012 (CLI) as amended by RFC 013 (list pagination, output envelope), RFC 014 (MCP server, implemented), RFC 015 (read model and target resolution corrections, implemented), RFC 016 (app-faithful views, implemented), RFC 017 (repeating rules and the complete edit surface, implemented).
-2. **Implement library before CLI** when a change spans both; keep the CLI a thin consumer.
-3. **Verify in both modules**: `go build`, `go test`, `golangci-lint run`, `gofumpt` before finishing.
-4. **Sync docs**: `README.md` and `cmd/things3/README.md` must match implemented behavior. Release notes use Library and CLI bullet sections with PR references.
+1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 022 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
+2. **Verify** with `pnpm run check` before finishing.
+3. **Sync docs**: `README.md` must match implemented behavior.
 
 House rules for every artifact: English only, no emoji, no local machine paths. Backward compatibility is a non-goal - remove or redesign, never deprecate.
 
+Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, erasable syntax only, so Node runs the sources directly). No type assertions: narrow with guards such as `isRecord`. Every exported identifier gets a doc comment starting with its name.
+
 ## Testing
 
-- Table-driven throughout; integration tests run against the fixture in `testdata/` via `thingstest.DatabasePath(t)` with `t.Setenv("THINGSDB", ...)` or `--db`.
-- **Every fixture client is pinned to `thingstest.Now`** (`WithClock`; the CLI tests set the package-level `clock` in `TestMain`). The fixture holds absolute dates, so a test on the system clock breaks the day one of them passes. Never compare fixture data against `time.Now()`.
-- **Action-command tests never execute osascript**: they assert `--dry-run` URLs and error paths only. No test requires Things to be installed; resolve/verify are covered directly against the fixture. MCP write-tool tests do the same through an injected `Execute` recorder; protocol concerns (schema/enum enforcement, structured content, read-only tool listing) and the verified-write path run over an in-memory MCP transport, the latter by bumping fixture timestamps.
-- Every exported identifier gets a doc comment starting with its name. Real end-to-end write verification is manual, against a live Things app.
+- Vitest runs two projects: `node` (the core and the Node runtime) and `workers` (the Durable Object inside workerd, through `@cloudflare/vitest-plugin`).
+- fast-check property tests cover the codecs, identifiers, notes, and the sync loop under injected faults: an interrupted sync must end equal to a clean one.
+- `testdata/main.sqlite` is a real Things database. The replica schema is checked against it column by column.
+- `testdata/golden/` holds the Go server's answers over the fixture, generated on `main`; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
+- Each view test names the RFC 016 rule it protects; cases the fixture lacks run on a changed copy (`fixtureCopy`).
+- Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the spike reaches Things Cloud, run by hand with credentials from the environment.
 
 ## Reference
 
-- Python origin: https://github.com/thingsapi/things.py
+- Things Cloud protocol references (MIT): https://github.com/arthursoares/things-cloud-sdk, https://github.com/mattydsmith/things-cloud-mcp, https://github.com/evanpurkhiser/things3-cloud
+- Python origin of the read model: https://github.com/thingsapi/things.py

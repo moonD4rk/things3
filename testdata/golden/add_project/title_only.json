@@ -1,0 +1,14 @@
+{
+  "tool": "add_project",
+  "arguments": {
+    "title": "Website"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add-project?title=Website"
+  ]
+}

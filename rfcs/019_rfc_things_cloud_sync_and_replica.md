@@ -142,3 +142,43 @@ A real history is private data. It is never committed. Fixtures in the repositor
 - The protocol client records the shape of every response it parses in tests ("tapes"), so a change in Things Cloud fails a test with a readable diff.
 - A fault-injection test interrupts a sync at random page boundaries and asserts that the cursor sits at the last committed page, that no row is applied twice, and that the final replica equals a clean single-pass sync.
 - The spike's results are appended to this RFC as an amendment, and the "to confirm" rows of section 3 are resolved there before RFC 020 starts.
+
+## Amendment 1: Spike Results on the Test Account (2026-12-17)
+
+The spike ran against a disposable account, populated from the Things app (3.25, history schema 301) in a macOS virtual machine through the URL scheme, AppleScript, and the app's own interface. The history holds 12 commits and 104 changes: creates and modifications of to-dos, projects, headings, checklist items, an area with a tag, a nested tag, four repeating series, edits of existing notes, completion, cancellation, moves to the Trash, and emptying the Trash.
+
+| Question | Result |
+| --- | --- |
+| How large is a real history? | Not yet measured on a real account. The test history is 45 KB in five pages. A Durable Object under local workerd synced its first two commits (36 KB) in 1.4 s and wrote 433 rows, because the five indexes on `TMTask` make one task cost about eight row writes. |
+| Is the mapping complete? | Yes, for everything the test account holds: every replicated column of every row equals the app's database, including the 15 modifications, three note patches across multi-byte text, the area and its tag, the nested tag, the four series, and the deletes that emptied the Trash. The comparison reports a planted difference in any column. |
+| What is unmapped? | Nothing. Every key is mapped or deliberately ignored (`xx`, `dl`, `rmd`, and the `Settings` and `Command` entities). |
+| Where does the next occurrence come from? | Not from a wire key: the app sets a series' next start day to the template's `tir`. The replica derives `rt1_nextInstanceStartDate` from it as a generated column, and it matches the app for a weekly series, a monthly series with deadlines and a reminder, and an after-completion series both waiting and after its instance was completed. |
+| What does freshness cost? | A no-change sync is one request: 225 to 280 ms of wall time from Node and from local workerd, with 3 rows read and 2 written in the Durable Object. Not yet measured from Cloudflare's network. |
+
+Resolved rows of section 3:
+
+- `sb` is `startBucket`, and 1 is This Evening.
+- `ato` is `reminderTime`, sent as seconds after midnight: 09:30 arrives as 34200 and is stored as 635437056, and a midnight reminder arrives as 0 and is stored as 0.
+- `icsd`, `icc`, and `acrd` hold the values the app stores, confirmed with values other than their defaults. `rr` carries the keys of the app's property list, and a series with deadlines sends `dd` as 4001-01-01.
+- `dds`, `icp`, `do`, and `lai` match the app, but only at their defaults.
+
+Protocol observations:
+
+- A start index beyond the head and an unknown history key both return HTTP 400, not 500. The client treats 400, 404, 410, and 500 alike: it re-reads the head and compares the cursor before rebuilding.
+- History requests carry no `Authorization` header: the history key alone reads the history.
+- A page's cursor advances by the number of commits it holds, and the sync is at the head when the cursor reaches `current-item-index`.
+- The app batches changes: one URL-scheme `json` command of 20 items, and a burst of AppleScript edits, each arrive as one commit.
+- A new note arrives in the full-text form, and an edit of an existing note as patches. An empty note is `''` on both sides.
+- Emptying the Trash sends one delete (`t: 2`, no properties) for every item it removes, the to-dos of a trashed project included, so the fold never infers a cascade.
+- Every identifier in this history is canonical Base58.
+- The Go fixture holds an older waiting series whose next start day is 2040-01-01; the app now stores NULL for a waiting series, and the read model already places a series without a next occurrence last.
+
+One decision differs from section 4: a note patch that does not apply keeps the previous text and records a `sync_issues` row instead of marking the note unreadable. The raw page keeps the original, so a corrected codec applies it on the next refold. Changing the replica's format to add the generated column exercised this path: the next sync refolded the four stored pages and fetched only the head.
+
+What remains open, and what closes it:
+
+| Open question | Needs |
+| --- | --- |
+| `dds`, `icp`, `do`, and `lai` away from their defaults | A dismissed deadline, a paused series, a deadline lead time, and a reminder interaction |
+| The size and cost of a real history | A GET-only run of the spike on a real account, by its owner |
+| Latency from Cloudflare's network | A deployment, deferred to the end of the rewrite |

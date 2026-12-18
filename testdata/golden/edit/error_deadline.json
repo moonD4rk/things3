@@ -1,0 +1,16 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "deadline": "nope",
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "invalid deadline \"nope\": use YYYY-MM-DD"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

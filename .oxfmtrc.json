@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "printWidth": 100,
+  "proseWrap": "never",
+  "overrides": [{ "files": ["*.md"], "options": { "printWidth": 80 } }],
+  "ignorePatterns": ["testdata/**", "pnpm-lock.yaml", "docs/**"]
+}

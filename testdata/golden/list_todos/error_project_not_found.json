@@ -1,0 +1,19 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "project": "zzznope",
+    "view": "anytime"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"zzznope\""
+    },
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": false,
+    "total": 0
+  },
+  "urls": []
+}

@@ -1,0 +1,20 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "7F4vqUNiTvGKaCUfv5pqYG"
+  },
+  "result": {
+    "item": {
+      "notes": "With\nNotes",
+      "reminder": "12:34",
+      "start": "someday",
+      "status": "incomplete",
+      "title": "To-Do in Upcoming",
+      "type": "todo",
+      "uuid": "7F4vqUNiTvGKaCUfv5pqYG",
+      "when": "2026-09-17"
+    },
+    "success": true
+  },
+  "urls": []
+}

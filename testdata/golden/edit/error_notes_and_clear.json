@@ -1,0 +1,17 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "clear_notes": true,
+    "notes": "a",
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "notes and clear notes are mutually exclusive"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "reminder": "09:30",
+    "title": "Wake"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?title=Wake&when=today%4009%3A30"
+  ]
+}

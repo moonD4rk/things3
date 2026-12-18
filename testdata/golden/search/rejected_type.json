@@ -1,0 +1,10 @@
+{
+  "tool": "search",
+  "arguments": {
+    "query": "x",
+    "type": "bogus"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/type: enum: bogus does not equal any of: [todo project any]",
+  "urls": []
+}

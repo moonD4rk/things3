@@ -1,0 +1,14 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "view": "logbook"
+  },
+  "result": {
+    "items": [],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 0
+  },
+  "urls": []
+}

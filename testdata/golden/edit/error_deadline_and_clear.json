@@ -1,0 +1,17 @@
+{
+  "tool": "edit",
+  "arguments": {
+    "clear_deadline": true,
+    "deadline": "2025-05-01",
+    "target": "To-Do in Today"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "deadline and clear deadline are mutually exclusive"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

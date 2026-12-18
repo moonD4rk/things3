@@ -1,0 +1,9 @@
+{
+  "tool": "list_projects",
+  "arguments": {
+    "status": "bogus"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/status: enum: bogus does not equal any of: [incomplete completed canceled any]",
+  "urls": []
+}

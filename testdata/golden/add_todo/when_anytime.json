@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "title": "Sort photos",
+    "when": "anytime"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?title=Sort%20photos&when=anytime"
+  ]
+}

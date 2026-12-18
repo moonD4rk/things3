@@ -1,0 +1,146 @@
+{
+  "current-item-index": 11,
+  "end-total-content-size": 11294,
+  "latest-total-content-size": 11294,
+  "schema": 301,
+  "start-total-content-size": 10514,
+  "items": [
+    {
+      "KeFQ6Pmu6LMqmudoYyvs64": {
+        "t": 1,
+        "e": "Task7",
+        "p": {
+          "icsd": 1797552000
+        }
+      }
+    },
+    {
+      "LSXRds17BpVeqARagUGoyp": {
+        "t": 0,
+        "e": "Task7",
+        "p": {
+          "tp": 0,
+          "sr": null,
+          "dds": null,
+          "rt": [],
+          "rmd": null,
+          "ss": 0,
+          "tr": false,
+          "dl": [],
+          "icp": false,
+          "st": 1,
+          "ar": [],
+          "tt": "Repeat waiting",
+          "do": 0,
+          "lai": null,
+          "tir": null,
+          "tg": [],
+          "agr": [],
+          "ix": 3000,
+          "cd": 1797436845.147056,
+          "lt": false,
+          "icc": 0,
+          "ti": 0,
+          "md": 1797436845.147717,
+          "dd": null,
+          "ato": null,
+          "nt": {
+            "_t": "tx",
+            "ch": 0,
+            "v": "",
+            "t": 1
+          },
+          "icsd": null,
+          "pr": [
+            "DapLB9n7C3uLkxqaF1D8Nw"
+          ],
+          "rp": null,
+          "acrd": null,
+          "sp": null,
+          "sb": 0,
+          "rr": null,
+          "xx": {
+            "sn": {},
+            "_t": "oo"
+          }
+        }
+      }
+    },
+    {
+      "9Xn7zqfhrRv5YD9XvBFNe8": {
+        "t": 0,
+        "e": "Task7",
+        "p": {
+          "tp": 0,
+          "sr": null,
+          "dds": null,
+          "rt": [],
+          "rmd": null,
+          "ss": 0,
+          "tr": false,
+          "dl": [],
+          "icp": false,
+          "st": 2,
+          "ar": [],
+          "tt": "Repeat waiting",
+          "do": 0,
+          "lai": null,
+          "tir": null,
+          "tg": [],
+          "agr": [],
+          "ix": 4000,
+          "cd": 1797436868.193166,
+          "lt": false,
+          "icc": 1,
+          "ti": 0,
+          "md": 1797436868.195264,
+          "dd": null,
+          "ato": null,
+          "nt": {
+            "_t": "tx",
+            "ch": 0,
+            "v": "",
+            "t": 1
+          },
+          "icsd": 1797552000,
+          "pr": [
+            "DapLB9n7C3uLkxqaF1D8Nw"
+          ],
+          "rp": null,
+          "acrd": null,
+          "sp": null,
+          "sb": 0,
+          "rr": {
+            "of": [],
+            "rrv": 4,
+            "tp": 1,
+            "fu": 256,
+            "sr": 1797465600,
+            "rc": 0,
+            "fa": 1,
+            "ts": 0,
+            "ia": 0,
+            "ed": 64092211200
+          },
+          "xx": {
+            "sn": {},
+            "_t": "oo"
+          }
+        }
+      },
+      "LSXRds17BpVeqARagUGoyp": {
+        "t": 1,
+        "e": "Task7",
+        "p": {
+          "ti": -1000,
+          "tir": 1797465600,
+          "md": 1797436868.194483,
+          "rt": [
+            "9Xn7zqfhrRv5YD9XvBFNe8"
+          ],
+          "sr": 1797465600
+        }
+      }
+    }
+  ]
+}

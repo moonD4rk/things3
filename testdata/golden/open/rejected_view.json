@@ -1,0 +1,9 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "trash"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/view: enum: trash does not equal any of: [inbox today upcoming anytime someday logbook deadlines projects]",
+  "urls": []
+}

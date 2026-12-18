@@ -1,0 +1,21 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "Repeating To-Do"
+  },
+  "result": {
+    "item": {
+      "deadline": "2021-03-28",
+      "repeat": "every week after completion",
+      "repeating": true,
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "Repeating To-Do",
+      "type": "todo",
+      "uuid": "K9bx7h1xCJdevvyWardZDq",
+      "when": "2020-12-19"
+    },
+    "success": true
+  },
+  "urls": []
+}

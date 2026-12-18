@@ -1,0 +1,15 @@
+{
+  "tool": "schedule",
+  "arguments": {
+    "target": "Project in Area 1",
+    "when": "2025-05-01"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update-project?auth-token=vKkylosuSuGwxrz7qcklOw&id=3x1QqJqfvZyhtw8NSdnZqG&when=2025-05-01"
+  ]
+}

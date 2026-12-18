@@ -1,0 +1,28 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "limit": 1,
+    "view": "anytime"
+  },
+  "result": {
+    "items": [
+      {
+        "notes": "With\nNotes",
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Office"
+        ],
+        "title": "To-Do in Today",
+        "type": "todo",
+        "uuid": "5pUx6PESj3ctFYbgth1PXY",
+        "when": "2021-03-28"
+      }
+    ],
+    "page": 1,
+    "pages": 10,
+    "success": true,
+    "total": 10
+  },
+  "urls": []
+}

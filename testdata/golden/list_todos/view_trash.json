@@ -1,0 +1,74 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "view": "trash"
+  },
+  "result": {
+    "items": [
+      {
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Deleted Project",
+        "trashed": true,
+        "type": "project",
+        "uuid": "Tc7DABDNNMZvV4ZGB8tLDh"
+      },
+      {
+        "start": "inbox",
+        "status": "incomplete",
+        "title": "Another Deleted Todo",
+        "trashed": true,
+        "type": "todo",
+        "uuid": "Tmt3omxtu61wAoTaSLweQy"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:33:30-04:00",
+        "start": "anytime",
+        "status": "canceled",
+        "title": "Cancelled Deleted Todo",
+        "trashed": true,
+        "type": "todo",
+        "uuid": "8xADVLww2JjHu3BWV4iK2U"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "completed_at": "2021-03-28T15:33:39-04:00",
+        "start": "anytime",
+        "status": "completed",
+        "title": "Completed Deleted Todo",
+        "trashed": true,
+        "type": "todo",
+        "uuid": "Eb85bTZUJWjJe8ppmaRzjN"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Cancelled Project in Area",
+          "uuid": "SkLdfSe1MXR5vMV1gMYkHE"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Deleted Todo",
+        "trashed": true,
+        "type": "todo",
+        "uuid": "A2oPvtt4dXoypeoLc8uYzY"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 5
+  },
+  "urls": []
+}

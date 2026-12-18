@@ -1,0 +1,16 @@
+{
+  "tool": "move",
+  "arguments": {
+    "target": "To-Do in Today",
+    "to": "zzznope"
+  },
+  "result": {
+    "error": {
+      "code": "not_found",
+      "message": "no item matches \"zzznope\""
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

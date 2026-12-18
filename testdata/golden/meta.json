@@ -1,0 +1,5 @@
+{
+  "fixture": "testdata/main.sqlite",
+  "now": "2025-04-01T12:00:00-04:00",
+  "time_zone": "America/New_York"
+}

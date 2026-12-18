@@ -1,0 +1,48 @@
+{
+  "tool": "list_projects",
+  "arguments": {
+    "status": "incomplete"
+  },
+  "result": {
+    "items": [
+      {
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project in Today",
+        "type": "project",
+        "uuid": "PgsWnDkzXRz6zvofTqtHqn",
+        "when": "2021-04-17"
+      },
+      {
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project without Area",
+        "type": "project",
+        "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+      },
+      {
+        "start": "someday",
+        "status": "incomplete",
+        "title": "Project in Someday",
+        "type": "project",
+        "uuid": "SmdyProjTestFixture001"
+      },
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Project in Area 1",
+        "type": "project",
+        "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 4
+  },
+  "urls": []
+}

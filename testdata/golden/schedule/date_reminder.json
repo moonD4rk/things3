@@ -1,0 +1,16 @@
+{
+  "tool": "schedule",
+  "arguments": {
+    "reminder": "09:00",
+    "target": "To-Do in Anytime",
+    "when": "2025-05-01"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update?auth-token=vKkylosuSuGwxrz7qcklOw&id=QqhVksfbsAVaNnwB1x3CuD&when=2025-05-01%4009%3A00"
+  ]
+}

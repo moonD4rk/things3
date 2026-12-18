@@ -1,0 +1,10 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "limit": 101,
+    "view": "inbox"
+  },
+  "is_error": true,
+  "result": "validating \"arguments\": validating root: validating /properties/limit: maximum: 101/1 is greater than 100.000000",
+  "urls": []
+}

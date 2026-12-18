@@ -1,0 +1,16 @@
+{
+  "tool": "move",
+  "arguments": {
+    "target": "To-Do in Today",
+    "to": "inbox"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "the Things URL scheme cannot move items to the Inbox"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

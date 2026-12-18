@@ -1,0 +1,46 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    coverage: {
+      provider: "v8",
+      reporter: ["text-summary", "lcov"],
+      include: ["src/**/*.ts"],
+      exclude: ["**/*.test.ts", "src/core/testing/**", "src/runtime/cloudflare/**"],
+    },
+    projects: [
+      {
+        test: {
+          name: "node",
+          include: [
+            "src/core/**/*.test.ts",
+            "src/runtime/node/**/*.test.ts",
+            "scripts/**/*.test.ts",
+          ],
+        },
+      },
+      {
+        plugins: [
+          cloudflareTest({
+            wrangler: { configPath: "./wrangler.jsonc" },
+            miniflare: {
+              bindings: {
+                THINGS_EMAIL: "user@example.com",
+                THINGS_PASSWORD: "correct horse",
+                THINGS_TIMEZONE: "America/New_York",
+                THINGS_MCP_TOKEN: "test-token",
+              },
+              // Tests never reach the network: a request that escapes the fakes fails here.
+              outboundService: () => new Response("tests never reach the network", { status: 599 }),
+            },
+          }),
+        ],
+        test: {
+          name: "workers",
+          include: ["src/runtime/cloudflare/**/*.test.ts"],
+        },
+      },
+    ],
+  },
+});

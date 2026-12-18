@@ -1,0 +1,15 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "notes": "Line 1\nLine 2 #tag é 中文",
+    "title": "R&D: 50% done + more?"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?notes=Line%201%0ALine%202%20%23tag%20%C3%A9%20%E4%B8%AD%E6%96%87&title=R%26D%3A%2050%25%20done%20%2B%20more%3F"
+  ]
+}

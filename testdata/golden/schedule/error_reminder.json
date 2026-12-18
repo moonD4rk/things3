@@ -1,0 +1,17 @@
+{
+  "tool": "schedule",
+  "arguments": {
+    "reminder": "9am",
+    "target": "To-Do in Today",
+    "when": "2025-05-01"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "invalid reminder \"9am\": use HH:MM"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

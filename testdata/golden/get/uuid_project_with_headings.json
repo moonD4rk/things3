@@ -1,0 +1,44 @@
+{
+  "tool": "get",
+  "arguments": {
+    "id": "TCozQqXVbB2TJkXXXQj2H9"
+  },
+  "result": {
+    "headings": [
+      {
+        "title": "Empty Heading",
+        "uuid": "AddtnlHdngTestFixture1"
+      },
+      {
+        "title": "Completed Heading",
+        "uuid": "CmpltdHdngTestFixture1"
+      }
+    ],
+    "item": {
+      "start": "anytime",
+      "status": "incomplete",
+      "title": "Project without Area",
+      "type": "project",
+      "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+    },
+    "success": true,
+    "todos": [
+      {
+        "notes": "With\nNotes",
+        "project": {
+          "title": "Project without Area",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "tags": [
+          "Important"
+        ],
+        "title": "To-Do in Project",
+        "type": "todo",
+        "uuid": "E18tg5qepzrQk9J6jQtb5C"
+      }
+    ]
+  },
+  "urls": []
+}

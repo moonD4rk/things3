@@ -1,0 +1,14 @@
+{
+  "tool": "open",
+  "arguments": {
+    "view": "logbook"
+  },
+  "result": {
+    "message": "logbook",
+    "success": true,
+    "verified": true
+  },
+  "urls": [
+    "things:///show?id=logbook"
+  ]
+}

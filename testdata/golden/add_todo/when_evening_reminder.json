@@ -1,0 +1,16 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "reminder": "20:15",
+    "title": "Read",
+    "when": "evening"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///add?title=Read&when=evening%4020%3A15"
+  ]
+}

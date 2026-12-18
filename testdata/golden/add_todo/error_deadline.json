@@ -1,0 +1,16 @@
+{
+  "tool": "add_todo",
+  "arguments": {
+    "deadline": "not-a-date",
+    "title": "x"
+  },
+  "result": {
+    "error": {
+      "code": "invalid_input",
+      "message": "invalid deadline \"not-a-date\": use YYYY-MM-DD"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

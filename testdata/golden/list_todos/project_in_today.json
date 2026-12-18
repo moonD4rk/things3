@@ -1,0 +1,32 @@
+{
+  "tool": "list_todos",
+  "arguments": {
+    "project": "Project in Area 1",
+    "view": "today"
+  },
+  "result": {
+    "items": [
+      {
+        "area": {
+          "title": "Area 1",
+          "uuid": "DciSFacytdrNG1nRaMJPgY"
+        },
+        "deadline": "2021-05-21",
+        "project": {
+          "title": "Project in Area 1",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        },
+        "start": "anytime",
+        "status": "incomplete",
+        "title": "Overdue Todo automatically shown in Today",
+        "type": "todo",
+        "uuid": "KisAmSsnzCcRRumjY4TkVV"
+      }
+    ],
+    "page": 1,
+    "pages": 1,
+    "success": true,
+    "total": 1
+  },
+  "urls": []
+}

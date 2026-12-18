@@ -1,0 +1,15 @@
+{
+  "tool": "move",
+  "arguments": {
+    "target": "Project in Area 1",
+    "to": "Area 2"
+  },
+  "result": {
+    "message": "sent to Things, not yet confirmed",
+    "success": true,
+    "verified": false
+  },
+  "urls": [
+    "things:///update-project?area-id=3UXZmXt9qNMTWL5iZNyrxj&auth-token=vKkylosuSuGwxrz7qcklOw&id=3x1QqJqfvZyhtw8NSdnZqG"
+  ]
+}

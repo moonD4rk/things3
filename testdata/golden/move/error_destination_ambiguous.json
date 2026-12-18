@@ -1,0 +1,29 @@
+{
+  "tool": "move",
+  "arguments": {
+    "target": "To-Do in Today",
+    "to": "Area"
+  },
+  "result": {
+    "error": {
+      "candidates": [
+        {
+          "title": "Project without Area",
+          "type": "project",
+          "uuid": "TCozQqXVbB2TJkXXXQj2H9"
+        },
+        {
+          "title": "Project in Area 1",
+          "type": "project",
+          "uuid": "3x1QqJqfvZyhtw8NSdnZqG"
+        }
+      ],
+      "code": "ambiguous",
+      "hint": "retry with one of the candidate UUIDs, or a 4+ character prefix",
+      "message": "\"Area\" matches 2 items"
+    },
+    "success": false,
+    "verified": false
+  },
+  "urls": []
+}

@@ -1,46 +1,46 @@
 # RFC 007: Test Fixture Database
 
-Status: Draft
-Author: @moond4rk
-Date: 2026-02-22
+Status: Reference Author: @moond4rk Date: 2026-02-22 Revised: 2026-12-16 (TypeScript rewrite, RFC 018)
 
 ## Summary
 
 This document provides a complete inventory of all data in the test fixture database (`testdata/main.sqlite`), maps each record to its Things 3 concept, and identifies coverage gaps for future test improvements.
 
+The fixture is kept in the TypeScript rewrite (RFC 018). It is a real Things database with the schema of RFC 002, so the same file drives the tests of the read model and the read tools (RFC 020) and stands in for the app's database in the tests of the local backend (RFC 022).
+
 ## Database Metadata
 
-| Key | Value |
-|-----|-------|
-| databaseVersion | 24 |
-| didCreateDefaultTags | true |
-| didRemoveOrphanHeadings | true |
+| Key                     | Value |
+| ----------------------- | ----- |
+| databaseVersion         | 24    |
+| didCreateDefaultTags    | true  |
+| didRemoveOrphanHeadings | true  |
 
 ## Schema: Enum Reference
 
-### TaskType (TMTask.type)
+### Task Type (TMTask.type)
 
-| Value | Name | Description |
-|-------|------|-------------|
-| 0 | Todo | A to-do item (actionable task) |
-| 1 | Project | A project (container for todos and headings) |
-| 2 | Heading | A heading (organizational grouping within a project) |
+| Value | Name    | Description                                          |
+| ----- | ------- | ---------------------------------------------------- |
+| 0     | Todo    | A to-do item (actionable task)                       |
+| 1     | Project | A project (container for todos and headings)         |
+| 2     | Heading | A heading (organizational grouping within a project) |
 
 ### Status (TMTask.status)
 
-| Value | Name | Description |
-|-------|------|-------------|
-| 0 | Incomplete | Not yet done |
-| 2 | Canceled | Explicitly canceled (note: value 1 is unused) |
-| 3 | Completed | Done |
+| Value | Name       | Description                                   |
+| ----- | ---------- | --------------------------------------------- |
+| 0     | Incomplete | Not yet done                                  |
+| 2     | Canceled   | Explicitly canceled (note: value 1 is unused) |
+| 3     | Completed  | Done                                          |
 
-### StartBucket (TMTask.start)
+### Start (TMTask.start)
 
-| Value | Name | Description |
-|-------|------|-------------|
-| 0 | Inbox | Unprocessed, in the inbox |
-| 1 | Anytime | Scheduled for "anytime" (active) |
-| 2 | Someday | Deferred to "someday" |
+| Value | Name    | Description                      |
+| ----- | ------- | -------------------------------- |
+| 0     | Inbox   | Unprocessed, in the inbox        |
+| 1     | Anytime | Scheduled for "anytime" (active) |
+| 2     | Someday | Deferred to "someday"            |
 
 ### Date Encoding
 
@@ -49,6 +49,8 @@ Things uses a custom binary date format stored as integers:
 - **Date** (startDate, deadline): `YYYYYYYYYYYMMMMDDDDD0000000` (27-bit integer)
 - **Time** (reminderTime): `hhhhhmmmmmm00000000000000000000`
 - **Timestamp** (stopDate, creationDate, userModificationDate): Core Data epoch (seconds since 2001-01-01)
+
+**Amended**: RFC 002 is the reference for these encodings. The timestamp columns hold fractional Unix seconds (seconds since 1970-01-01), not Core Data seconds: the stop dates in the inventory below are Unix values (1616958852.56 is 2021-03-28). The year of a date is not limited to the 11 bits shown (RFC 015).
 
 ## Complete Data Inventory
 
@@ -59,7 +61,7 @@ Things uses a custom binary date format stored as integers:
 ##### Start = Inbox (start=0)
 
 | UUID | Title | Trashed | Notes | Area | Project | Heading | StartDate | Deadline | Reminder | Repeating | Checklist |
-|------|-------|---------|-------|------|---------|---------|-----------|----------|----------|-----------|-----------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `DfYoiXcNLQssk9DkSoJV3Y` | To-Do in Inbox | no | "With\nNotes" | - | - | - | - | - | - | - | 0 items |
 | `3Eva4XFof6zWb9iSfYy4ej` | To-Do in Inbox with Checklist Items | no | - | - | - | - | - | - | - | - | 3 items |
 | `Tmt3omxtu61wAoTaSLweQy` | Another Deleted Todo | **yes** | - | - | - | - | - | - | - | - | 0 items |
@@ -67,7 +69,7 @@ Things uses a custom binary date format stored as integers:
 ##### Start = Anytime (start=1)
 
 | UUID | Title | Trashed | Notes | Area | Project | Heading | StartDate | Deadline | Reminder | Repeating | Checklist | Tags |
-|------|-------|---------|-------|------|---------|---------|-----------|----------|----------|-----------|-----------|------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `5pUx6PESj3ctFYbgth1PXY` | To-Do in Today | no | "With\nNotes" | - | - | - | 132464128 | - | - | - | 0 | - |
 | `QqhVksfbsAVaNnwB1x3CuD` | To-Do in Anytime | no | "With\nNotes" | - | - | - | - | - | - | - | 0 | - |
 | `E18tg5qepzrQk9J6jQtb5C` | To-Do in Project | no | "With\nNotes" | - | Project without Area | - | - | - | - | - | 0 | - |
@@ -85,7 +87,7 @@ Things uses a custom binary date format stored as integers:
 ##### Start = Someday (start=2)
 
 | UUID | Title | Trashed | Notes | Area | Project | Heading | StartDate | Deadline | Reminder | Repeating |
-|------|-------|---------|-------|------|---------|---------|-----------|----------|----------|-----------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `7F4vqUNiTvGKaCUfv5pqYG` | To-Do in Upcoming | no | "With\nNotes" | - | - | - | 132814976 | - | 840957952 | - |
 | `JLYSEPFkLfBC5rhGJRa5S1` | To-Do in Someday | no | "With\nNotes" | - | - | - | - | - | - | - |
 | `N1PJHsbjct4mb1bhcs7aHa` | Repeating To-Do | no | - | - | - | - | - | 262213760 | 805306368 | - |
@@ -94,7 +96,7 @@ Things uses a custom binary date format stored as integers:
 #### Canceled Todos (status=2)
 
 | UUID | Title | Start | Trashed | StopDate | Area | Project | Heading |
-|------|-------|-------|---------|----------|------|---------|---------|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | `9DyzgLkZf1cBDbJ2dYFGBR` | Cancelled To-Do in Inbox | 0 (inbox) | no | 1616958852.56 | - | - | - |
 | `SzgXfYgNV4kWp5anvjsdJT` | Cancelled To-Do in Today | 1 (anytime) | no | 1616958854.87 | - | - | - |
 | `Ak7cN3VDSnpW6MQt7tf4cd` | Cancelled To-Do in Anytime | 1 | no | 1616958869.56 | - | - | - |
@@ -110,7 +112,7 @@ Things uses a custom binary date format stored as integers:
 #### Completed Todos (status=3)
 
 | UUID | Title | Start | Trashed | StopDate | Area | Project | Heading |
-|------|-------|-------|---------|----------|------|---------|---------|
+| --- | --- | --- | --- | --- | --- | --- | --- |
 | `LgqUAQAdNsS3CGHok4EjLa` | Completed To-Do in Inbox | 0 (inbox) | no | 1616958852.01 | - | - | - |
 | `56dtXSk3A373M6n4eqGyr3` | Completed To-Do in Today | 1 (anytime) | no | 1616958854.38 | - | - | - |
 | `NSzDo18ibpJ1H8xStXLvto` | Completed To-Do in Anytime | 1 | no | 1616958868.97 | - | - | - |
@@ -128,7 +130,7 @@ Things uses a custom binary date format stored as integers:
 ### TMTask: Projects (type=1)
 
 | UUID | Title | Status | Start | Trashed | Area | StartDate | StopDate | Actions (total/open) |
-|------|-------|--------|-------|---------|------|-----------|----------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | `TCozQqXVbB2TJkXXXQj2H9` | Project without Area | incomplete | 1 (anytime) | no | - | - | - | 5 / 1 |
 | `3x1QqJqfvZyhtw8NSdnZqG` | Project in Area 1 | incomplete | 1 (anytime) | no | Area 1 | - | - | 6 / 4 |
 | `PgsWnDkzXRz6zvofTqtHqn` | Project in Today | incomplete | 1 (anytime) | no | - | 132466816 | - | 0 / 0 |
@@ -140,23 +142,23 @@ Things uses a custom binary date format stored as integers:
 ### TMTask: Headings (type=2)
 
 | UUID | Title | Status | Start | Trashed | Project | Actions (total/open) |
-|------|-------|--------|-------|---------|---------|----------------------|
+| --- | --- | --- | --- | --- | --- | --- |
 | `6QpDLSHZMRAUSAeZ9mNvgt` | Heading | incomplete | 1 (anytime) | no | Project in Area 1 | 3 / 1 |
 | `CmpltdHdngTestFixture1` | Completed Heading | completed | 1 (anytime) | no | Project without Area | 0 / 0 |
 | `AddtnlHdngTestFixture1` | Empty Heading | incomplete | 1 (anytime) | no | Project without Area | 0 / 0 |
 
 Tasks under "Heading" (in Project in Area 1):
 
-| UUID | Title | Status |
-|------|-------|--------|
-| `HbKGAeZKFDkWH5osSBNHvz` | To-Do in Heading | incomplete |
-| `RqRi38gMxTFyhPh2X1vH1i` | Cancelled To-Do in Heading | canceled |
-| `2qBNNhNuDUBEGcB2tVRH9W` | Completed To-Do in Heading | completed |
+| UUID                     | Title                      | Status     |
+| ------------------------ | -------------------------- | ---------- |
+| `HbKGAeZKFDkWH5osSBNHvz` | To-Do in Heading           | incomplete |
+| `RqRi38gMxTFyhPh2X1vH1i` | Cancelled To-Do in Heading | canceled   |
+| `2qBNNhNuDUBEGcB2tVRH9W` | Completed To-Do in Heading | completed  |
 
 ### TMArea
 
 | UUID | Title | Visible | Index | Tags | Todo Count | Project Count |
-|------|-------|---------|-------|------|------------|---------------|
+| --- | --- | --- | --- | --- | --- | --- |
 | `DciSFacytdrNG1nRaMJPgY` | Area 1 | NULL | 0 | Errand, Important | 3 | 2 |
 | `3UXZmXt9qNMTWL5iZNyrxj` | Area 2 | NULL | -343 | - | 0 | 0 |
 | `Y3JC4XeyGWxzDocQL4aobo` | Area 3 | NULL | -723 | - | 1 | 0 |
@@ -164,7 +166,7 @@ Tasks under "Heading" (in Project in Area 1):
 ### TMTag
 
 | UUID | Title | Shortcut | Parent | Index | Task Count | Area Count |
-|------|-------|----------|--------|-------|------------|------------|
+| --- | --- | --- | --- | --- | --- | --- |
 | `H96sVJwE7VJveAnv7itmux` | Errand | - | - | 0 | 1 | 1 |
 | `CK9dARrf2ezbFvrVUUxkHE` | Home | - | - | 592 | 1 | 0 |
 | `Qt2AY87x2QDdowSn9HKTt1` | Office | - | - | 1000 | 1 | 0 |
@@ -173,21 +175,20 @@ Tasks under "Heading" (in Project in Area 1):
 
 ### TMChecklistItem
 
-All belong to task `3Eva4XFof6zWb9iSfYy4ej` (To-Do in Inbox with Checklist Items).
-Parent task has checklistItemsCount=3, openChecklistItemsCount=2.
+All belong to task `3Eva4XFof6zWb9iSfYy4ej` (To-Do in Inbox with Checklist Items). Parent task has checklistItemsCount=3, openChecklistItemsCount=2.
 
-| UUID | Title | Status | StopDate |
-|------|-------|--------|----------|
-| `Ka8uwUstDgQWkugYyVHB1a` | Item 1 | 0 (incomplete) | - |
-| `UR9qjvuykBsv2dp8yPzWGT` | Item 2 | 0 (incomplete) | - |
-| `XufyKEcAa9vAUxiJuwChK` | Item 3 | 3 (completed) | 1616959000.0 |
+| UUID                     | Title  | Status         | StopDate     |
+| ------------------------ | ------ | -------------- | ------------ |
+| `Ka8uwUstDgQWkugYyVHB1a` | Item 1 | 0 (incomplete) | -            |
+| `UR9qjvuykBsv2dp8yPzWGT` | Item 2 | 0 (incomplete) | -            |
+| `XufyKEcAa9vAUxiJuwChK`  | Item 3 | 3 (completed)  | 1616959000.0 |
 
 ### Relationship Tables
 
 #### TMTaskTag (Task-Tag associations)
 
 | Task | Tag |
-|------|-----|
+| --- | --- |
 | Todo in Area 1 (`W5JYfjY2xtLdmedQKU6caM`) | Errand (`H96sVJwE7VJveAnv7itmux`) |
 | Todo in Area 1 (`W5JYfjY2xtLdmedQKU6caM`) | Home (`CK9dARrf2ezbFvrVUUxkHE`) |
 | To-Do in Today (`5pUx6PESj3ctFYbgth1PXY`) | Office (`Qt2AY87x2QDdowSn9HKTt1`) |
@@ -196,15 +197,24 @@ Parent task has checklistItemsCount=3, openChecklistItemsCount=2.
 
 #### TMAreaTag (Area-Tag associations)
 
-| Area | Tag |
-|------|-----|
-| Area 1 (`DciSFacytdrNG1nRaMJPgY`) | Errand (`H96sVJwE7VJveAnv7itmux`) |
+| Area                              | Tag                                  |
+| --------------------------------- | ------------------------------------ |
+| Area 1 (`DciSFacytdrNG1nRaMJPgY`) | Errand (`H96sVJwE7VJveAnv7itmux`)    |
 | Area 1 (`DciSFacytdrNG1nRaMJPgY`) | Important (`XdDBCjmEXEhjZy9A2wFFKP`) |
 
 ## Test Constants Mapping
 
-| Constant | Value | Derivation |
-|----------|-------|------------|
+The names below are the fixture's named counts. Each labels a number that tests assert against `testdata/main.sqlite`, together with the rows it is derived from. They belong to the fixture, not to a programming language: the TypeScript tests will define the same names.
+
+Two conventions apply to the derivations:
+
+- `contextTrashed` describes an item's container, not the item: it is true when the project the item belongs to is trashed.
+- "Past" and "future" are relative to the fixture's pinned clock, 2025-04-01 12:00 local time, never to the system clock. The fixture holds absolute dates, so the tests pin the clock to that instant (RFC 020 section 3).
+
+The derivations describe rows of the tables above. What each sidebar view contains is specified by RFC 016, and RFC 020 fixes the expected output of every view over this fixture with golden files.
+
+| Name | Value | Derivation |
+| --- | --- | --- |
 | `Headings` | 3 | Tasks under the heading (incomplete + canceled + completed) |
 | `Inbox` | 2 | type=0, status=0, start=0, trashed=0 |
 | `TrashedTodos` | 3 | type=0, trashed=1 (Another Deleted Todo + Deleted Todo + Deleted Task in Deleted Project) |
@@ -242,6 +252,59 @@ Parent task has checklistItemsCount=3, openChecklistItemsCount=2.
 
 Note: `Headings = 3` counts the tasks belonging to the single heading, not the number of heading records.
 
+## Named Records and Current Counts
+
+The table above is an early snapshot. The values below are the ones the Go test helper defines at v0.6.0, and they are what the TypeScript tests start from. They are recorded here because the helper leaves the repository with the Go sources (RFC 018).
+
+**Clock.** Every date-relative expectation holds at 2025-04-01 12:00 in the local time zone, shortly after the last change in the fixture.
+
+**Counts.**
+
+| Name                   | Value |
+| ---------------------- | ----- |
+| `TodosIncomplete`      | 15    |
+| `TodosAnytime`         | 10    |
+| `TodosAnytimeComplete` | 8     |
+| `TodosComplete`        | 12    |
+| `TodosInProject`       | 4     |
+| `Inbox`                | 2     |
+| `Projects`             | 5     |
+| `ProjectsNotTrashed`   | 4     |
+| `Headings`             | 3     |
+| `Areas`                | 3     |
+| `Tags`                 | 5     |
+| `DeadlinePast`         | 3     |
+| `DeadlineFuture`       | 1     |
+| `Deadlines`            | 4     |
+| `TrashedTodos`         | 3     |
+| `TrashedProjects`      | 1     |
+| `TrashedCanceled`      | 1     |
+| `TrashedCompleted`     | 1     |
+| `TrashedProjectTodos`  | 1     |
+| `Trashed`              | 6     |
+| `DatabaseVersion`      | 24    |
+
+Where the two tables differ, this one is current: `TodosAnytime` is 10 here because the todo inside the trashed project is no longer counted, `TodosInProject` is new, and the view-level names of the earlier table (`Today`, `Anytime`, `Logbook`, `Someday`, `Upcoming`, and the `Tasks*` names) are no longer defined, because view contents are specified by RFC 016 and fixed by the golden files of RFC 020.
+
+**Named records.**
+
+| Name | Kind | Title | Identifier |
+| --- | --- | --- | --- |
+| `Tag` | tag | Office | `Qt2AY87x2QDdowSn9HKTt1` |
+| `Area` | area | Area 3 | `Y3JC4XeyGWxzDocQL4aobo` |
+| `Project` | project | Project in Area 1 | `3x1QqJqfvZyhtw8NSdnZqG` |
+| `CompletedProject` | project | Completed Project | `CmpltdProjTestFixture01` |
+| `SomedayProject` | project | Project in Someday | `SmdyProjTestFixture001` |
+| `CompletedHeading` | heading | Completed Heading | `CmpltdHdngTestFixture1` |
+| `EmptyHeading` | heading | Empty Heading | `AddtnlHdngTestFixture1` |
+| `Todo` | todo | Deleted Todo | `A2oPvtt4dXoypeoLc8uYzY` |
+| `TodoChecklist` | todo | To-Do in Inbox with Checklist Items | `3Eva4XFof6zWb9iSfYy4ej` |
+| `TodoNoChecklist` | todo | Repeating To-Do | `K9bx7h1xCJdevvyWardZDq` |
+| `TodoReminder` | todo | To-Do in Upcoming | `7F4vqUNiTvGKaCUfv5pqYG` |
+| `TodoInToday` | todo | To-Do in Today | `5pUx6PESj3ctFYbgth1PXY` |
+
+**URL-scheme token.** The fixture's settings table holds the token `vKkylosuSuGwxrz7qcklOw`. It is a test value, not a credential, and the URL golden files of RFC 022 contain it.
+
 ## Coverage Analysis
 
 ### Well Covered
@@ -258,55 +321,55 @@ Note: `Headings = 3` counts the tasks belonging to the single heading, not the n
 #### Heading (Partially Addressed)
 
 | Gap | Description | Impact | Status |
-|-----|-------------|--------|--------|
-| Only 1 heading exists | Cannot test multiple headings in a project | `InHeading()` filter only tested with 1 UUID | **Fixed**: Added 2 headings in "Project without Area" |
+| --- | --- | --- | --- |
+| Only 1 heading exists | Cannot test multiple headings in a project | The heading filter is only tested with 1 UUID | **Fixed**: Added 2 headings in "Project without Area" |
 | No heading in other projects | All heading data is in "Project in Area 1" | Cross-project heading queries not tested | **Fixed**: New headings are in "Project without Area" |
-| No trashed heading | No type=2 with trashed=1 | `Type().Heading().Trashed(true)` never tested | Open |
+| No trashed heading | No type=2 with trashed=1 | A query for trashed headings is never tested | Open |
 | No empty heading | The only heading has 3 tasks | Edge case of heading with 0 items not tested | **Fixed**: "Empty Heading" has 0 tasks |
-| testHeadings=3 is misleading | Actually counts tasks under heading, not heading records | May confuse downstream users | Open (naming issue) |
+| `Headings` = 3 is misleading | Actually counts tasks under heading, not heading records | May confuse anyone reusing the count | Open (naming issue) |
 
 #### Tag (Partially Addressed)
 
 | Gap | Description | Impact | Status |
-|-----|-------------|--------|--------|
-| Only 1 task has tags | "Todo in Area 1" has Errand + Home | `InTag()` filter tested with minimal data | **Fixed**: 3 more tasks have tag associations |
-| No nested tags | TMTag.parent is NULL for all tags | `WithParent()` query never returns data | Open |
-| No tag shortcuts | TMTag.shortcut is empty for all tags | Tag.Shortcut field always empty in tests | Open |
+| --- | --- | --- | --- |
+| Only 1 task has tags | "Todo in Area 1" has Errand + Home | The tag filter is tested with minimal data | **Fixed**: 3 more tasks have tag associations |
+| No nested tags | TMTag.parent is NULL for all tags | A query for tags by parent never returns data | Open |
+| No tag shortcuts | TMTag.shortcut is empty for all tags | The tag shortcut is always empty in tests | Open |
 | No project with tags | Only tasks and areas have tag associations | Tag-project relationship not tested | Open |
 
 #### Project (Partially Addressed)
 
 | Gap | Description | Impact | Status |
-|-----|-------------|--------|--------|
-| No completed project | Only incomplete(3) and canceled(1) | `Type().Project().Status().Completed()` returns 0 | **Fixed**: "Completed Project" added |
-| No someday project | All projects have start=1(anytime) | `Type().Project().Start().Someday()` returns 0 | **Fixed**: "Project in Someday" added |
+| --- | --- | --- | --- |
+| No completed project | Only incomplete(3) and canceled(1) | A query for completed projects returns 0 | **Fixed**: "Completed Project" added |
+| No someday project | All projects have start=1(anytime) | A query for Someday projects returns 0 | **Fixed**: "Project in Someday" added |
 | No project with deadline | No project has deadline set | Project deadline queries untested | Open |
-| No project with notes | All projects have empty notes | Project.Notes always empty in tests | Open |
-| No project with tags | TMTaskTag has no project entries | `HasTag()` on projects untested | Open |
+| No project with notes | All projects have empty notes | Project notes are always empty in tests | Open |
+| No project with tags | TMTaskTag has no project entries | The has-tag filter on projects is untested | Open |
 
 #### Area (Minor)
 
 | Gap | Description | Impact |
-|-----|-------------|--------|
+| --- | --- | --- |
 | Area 2 is completely empty | No tasks, no projects, no tags | Only tests "area exists with no items" |
-| visible field always NULL | No area with explicit visible=true/false | `Visible()` filter not meaningfully tested |
+| visible field always NULL | No area with explicit visible=true/false | The visibility filter is not meaningfully tested |
 
 #### ChecklistItem (Partially Addressed)
 
 | Gap | Description | Impact | Status |
-|-----|-------------|--------|--------|
-| All items are incomplete | No status=3(completed) or status=2(canceled) | ChecklistItem.IsCompleted()/IsCanceled() return false on all data | **Fixed**: Item 3 is now completed with stopDate |
+| --- | --- | --- | --- |
+| All items are incomplete | No status=3(completed) or status=2(canceled) | No checklist item reports as completed or canceled | **Fixed**: Item 3 is now completed with stopDate |
 | Only 1 task has checklist | 3 items all on same task | No variety in checklist ownership | Open |
-| No checklist stopDate | All stopDate are NULL | ChecklistItem.StopDate always nil | **Fixed**: Item 3 has stopDate |
+| No checklist stopDate | All stopDate are NULL | The checklist item stop date is always empty | **Fixed**: Item 3 has stopDate |
 
 #### Task Fields (Minor)
 
 | Gap | Description | Impact |
-|-----|-------------|--------|
-| contact always NULL | No task has a contact | Task model likely does not expose this, low priority |
-| deadlineSuppressionDate always NULL | No suppressed deadlines | `WithDeadlineSuppressed()` tested but with no matching data |
+| --- | --- | --- |
+| contact always NULL | No task has a contact | The read model does not expose contacts, low priority |
+| deadlineSuppressionDate set on one todo only | "Overdue Todo not shown in Today" is the single suppressed deadline | The suppressed-deadline rule has one matching row and no project case |
 | Only 1 task has reminderTime | To-Do in Upcoming | Reminder parsing tested minimally |
-| startBucket always default | Field exists but unclear if used | May be legacy field |
+| startBucket never 1 | The column is the This Evening bit; no fixture item is in This Evening | Evening rows and the evening flag are untested against data |
 
 ## Remaining Recommendations
 

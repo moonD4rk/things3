@@ -1,18 +1,39 @@
 # RFC 002: Database Schema
 
-Status: Implemented
-Author: @moond4rk
+Status: Reference Author: @moond4rk Revised: 2026-12-16 (TypeScript rewrite, RFC 018)
 
 ## Summary
 
-This document describes the Things 3 SQLite database schema that the things3 library reads from. It provides complete table definitions, column types, and the relationships between tables required for implementing the read-only API.
+This document describes the Things 3 SQLite database schema that the read model of RFC 020 runs against. It provides complete table definitions, column types, and the relationships between tables that the read model depends on. In the TypeScript rewrite (RFC 018) the same schema describes two databases: the Things app's own database, read by the local backend (RFC 022), and the cloud replica (RFC 019).
+
+## Two Databases, One Schema
+
+The read model (`core/readmodel`) is handed a `SqlDatabase` (RFC 018) and runs the same SQL against either database.
+
+|  | The app's database | The cloud replica |
+| --- | --- | --- |
+| Backend | Local (RFC 022) | Cloud (RFC 019) |
+| Kept current by | The Things app. The local backend opens the file read-only and never writes to it. | The sync, which folds the account's Things Cloud history into rows |
+| Tables | Every table in this document | `TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag` |
+| `rt1_recurrenceRule` holds | An XML property list | The same rule as JSON text |
+
+- **Same names.** The replica uses the table and column names of the app's database, so nothing below needs a second variant for it. Each replica table holds the columns the read model reads, plus the ones cloud writes need to build and verify a commit (RFC 019 section 3).
+- **Tables that are not replicated.** `TMSettings` is not replicated: the read model reads only the URL-scheme token from it. `Meta` is not among the replica's six tables either.
+- **Tables the replica adds.** `sync_state` and `raw_pages` belong to the sync, not to the Things schema. RFC 019 section 3 specifies them.
+- **Same encodings, with one exception.** The replica stores a calendar day in the packed integer form described under Date Formats and a timestamp as fractional Unix seconds, so the SQL is unchanged. The codecs of `core/replica` do the conversion from the wire (RFC 019 section 4). The exception is `rt1_recurrenceRule`. The app stores the rule as an XML property list. Things Cloud sends it as a JSON object with the same two-letter keys (RFC 017), and the replica stores that JSON as text. The rule decoder takes a parsed object and is indifferent to the encoding: a property-list reader feeds it on the local backend, JSON on the cloud backend (RFC 020, RFC 022).
+- **Columns still open.** Which replica columns can be filled from the wire is settled by the feasibility spike of RFC 019. Three columns have no known wire counterpart yet: `TMTask.rt1_nextInstanceStartDate`, `TMArea.visible`, and the newer recurrence form mirrored by `TMTask.repeater`.
+
+The test fixture (`testdata/main.sqlite`, RFC 007) is a real Things database, so it has the shape of the app's database, with repeat rules stored as property lists.
 
 ## Database Location
 
 Default paths (in order of precedence):
+
 1. `$THINGSDB` environment variable
 2. `~/Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac/ThingsData-*/Things Database.thingsdatabase/main.sqlite` (v3.15.16+)
 3. `~/Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac/Things Database.thingsdatabase/main.sqlite` (older versions)
+
+These paths locate the app's database for the local backend, where an explicit path takes precedence over all three (RFC 022). The replica is not found this way: it lives in the cloud backend's `SqlDatabase`, which is Durable Object storage on Cloudflare and a SQLite file on Node (RFC 018).
 
 ## Core Tables
 
@@ -21,7 +42,7 @@ Default paths (in order of precedence):
 Primary table for tasks, projects, and headings.
 
 | Column | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | uuid | TEXT | Primary key |
 | leavesTombstone | INTEGER | Tombstone flag for sync |
 | creationDate | REAL | Unix timestamp (UTC) |
@@ -70,45 +91,45 @@ Primary table for tasks, projects, and headings.
 
 Areas for organizing tasks and projects.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| uuid | TEXT | Primary key |
-| title | TEXT | Area name |
-| visible | INTEGER | Visibility flag |
-| index | INTEGER | Sort order |
-| cachedTags | BLOB | Cached tag data |
-| experimental | BLOB | Experimental features data |
+| Column       | Type    | Description                |
+| ------------ | ------- | -------------------------- |
+| uuid         | TEXT    | Primary key                |
+| title        | TEXT    | Area name                  |
+| visible      | INTEGER | Visibility flag            |
+| index        | INTEGER | Sort order                 |
+| cachedTags   | BLOB    | Cached tag data            |
+| experimental | BLOB    | Experimental features data |
 
 ### TMTag
 
 Tags for categorizing tasks and areas.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| uuid | TEXT | Primary key |
-| title | TEXT | Tag name |
-| shortcut | TEXT | Keyboard shortcut |
-| usedDate | REAL | Last used timestamp |
-| parent | TEXT | Parent tag UUID (for nested tags) |
-| index | INTEGER | Sort order |
-| experimental | BLOB | Experimental features data |
+| Column       | Type    | Description                       |
+| ------------ | ------- | --------------------------------- |
+| uuid         | TEXT    | Primary key                       |
+| title        | TEXT    | Tag name                          |
+| shortcut     | TEXT    | Keyboard shortcut                 |
+| usedDate     | REAL    | Last used timestamp               |
+| parent       | TEXT    | Parent tag UUID (for nested tags) |
+| index        | INTEGER | Sort order                        |
+| experimental | BLOB    | Experimental features data        |
 
 ### TMChecklistItem
 
 Checklist items within tasks.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| uuid | TEXT | Primary key |
-| userModificationDate | REAL | Unix timestamp |
-| creationDate | REAL | Unix timestamp |
-| title | TEXT | Item text |
-| status | INTEGER | 0=incomplete, 2=canceled, 3=completed |
-| stopDate | REAL | Unix timestamp when completed |
-| index | INTEGER | Sort order within task |
-| task | TEXT | Foreign key to TMTask.uuid |
-| leavesTombstone | INTEGER | Tombstone flag |
-| experimental | BLOB | Experimental features data |
+| Column               | Type    | Description                           |
+| -------------------- | ------- | ------------------------------------- |
+| uuid                 | TEXT    | Primary key                           |
+| userModificationDate | REAL    | Unix timestamp                        |
+| creationDate         | REAL    | Unix timestamp                        |
+| title                | TEXT    | Item text                             |
+| status               | INTEGER | 0=incomplete, 2=canceled, 3=completed |
+| stopDate             | REAL    | Unix timestamp when completed         |
+| index                | INTEGER | Sort order within task                |
+| task                 | TEXT    | Foreign key to TMTask.uuid            |
+| leavesTombstone      | INTEGER | Tombstone flag                        |
+| experimental         | BLOB    | Experimental features data            |
 
 **Indexes**: task
 
@@ -118,10 +139,10 @@ Checklist items within tasks.
 
 Many-to-many relationship between tasks and tags.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| tasks | TEXT | Foreign key to TMTask.uuid |
-| tags | TEXT | Foreign key to TMTag.uuid |
+| Column | Type | Description                |
+| ------ | ---- | -------------------------- |
+| tasks  | TEXT | Foreign key to TMTask.uuid |
+| tags   | TEXT | Foreign key to TMTag.uuid  |
 
 **Indexes**: tasks
 
@@ -129,10 +150,10 @@ Many-to-many relationship between tasks and tags.
 
 Many-to-many relationship between areas and tags.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| areas | TEXT | Foreign key to TMArea.uuid |
-| tags | TEXT | Foreign key to TMTag.uuid |
+| Column | Type | Description                |
+| ------ | ---- | -------------------------- |
+| areas  | TEXT | Foreign key to TMArea.uuid |
+| tags   | TEXT | Foreign key to TMTag.uuid  |
 
 **Indexes**: areas
 
@@ -143,7 +164,7 @@ Many-to-many relationship between areas and tags.
 Application settings.
 
 | Column | Type | Description |
-|--------|------|-------------|
+| --- | --- | --- |
 | uuid | TEXT | Primary key (always 'RhAzEf6qDxCD5PmnZVtBZR') |
 | logInterval | INTEGER | Log interval |
 | manualLogDate | REAL | Manual log date |
@@ -155,10 +176,10 @@ Application settings.
 
 Database metadata.
 
-| Column | Type | Description |
-|--------|------|-------------|
-| key | TEXT | Primary key (e.g., 'databaseVersion') |
-| value | TEXT | Plist-encoded value |
+| Column | Type | Description                           |
+| ------ | ---- | ------------------------------------- |
+| key    | TEXT | Primary key (e.g., 'databaseVersion') |
+| value  | TEXT | Plist-encoded value                   |
 
 ## Date Formats
 
@@ -172,17 +193,21 @@ Binary format: `YYYYYYYYYYYMMMMDDDDD0000000`
 - Bits 0-6: Unused (7 bits)
 
 **Masks**:
+
 - Year: `0x7FF0000` (134152192)
 - Month: `0xF000` (61440)
 - Day: `0xF80` (3968)
 
 **SQL Conversion to ISO Date**:
+
 ```sql
 printf('%d-%02d-%02d',
     (startDate & 134152192) >> 16,
     (startDate & 61440) >> 12,
     (startDate & 3968) >> 7)
 ```
+
+**Amended by RFC 015**: the year is not limited to 11 bits. It occupies every bit above the month field, and Things stores two sentinels that are not dates: 0001-01-01 for "unset" and 4001-01-01 for "decided per occurrence" (the deadline of a repeating template). The year mask above turns 4001 into 1953, so a value outside `[0002-01-01, 4001-01-01)` must be decoded as no date. RFC 015 therefore moved decoding out of SQL: a query selects the raw integer, and a single date codec interprets it. In the rewrite that codec belongs to `core/replica` (RFC 018). The SQL conversion above stays correct for ordinary dates, for example when inspecting a database by hand. The replica stores days in this packed form, sentinels included (RFC 019 section 4).
 
 ### Things Time (Integer)
 
@@ -193,10 +218,12 @@ Binary format: `hhhhhmmmmmm00000000000000000000`
 - Bits 0-19: Unused (20 bits)
 
 **Masks**:
+
 - Hours: `0x7C000000` (2080374784)
 - Minutes: `0x3F00000` (66060288)
 
 **SQL Conversion to HH:MM**:
+
 ```sql
 printf('%02d:%02d',
     (reminderTime & 2080374784) >> 26,
@@ -206,11 +233,13 @@ printf('%02d:%02d',
 ### Unix Timestamp (REAL)
 
 Standard Unix timestamp stored as floating-point. Used for:
+
 - `creationDate`
 - `userModificationDate`
 - `stopDate`
 
 **SQL Conversion**:
+
 ```sql
 datetime(creationDate, 'unixepoch', 'localtime')
 ```
@@ -315,68 +344,76 @@ ORDER BY
 
 ### Common Filter Expressions
 
-| Filter | SQL Expression |
-|--------|----------------|
-| Is to-do | `type = 0` |
-| Is project | `type = 1` |
-| Is heading | `type = 2` |
-| Is incomplete | `status = 0` |
-| Is canceled | `status = 2` |
-| Is completed | `status = 3` |
-| Is in Inbox | `start = 0` |
-| Is Anytime | `start = 1` |
-| Is Someday | `start = 2` |
-| Is trashed | `trashed = 1` |
-| Not trashed | `trashed = 0` |
+| Filter        | SQL Expression               |
+| ------------- | ---------------------------- |
+| Is to-do      | `type = 0`                   |
+| Is project    | `type = 1`                   |
+| Is heading    | `type = 2`                   |
+| Is incomplete | `status = 0`                 |
+| Is canceled   | `status = 2`                 |
+| Is completed  | `status = 3`                 |
+| Is in Inbox   | `start = 0`                  |
+| Is Anytime    | `start = 1`                  |
+| Is Someday    | `start = 2`                  |
+| Is trashed    | `trashed = 1`                |
+| Not trashed   | `trashed = 0`                |
 | Not recurring | `rt1_recurrenceRule IS NULL` |
 
 ## Implementation Notes
 
-### Go Constants Mapping
+### Schema Names and Integer Values
 
-The Go implementation in `constants.go` maps directly to this schema:
+The read model (`core/readmodel`, RFC 018) depends on the table names and integer values below. They are properties of the schema, not of an implementation, so they are the same for the app's database and for the replica.
 
-```go
-// Table names (unexported - internal implementation)
-const (
-    tableTask          = "TMTask"
-    tableArea          = "TMArea"
-    tableTag           = "TMTag"
-    tableChecklistItem = "TMChecklistItem"
-    tableTaskTag       = "TMTaskTag"
-    tableAreaTag       = "TMAreaTag"
-    tableSettings      = "TMSettings"
-    tableMeta          = "Meta"
-)
+Table names:
 
-// Filter expressions (unexported - internal implementation)
-const (
-    filterIsTodo       = "type = 0"
-    filterIsProject    = "type = 1"
-    filterIsHeading    = "type = 2"
-    filterIsIncomplete = "status = 0"
-    filterIsCanceled   = "status = 2"
-    filterIsCompleted  = "status = 3"
-    filterIsInbox      = "start = 0"
-    filterIsAnytime    = "start = 1"
-    filterIsSomeday    = "start = 2"
-)
-```
+| Table | Holds | In the replica |
+| --- | --- | --- |
+| `TMTask` | To-dos, projects, and headings | Yes |
+| `TMArea` | Areas | Yes |
+| `TMTag` | Tags | Yes |
+| `TMChecklistItem` | Checklist items | Yes |
+| `TMTaskTag` | Task-tag associations | Yes |
+| `TMAreaTag` | Area-tag associations | Yes |
+| `TMSettings` | Application settings, including the URL-scheme token | No |
+| `Meta` | Database metadata | No |
+
+Integer values and the filter expressions built from them:
+
+| Column   | Value | Meaning    | Filter expression |
+| -------- | ----- | ---------- | ----------------- |
+| `type`   | 0     | To-do      | `type = 0`        |
+| `type`   | 1     | Project    | `type = 1`        |
+| `type`   | 2     | Heading    | `type = 2`        |
+| `status` | 0     | Incomplete | `status = 0`      |
+| `status` | 2     | Canceled   | `status = 2`      |
+| `status` | 3     | Completed  | `status = 3`      |
+| `start`  | 0     | Inbox      | `start = 0`       |
+| `start`  | 1     | Anytime    | `start = 1`       |
+| `start`  | 2     | Someday    | `start = 2`       |
 
 ### Python things.py Parity
 
-The SQL generated by this Go library matches the Python things.py implementation:
+The SQL patterns and constants in this document match the Python things.py implementation, which the project began as a port of:
 
-| Feature | Python | Go | Match |
-|---------|--------|-----|-------|
-| Task query structure | `make_tasks_sql_query()` | `buildTasksSQL()` | Yes |
-| Date conversion masks | `y_mask`, `m_mask`, `d_mask` | `yearMask`, `monthMask`, `dayMask` | Yes |
-| Time conversion masks | `h_mask`, `m_mask` | `hourMask`, `minuteMask` | Yes |
-| Filter expressions | String constants | String constants | Yes |
-| Table names | `TABLE_*` constants | `table*` constants | Yes |
+| Feature | Python things.py | This document | Match |
+| --- | --- | --- | --- |
+| Task query structure | `make_tasks_sql_query()` | Task Query (Base) | Yes |
+| Date conversion masks | `y_mask`, `m_mask`, `d_mask` | Year, month, and day masks | Yes |
+| Time conversion masks | `h_mask`, `m_mask` | Hours and minutes masks | Yes |
+| Filter expressions | String constants | Common Filter Expressions | Yes |
+| Table names | `TABLE_*` constants | Table names above | Yes |
 | JOIN structure | LEFT OUTER JOIN | LEFT OUTER JOIN | Yes |
+
+This is the baseline the read model started from, not its current specification. RFC 015 and RFC 016 changed what a row reports and what a view contains (effective containers, dates selected as raw integers and decoded outside SQL, view membership derived against the app), and RFC 020 carries that behavior into the rewrite unchanged. Where those RFCs differ from the base query above, they are the specification.
 
 ## References
 
 - Python source: https://github.com/thingsapi/things.py
-- Test database: `testdata/main.sqlite`
+- Test database: `testdata/main.sqlite` (inventory in RFC 007)
+- RFC 015: packed-date and effective-container corrections
+- RFC 017: recurrence rule keys
+- RFC 018: the TypeScript rewrite, its two backends, and the `SqlDatabase` contract
+- RFC 019: the cloud replica and its codecs
+- RFC 020: the read model on both databases
+- RFC 022: the local backend

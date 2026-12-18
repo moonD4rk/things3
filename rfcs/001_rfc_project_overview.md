@@ -1,163 +1,156 @@
 # RFC 001: Project Overview
 
-Status: Implemented
-Author: @moond4rk
+Status: Reference Author: @moond4rk Revised: 2026-12-16 (TypeScript rewrite, RFC 018)
 
 ## Summary
 
-things3 is a Go library providing read-only access to the Things 3 macOS application's SQLite database and type-safe URL Scheme building and execution. It is a complete port of the Python things.py library with full API parity, plus a modern URL builder API with background execution support.
+things3 gives people and AI assistants access to the Things 3 task manager: the app's sidebar views, lookup and search, and the verbs that change items. It began as a Go port of the Python things.py library, grew a command line and an MCP server, and shipped in that form through v0.6.0. RFC 018 rewrites it in TypeScript around two backends, so that the same tools work on a Mac next to the app and anywhere else through Things Cloud. This document is the map: what the project is, how the parts fit, and which RFC specifies what.
 
 ## Architecture
 
-All operations go through a single unified `NewClient()` entry point:
+```
+surfaces        MCP over stdio        MCP over HTTP        command line
+                      |                     |                    |
+core            tools -> resolve -> change -> read model (views, filters, SQL)
+                      |
+backends        local                                cloud
+                the app's database, read-only        a replica folded from Things Cloud history
+                writes through the URL scheme        writes as history commits
+                      |                                    |
+runtimes        Node on macOS                        Cloudflare Worker, or Node
+```
 
-```
-things3 library
-|
-+-- NewClient(opts...)  -> *Client  (Unified entry point)
-    |
-    +-- Options: WithDatabasePath(), WithPrintSQL(),
-    |            WithForeground(), WithBackground(), WithPreloadToken()
-    |
-    +-- [Query Operations - Read from DB]
-    |   +-- Convenience: Inbox(), Today(), Upcoming(), Todos(), Projects(), ...
-    |   +-- Builders: Tasks(), Areas(), Tags()
-    |   +-- Utilities: Get(), Search(), ChecklistItems()
-    |
-    +-- [Add Operations - URL Scheme, No Auth]
-    |   +-- AddTodo()    -> TodoAdder       -> Build() | Execute(ctx)
-    |   +-- AddProject() -> ProjectAdder    -> Build() | Execute(ctx)
-    |   +-- Batch()      -> BatchCreator    -> Build() | Execute(ctx)
-    |
-    +-- [Update Operations - URL Scheme, Auto Auth]
-    |   +-- UpdateTodo(id)    -> TodoUpdater    -> Build() | Execute(ctx)
-    |   +-- UpdateProject(id) -> ProjectUpdater -> Build() | Execute(ctx)
-    |   +-- AuthBatch()       -> AuthBatchCreator -> Build() | Execute(ctx)
-    |
-    +-- [Show Operations - Navigation]
-        +-- Show(ctx, uuid), ShowList(ctx, list), ShowSearch(ctx, query)
-        +-- ShowBuilder() -> ShowNavigator -> Build() | Execute(ctx)
-```
+The single most important architectural fact has not changed since the first version: **reads and writes take different roads**. A read is always a SQL query against a database in the Things schema. A write never touches that database directly; it goes through the URL scheme on the local backend and through a history commit on the cloud backend, and is then confirmed by reading.
 
 ### Design Principles
 
-| Principle | Implementation |
-|-----------|----------------|
-| Single Entry Point | `NewClient()` for all operations |
-| Interface-Based API | Methods return interfaces, not concrete types |
-| Automatic Token Management | Lazy loading for update operations |
-| Functional Options | `ClientOption` for configurable behavior |
-| Builder Pattern | Chainable methods with terminal `.Build()` or `.Execute()` |
-| Context-First | All queries and execution accept `context.Context` |
+| Principle | Meaning |
+| --- | --- |
+| One read model | Both backends expose the Things schema, so one set of SQL serves both (RFC 019, 020). |
+| Views mean what the app means | Each view has the membership and order of the app's own list (RFC 016). |
+| Flat data model | No nested items. Upward relationships come inline from joins; downward relationships are separate queries (RFC 009). |
+| Effective containers | An item reports where it lives, not what its row stores (RFC 015). |
+| Scopes are opt-out | Queries return live items; trashed items and repeating templates are included only on request (RFC 015). |
+| The clock is injected | "Today" comes from a clock handed to the read model, never from the database or a bare system call (RFC 020). |
+| Hard limits stay hard | What a backend cannot do is stated and refused, never worked around (RFC 021, 022). |
+| The core is platform-free | Storage, time, network, and process execution are handed in (RFC 018). |
 
 ## RFC Index
 
-| RFC | Title | Status | Description |
-|-----|-------|--------|-------------|
-| 001 | Project Overview | Implemented | Goals, architecture, dependencies (this document) |
-| 002 | Database Schema | Implemented | Things 3 SQLite schema and SQL patterns |
-| 003 | Database API | Implemented | Internal `db` type, query builders, convenience methods |
-| 004 | URL Scheme | Implemented | Internal `scheme` type, URL builders, official reference |
-| 005 | Unified Client | Implemented | `NewClient()`, single entry point, token management |
-| 006 | Interface Abstraction | Implemented | Public interfaces, hide implementation details |
+Status labels: **Draft** is a design not yet built. **Specification** is behavior implemented in Go through v0.6.0 that the rewrite must reproduce; its TypeScript port is tracked in RFC 018. **Reference** is descriptive material. **Superseded** and **Retired** are short historical records; their original text is in the repository history.
 
-### RFC Dependencies
+| RFC | Title | Status | What it covers |
+| --- | --- | --- | --- |
+| 001 | Project Overview | Reference | This document |
+| 002 | Database Schema | Reference | The Things SQLite schema, date formats, SQL patterns |
+| 003 | Database API | Retired | The Go database layer |
+| 004 | URL Scheme | Specification | The `things:///` commands and how the local backend builds them |
+| 005 | Unified Client API | Retired | The Go client entry point and naming conventions |
+| 006 | Interface Abstraction | Retired | The Go public interfaces |
+| 007 | Test Fixture Database | Reference | Inventory of the fixture database the tests run against |
+| 008 | Domain Model Redesign | Superseded by 009 | The first split of the union task type |
+| 009 | Domain Model and Read Queries | Specification | Domain types, relationships, and what can be filtered |
+| 010 | CLI Design | Superseded by 011 | The first command line |
+| 011 | CLI Redesign - Task-Oriented Command Surface | Superseded by 012 | The second command line |
+| 012 | CLI Ground-Up Rebuild | Specification | Commands, flags, output formats, exit codes |
+| 013 | CLI List Pagination and Container Context | Specification | Pagination and the list envelope |
+| 014 | MCP Server as a CLI Subcommand | Specification | The thirteen tools, the error contract, token efficiency |
+| 015 | Read Model and Target Resolution Corrections | Specification | Effective containers, scopes, target resolution |
+| 016 | App-Faithful Views | Specification | Membership and order of the eight views |
+| 017 | Repeating Rules and the Complete Edit Surface | Specification | Repeat rule decoding and everything an edit can change |
+| 018 | TypeScript Rewrite with a Local and a Cloud Backend | Draft | The rewrite: backends, layers, phases, repository transition |
+| 019 | Things Cloud Sync and the Replica | Draft | The cloud protocol, folding history, the feasibility spike |
+| 020 | The Read Model and Read Tools on the Replica | Draft | Porting the read model, parity by golden files |
+| 021 | Writes as Things Cloud Commits | Draft | Cloud writes and the regime that guards them |
+| 022 | The Local Backend | Draft | The Mac database, the URL scheme, `open` on both backends |
+
+### Reading Order
 
 ```
 001 Project Overview
  |
- +-- 002 Database Schema
- |    |
- |    +-- 003 Database API (uses schema)
+ +-- 018 the rewrite ............ start here for anything about the TypeScript project
+ |    +-- 019 cloud sync and replica
+ |    +-- 020 read model and read tools
+ |    +-- 021 cloud writes
+ |    +-- 022 local backend
  |
- +-- 004 URL Scheme (uses Token from 003)
+ +-- behavior both backends must reproduce
+ |    +-- 009 domain model      015 corrections      016 views      017 repeat rules, edits
+ |    +-- 014 MCP tools         012, 013 command line
  |
- +-- 005 Unified Client (combines 003 + 004)
-      |
-      +-- 006 Interface Abstraction (evolves 005)
+ +-- reference
+      +-- 002 database schema   004 URL scheme       007 test fixture
 ```
 
 ## Goals
 
-1. **Full API Parity**: Replicate all 30+ APIs from Python things.py
-2. **Optimal Performance**: Use native SQLite driver for best query performance
-3. **Idiomatic Go API**: Follow Go conventions while maintaining familiar semantics
-4. **Read-Only Database**: Safe database queries without modification risk
-5. **Type-Safe URLs**: Builder pattern with compile-time safety for URL Scheme
-6. **Minimal Dependencies**: Only essential dependencies (SQLite driver, testing)
+1. **The app's meaning, exactly.** A view, a count, or a search returns what the app would show.
+2. **Usable from anywhere.** On a Mac without an account password, and off a Mac through Things Cloud.
+3. **One surface for people and models.** The command line and the MCP tools share resolution, rules, and confirmation.
+4. **Reads never risk data.** The app's database is opened read-only; the replica is derived and can be rebuilt.
+5. **Writes are confirmed.** Every write reports whether it was verified, and how.
+6. **Few dependencies.** Each one is named and justified in RFC 018.
 
 ## Non-Goals
 
-1. Write operations to the Things 3 database
-2. HTTP/gRPC service wrapper (library only)
-3. Cross-platform support (macOS only, matching Things 3 availability)
-4. Real-time sync or change detection
-5. x-callback-url response handling
+1. Writing to the Things app's database.
+2. Working around a backend's limits (RFC 021, 022).
+3. Hosting several accounts in one deployment.
+4. Handling x-callback-url responses.
+5. A public library API in the first version of the rewrite (RFC 018).
 
-## Core Decisions
-
-**Module Path**: `github.com/moond4rk/things3`
-
-**SQLite Driver**: `github.com/mattn/go-sqlite3`
-- CGO-based native SQLite implementation
-- Optimal performance for database operations
-- Most widely used and battle-tested Go SQLite driver
-- Appropriate choice since Things 3 is macOS-only
-
-**Entry Point**: `NewClient(opts...)` - Unified access to all operations
-- Combines internal `db` and `scheme` types behind a single API
-- All database queries and URL scheme operations through one entry point
-- Functional options: `WithDatabasePath()`, `WithPrintSQL()`, `WithForeground()`, `WithBackground()`, `WithPreloadToken()`
-
-**Token Handling**: Automatic lazy loading
-- Client fetches auth token from database on first update operation
-- Cached with `sync.Mutex` for thread safety (allows retry on transient failures)
-- Optional eager loading via `WithPreloadToken()`
+Two former non-goals are now goals: running off macOS, and serving over HTTP. A third, change detection, remains out: Things Cloud is polled on demand, not watched (RFC 019).
 
 ## Database Compatibility
 
-The library reads from the Things 3 SQLite database located at:
+The local backend reads the Things 3 database at:
+
 - Default: `~/Library/Group Containers/JLMPQHK86H.com.culturedcode.ThingsMac/Things Database.thingsdatabase/main.sqlite`
-- Override via `THINGSDB` environment variable or `WithDatabasePath()` option
+- Override: an explicit path, or the `THINGSDB` environment variable (RFC 022)
+
+The cloud backend keeps a replica with the same table and column names (RFC 019).
 
 ## Type System
 
 ### Database Enums
 
-Integer-based enums for direct database mapping:
+Integers in the database, names everywhere else:
 
-| Type | Values |
-|------|--------|
-| TaskType | 0=to-do, 1=project, 2=heading |
-| Status | 0=incomplete, 2=canceled, 3=completed |
-| StartBucket | 0=Inbox, 1=Anytime, 2=Someday |
+| Type      | Values                                      |
+| --------- | ------------------------------------------- |
+| Task type | 0 = to-do, 1 = project, 2 = heading         |
+| Status    | 0 = incomplete, 2 = canceled, 3 = completed |
+| Start     | 0 = Inbox, 1 = Anytime, 2 = Someday         |
 
 ### URL Scheme Enums
 
-String-based enums for URL parameters:
-
 | Type | Values |
-|------|--------|
-| When | today, tomorrow, evening, anytime, someday |
-| ListID | inbox, today, anytime, upcoming, someday, logbook, etc. |
+| --- | --- |
+| When | today, tomorrow, evening, anytime, someday, or a date |
+| List | inbox, today, anytime, upcoming, someday, logbook, and the others listed in RFC 004 |
 | Command | add, add-project, update, update-project, show, search, version, json |
 
 ## Dependencies
 
-| Package | Purpose |
-|---------|---------|
-| github.com/mattn/go-sqlite3 | SQLite database driver (CGO) |
-| github.com/stretchr/testify | Testing assertions (dev only) |
+| Dependency | Purpose |
+| --- | --- |
+| The MCP TypeScript SDK | Tool definitions and transports |
+| The Cloudflare Agents SDK | The MCP handler in a Worker |
+| A schema library | Tool input validation |
+| A SQLite driver for Node | The local backend and the self-hosted cloud backend |
 
 ## Quality Requirements
 
-- All exported types and functions must have Go doc comments
-- Table-driven tests for query building and URL generation
-- Integration tests using test database in testdata/
-- golangci-lint compliance with project configuration
-- English only for code, comments, documentation
+- TypeScript in strict mode; every exported identifier is documented.
+- Table-driven tests for query generation, URL building, and commit shapes.
+- Tests run against the fixture database in `testdata/` with a pinned clock; no test depends on the system date.
+- No test runs `open` or `osascript`, needs Things installed, or reaches Things Cloud.
+- Parity with the Go implementation is proven by golden files, not argued (RFC 020, 022).
+- English only, no emoji, no local machine paths, in every artifact.
 
 ## References
 
-- Python Source: https://github.com/thingsapi/things.py
-- Things URL Scheme: https://culturedcode.com/things/support/articles/2803573/
+- Python origin: https://github.com/thingsapi/things.py
+- Things URL scheme: https://culturedcode.com/things/support/articles/2803573/
+- Things Cloud reference implementations: listed in RFC 018

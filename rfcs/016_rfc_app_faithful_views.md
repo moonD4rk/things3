@@ -1,10 +1,12 @@
 # RFC 016: App-Faithful Views
 
-Status: Implemented Author: @moonD4rk Date: 2026-11-12
+Status: Specification (implemented in Go through v0.6.0; TypeScript port tracked in RFC 018) Author: @moonD4rk Date: 2026-11-12 Revised: 2026-12-16 (TypeScript rewrite, RFC 018)
 
 ## Summary
 
-RFC 012 made the app the north star and named the CLI's views after its sidebar, but the views themselves were still the queries inherited from things.py: todo-only, and built from the start bucket alone. Compared item for item with the lists the Things app reports through AppleScript, only the Inbox agreed. `anytime` returned five times what the app shows, `someday` and the app's Someday list had not a single item in common, and `today`, `upcoming`, and `logbook` each missed or added whole categories. This RFC redefines every view as the list the app shows: same members, same order. The eight views move into the library as `Client` methods returning a mixed list of todos and projects, and the CLI and the MCP server render those lists instead of each carrying its own copy of the recipes. It supersedes the view sections of RFC 012 and RFC 013 and the `list_todos` recipes of RFC 014.
+RFC 012 made the app the north star and named the CLI's views after its sidebar, but the views themselves were still the queries inherited from things.py: todo-only, and built from the start bucket alone. Compared item for item with the lists the Things app reports through AppleScript, only the Inbox agreed. `anytime` returned five times what the app shows, `someday` and the app's Someday list had not a single item in common, and `today`, `upcoming`, and `logbook` each missed or added whole categories. This RFC redefines every view as the list the app shows: same members, same order. The eight views live in the read model (`core/readmodel`), each returning a mixed list of todos and projects, and the CLI and the MCP server render those lists instead of each carrying its own copy of the recipes. It supersedes the view sections of RFC 012 and RFC 013 and the `list_todos` recipes of RFC 014.
+
+The rules hold on both backends of RFC 018, because both expose the Things schema: a view runs the same SQL against the app's database on a Mac and against the cloud backend's replica, which keeps the app's table and column names (RFC 019, RFC 020). The comparison against the app through AppleScript remains the way to derive or re-derive a view rule, and it needs a Mac with Things installed; the cloud backend inherits the rules and has no app of its own to check them against.
 
 ## Design
 
@@ -29,15 +31,15 @@ The sidebar order is by area, then project, then heading, then the item's own po
 
 ### 2. Items
 
-A view returns `[]things3.Item`. An `Item` holds a `Todo` or a `Project` (exactly one), with accessors for what the two share (`UUID`, `Title`, `Status`, `Tags`, `StartDate`, `Deadline`, `StoppedAt`, `UpcomingDate`, ...). It is a pairing at the view layer only; the typed query builders of RFC 009 are untouched and there is still no union model. In JSON and YAML an item is the todo or project object led by a `type` field, so every list a tool emits has one item shape.
+A view returns a list of `Item`. An `Item` holds a `Todo` or a `Project` (exactly one) and exposes what the two share (UUID, title, status, tags, start date, deadline, stop date, upcoming date, ...). It is a pairing at the view layer only; the per-type model of RFC 009 is untouched and there is still no union model. In JSON and YAML an item is the todo or project object led by a `type` field, so every list a tool emits has one item shape.
 
-`UpcomingDate` is the day Upcoming files an item under (start date, else deadline); it is what the CLI groups by and what a `days` window measures.
+An item's upcoming date is the day Upcoming files it under (start date, else deadline); it is what the CLI groups by and what a `days` window measures.
 
-### 3. One recipe, three surfaces
+### 3. One recipe, every surface
 
-The views are `Client` methods: `Inbox`, `Today`, `Upcoming`, `Anytime`, `Someday`, `Logbook(since)`, `Deadlines`, `Trash`. Only the Logbook takes a parameter, because it is the one view that grows without bound.
+The views are eight functions of the read model, each a filter plus an order (RFC 020 section 1): `inbox`, `today`, `upcoming`, `anytime`, `someday`, `logbook`, `deadlines`, `trash`. Only the Logbook takes a parameter, the instant to list from, because it is the one view that grows without bound. A view is handed a `SqlDatabase` and the `Clock` and does not know which backend it is reading.
 
-The CLI's view commands and the MCP `list_todos` tool fetch from those methods and apply only presentation: tag filtering, `--days` windows, sorting, pagination, and (for the MCP server) project and area scoping in memory, which is exact now that an item reports its effective containers. The recipes that the CLI and the MCP server each used to spell out are gone.
+The CLI's view commands and the MCP `list_todos` tool fetch from those functions and apply only presentation: tag filtering, `--days` windows, sorting, pagination, and (for the MCP server) project and area scoping in memory, which is exact now that an item reports its effective containers. The recipes that the CLI and the MCP server each used to spell out are gone.
 
 ### 4. Text rows
 
@@ -47,7 +49,7 @@ The MCP tool keeps the name `list_todos`, so existing client configurations and 
 
 ## Implementation Notes
 
-- **Membership rules live in the database layer.** Today and Upcoming are disjunctions, which the AND-only filter builder could not express, so each used to be several queries stitched together in Go, with an order that was only right within each part. `TaskFilter` gains `InToday` and `InUpcoming` (one SQL predicate each, anchored to the client's clock) and the container predicates `ContainerNotSomeday`, `ContainerOpen`, and `ContainerNotTrashed`. A view is now one filter plus one order, and the order is the app's across the whole list.
-- **Orders are explicit.** `TaskOrder` replaces the free-form index column: `OrderSidebar` (default), `OrderToday`, `OrderUpcoming`, `OrderDeadline`, `OrderStopDateDesc`, `OrderModifiedDesc`. Each ends in the item's own position so equal keys never fall back to SQLite's row order.
-- **Known gap.** A repeating series stores only its next occurrence, so it appears once in Upcoming. A series that is paused or past its end date has none and trails the list without a day, which is where the app's list puts it as well.
-- **Verification.** Fixture tests pin each rule, mutating a fixture copy for the cases the fixture lacks (a todo in a Someday project, a scheduled project, a dormant series). The comparison against the live app is manual and is the check to repeat before changing a rule: for each list, `tell application "Things3" to get id of to dos of list "<Name>"` against the view's UUIDs.
+- **Membership rules live in the read model's SQL.** Today and Upcoming are disjunctions, which the AND-only filter could not express, so each used to be several queries stitched together in application code, with an order that was only right within each part. `TaskFilter` gains `inToday` and `inUpcoming` (one SQL predicate each, anchored to the `Clock`) and the container predicates `containerNotSomeday`, `containerOpen`, and `containerNotTrashed`. A view is now one filter plus one order, and the order is the app's across the whole list.
+- **Orders are explicit.** A filter names its order from a closed set, which replaces the free-form index column: sidebar (the default), Today, Upcoming, deadline, stop date descending, and modification date descending. Each ends in the item's own position so equal keys never fall back to SQLite's row order.
+- **Known gap.** A repeating series stores only its next occurrence, so it appears once in Upcoming. A series that is paused or past its end date has none and trails the list without a day, which is where the app's list puts it as well. On the cloud backend the next occurrence itself is an open question: the column Upcoming places a series by has no known counterpart on the wire, and the spike of RFC 019 (sections 3 and 7) must find it there or reproduce it before the replica can file a series.
+- **Verification.** Fixture tests pin each rule, mutating a fixture copy for the cases the fixture lacks (a todo in a Someday project, a scheduled project, a dormant series). In the port each view's test names the rule of this RFC it protects, and the golden outputs the Go implementation generates over the same fixture must be reproduced (RFC 020 section 5). The comparison against the live app is manual and is the check to repeat before changing a rule: for each list, `tell application "Things3" to get id of to dos of list "<Name>"` against the view's UUIDs. It needs a Mac with Things installed, so it is run through the local backend; RFC 020 section 5 describes the live comparison that carries the result over to the replica for an account that also has a Mac.

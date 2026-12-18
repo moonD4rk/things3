@@ -1,0 +1,144 @@
+# RFC 019: Things Cloud Sync and the Replica
+
+Status: Draft Author: @moonD4rk Date: 2026-12-16
+
+## Summary
+
+The cloud backend of RFC 018 reads an account by pulling its Things Cloud history and folding it into a local SQLite replica. This RFC defines the protocol client, the folding rules, when a sync runs, and the feasibility spike that must pass before anything else is built. Its central decision is that the replica uses the table and column names of the Things app's own database. The app's database is itself a materialization of the same history, so the mapping is close to one to one, and keeping the schema means the read model of RFC 009 and RFC 016 runs against the replica with its SQL unchanged. The same read model then serves the local backend (RFC 022), which reads the app's database directly.
+
+Nothing about the protocol is documented by Cultured Code. Every statement below about the wire comes from the reference implementations listed in RFC 018 and is marked for confirmation where they disagree or are silent.
+
+## Design
+
+### 1. The protocol, as observed
+
+Base URL `https://cloud.culturedcode.com/version/1`.
+
+| Request | Purpose | Returns |
+| --- | --- | --- |
+| `GET /account/{email}` with `Authorization: Password {url-encoded password}` | Verify credentials, find the account's history | account status, `history-key` |
+| `GET /history/{key}` | Read the head without fetching items | `latest-server-index`, `latest-schema-version`, `is-empty` |
+| `GET /history/{key}/items?start-index={n}` | Pull commits from index `n` | a page of commits, `current-item-index`, schema version |
+| `POST /history/{key}/commit?ancestor-index={n}` | Append a commit (RFC 021) | `server-head-index` |
+
+Requests identify as the Mac app, as every reference implementation does: a `User-Agent`, a base64 `things-client-info` header with device metadata, and `App-Id`, `App-Instance-Id`, and `Schema` headers. The client keeps these in one module so a change is one edit.
+
+There is no change notification for third parties. The app is woken by Apple push notifications tied to a registered device; the HTTP API is request and reply only.
+
+### 2. History
+
+A history is an append-only list of commits. Each commit is a map from an item's identifier to `{ t, e, p }`:
+
+- `t`: 0 create, 1 modify, 2 delete.
+- `e`: the entity kind with a version suffix, for example `Task6`, `Task7`, `ChecklistItem3`, `Area3`, `Tag4`, `Tombstone2`, `Settings3`. Old histories contain old versions. The reader dispatches on the name without its suffix, accepts every version it meets, and keeps an unknown kind in the raw log without failing.
+- `p`: the properties. A create carries the full set. A modify is sparse: only the properties that changed.
+
+A task, a project, and a heading are all `Task` entities, told apart by `tp`, as in the app's database.
+
+Identifiers are Base58 strings of 21 or 22 characters and are the same values the app stores in its `uuid` columns.
+
+### 3. The replica schema
+
+The replica has six tables with the app's names: `TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`. Each holds the columns the read model reads, plus the ones writes need to build and verify a commit. `TMSettings` is not replicated: the read model reads only the URL-scheme token from it.
+
+Proposed mapping for `Task`. "Agreed" means the reference implementations give the key the same meaning; "to confirm" means they disagree, are silent, or the conversion is inferred.
+
+| Wire | Column | Conversion | State |
+| --- | --- | --- | --- |
+| `tt` | `title` | text | agreed |
+| `nt` | `notes` | note codec (section 4) | agreed |
+| `tp` | `type` | integer | agreed |
+| `ss` | `status` | integer | agreed |
+| `sp` | `stopDate` | fractional seconds | agreed |
+| `st` | `start` | integer | agreed |
+| `sr` | `startDate` | day codec | agreed |
+| `tir` | `todayIndexReferenceDate` | day codec | agreed |
+| `dd` | `deadline` | day codec | agreed |
+| `dds` | `deadlineSuppressionDate` | day codec | to confirm |
+| `tr` | `trashed` | boolean | agreed |
+| `ix` | `index` | integer | agreed |
+| `ti` | `todayIndex` | integer | agreed |
+| `cd` | `creationDate` | fractional seconds | agreed |
+| `md` | `userModificationDate` | fractional seconds | agreed |
+| `ar` | `area` | first element | agreed |
+| `pr` | `project` | first element | agreed |
+| `agr` | `heading` | first element | agreed |
+| `tg` | rows in `TMTaskTag` | one row per element | agreed |
+| `rt` | `rt1_repeatingTemplate` | first element | agreed |
+| `rr` | `rt1_recurrenceRule` | repeat codec (section 4) | agreed |
+| `icsd` | `rt1_instanceCreationStartDate` | day codec | to confirm |
+| `icp` | `rt1_instanceCreationPaused` | boolean | to confirm (the references name it differently) |
+| `icc` | `rt1_instanceCreationCount` | integer | to confirm |
+| `acrd` | `rt1_afterCompletionReferenceDate` | day codec | to confirm |
+| `sb` | `startBucket` | integer | to confirm (one reference reads it as the evening bit) |
+| `ato` | `reminderTime` | time-of-day codec | to confirm |
+| `lt` | `leavesTombstone` | boolean | agreed |
+
+`ChecklistItem` maps `tt`, `ss`, `sp`, `ix`, `cd`, `md`, and `ts` (the owning task). `Tag` maps `tt`, `sh` (shortcut), `pn` (parent), and `ix`. `Area` maps `tt`, `ix`, and `tg` into `TMAreaTag`. A `Tombstone` names a deleted object in `dloid`; it and a delete action both remove the row.
+
+Three columns the read model uses have no known wire counterpart and are the spike's first questions:
+
+- `TMTask.rt1_nextInstanceStartDate`. Upcoming places a repeating series by it. If the wire does not carry it, the replica must compute it from the rule and the two reference dates, which RFC 017 left out of scope.
+- `TMArea.visible`. No reference implementation reads a visibility property on an area.
+- The newer recurrence representation that `Task7` adds beside `rr`, mirrored by the app's `repeater` column. The Go read model does not read it; the replica keeps it raw.
+
+The replica adds two tables of its own:
+
+- `sync_state`, one row: history key, next start index, head index, schema version, last successful sync.
+- `raw_pages`, the fetched pages as received, one row per page. The codecs are reverse engineered and will have bugs; keeping the raw history lets a fix be applied by folding again instead of downloading again. Storing a page per row, not a commit per row, keeps the write count low (section 6).
+
+### 4. Codecs
+
+- **Day.** The wire sends a calendar day as Unix seconds at midnight UTC. The app stores `year<<16 | month<<12 | day<<7`. The replica stores the packed form so the SQL is unchanged. The sentinels of the Go implementation (0001-01-01 unset, 4001-01-01 decided per occurrence) are preserved.
+- **Timestamp.** Fractional Unix seconds on both sides, stored as received. Sub-second precision is kept.
+- **Notes.** Three forms occur: a legacy XML string, a full-text object, and a delta object whose patches replace a range at a UTF-8 byte offset. The codec applies deltas to the stored text and rejects a patch that would leave invalid UTF-8, falling back to marking the note as unreadable rather than storing a corrupt string. One reference implementation shipped a Unicode bug here; the test corpus includes multi-byte text on both sides of a patch.
+- **Repeat rule.** The wire sends the rule as a JSON object with the two-letter keys RFC 017 documents for the property list. The replica stores that JSON as text in `rt1_recurrenceRule`. This is the one column whose content differs from the app's database, and the read model's decoder takes a parsed object so it is indifferent to the encoding.
+- **Boolean.** The wire uses both `true`/`false` and `1`/`0`. Both are accepted.
+
+### 5. Folding
+
+For each commit in order, for each item: a create inserts the row, a modify updates only the columns present in `p`, a delete or tombstone removes the row. A modify for a row that does not exist is recorded and skipped, never guessed into a create.
+
+A page is folded in memory first: successive commits to the same item collapse into one final state, and each affected row is written once. The page's rows, its `raw_pages` row, and the advanced cursor are written in one transaction, so an interrupted sync resumes exactly after the last committed page and never applies a page twice.
+
+### 6. When a sync runs
+
+| Moment | What happens |
+| --- | --- |
+| First use | Full sync from index 0, page by page, chained through the Durable Object alarm so each invocation stays inside the platform limits. Tools answer `execution_failed` with a progress message until it completes. |
+| Before a read tool | Incremental sync from the cursor. With no new commits this is a single request. Skipped when the previous sync finished within a short freshness window, so a burst of tool calls does not become a burst of requests. |
+| After a write | Sync to the head the commit returned (RFC 021). |
+
+There is no periodic polling. None of the reference implementations poll, and syncing on demand gives fresher answers at lower cost.
+
+Failures:
+
+- A start index beyond the head is reported by one reference as an HTTP 500. The client re-reads the head and corrects the cursor rather than retrying blindly.
+- A changed history key means the account was reset. The replica is cleared and rebuilt.
+- A schema version above the highest validated one does not stop reads. It disables writes (RFC 021) and is logged.
+- An authentication failure is surfaced as it is; the service never retries a rejected password.
+
+Platform limits that shape this design, to be measured rather than assumed: on the Workers free plan a request may make 50 subrequests and a Durable Object may write 100,000 rows a day; the free-plan CPU allowance for a Durable Object is not stated clearly in the documentation.
+
+### 7. The feasibility spike
+
+The spike is the first thing built and it gates the rest. It issues only `GET` requests, so it is safe to run against a real account.
+
+| Question | Passes when |
+| --- | --- |
+| How large is a real history? | Commits, pages, bytes, wall time, CPU time, and rows written for a full sync are measured, and a full sync fits the free plan or the amount by which it does not is known. |
+| Is the mapping complete? | After a sync, every replicated column of every row equals the same column in the Things database on a Mac signed in to the same account. Differences are listed per column. |
+| What is unmapped? | A histogram of entity kinds and property keys across the whole history shows no key that is absent from section 3 without a recorded decision. |
+| Where does the next occurrence come from? | `rt1_nextInstanceStartDate` is either found on the wire or reproduced by a computation that matches the Mac database for every series in the account. |
+| What does freshness cost? | The latency of a no-change sync is measured from a Worker. |
+
+The comparison against the Mac database is automated: a script dumps both sides to canonical JSON and diffs them. This repository's own Go library reads the Mac side.
+
+A real history is private data. It is never committed. Fixtures in the repository come from a disposable account or are synthesized.
+
+## Implementation Notes
+
+- Order: wire types and identifiers, protocol client with recorded-response tests, codecs with property tests, folding, the sync loop, then the spike scripts.
+- The protocol client records the shape of every response it parses in tests ("tapes"), so a change in Things Cloud fails a test with a readable diff.
+- A fault-injection test interrupts a sync at random page boundaries and asserts that the cursor sits at the last committed page, that no row is applied twice, and that the final replica equals a clean single-pass sync.
+- The spike's results are appended to this RFC as an amendment, and the "to confirm" rows of section 3 are resolved there before RFC 020 starts.

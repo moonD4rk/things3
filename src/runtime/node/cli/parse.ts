@@ -53,10 +53,10 @@ export interface FlagReader<F extends Flags> {
 }
 
 /** A heading of the root help. */
-export type Group = "Views" | "Collections" | "Lookup" | "Actions";
+export type Group = "Views" | "Collections" | "Lookup" | "Actions" | "Agents";
 
 /** The headings of the root help, in order. */
-export const groups: readonly Group[] = ["Views", "Collections", "Lookup", "Actions"];
+export const groups: readonly Group[] = ["Views", "Collections", "Lookup", "Actions", "Agents"];
 
 /** One command; `run` receives the call once its arguments and flags are valid. */
 export interface Command<Call> {
@@ -368,7 +368,8 @@ export function helpText<Call>(path: readonly Command<Call>[], globals: Flags): 
   return `${sections.map((lines) => lines.join("\n")).join("\n\n")}\n`;
 }
 
-function flagRows(flags: readonly NamedFlag[]): string[] {
+/** Renders options as the aligned rows of a help text. */
+export function flagRows(flags: readonly NamedFlag[]): string[] {
   const rows = flags.map((flag) => ({
     left: `${flag.short === undefined ? "    " : `-${flag.short}, `}--${flag.name}${
       flag.kind === "boolean" ? "" : ` <${placeholder(flag)}>`

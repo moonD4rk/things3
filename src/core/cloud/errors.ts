@@ -31,3 +31,14 @@ export class CloudHttpError extends CloudError {
 export class CloudProtocolError extends CloudError {
   override name = "CloudProtocolError";
 }
+
+/** CloudConflictError reports a commit refused because the history moved past its ancestor. */
+export class CloudConflictError extends CloudError {
+  override name = "CloudConflictError";
+
+  constructor(ancestorIndex: number) {
+    super(
+      `Things Cloud refused a commit on top of change ${ancestorIndex}: the history has moved on`,
+    );
+  }
+}

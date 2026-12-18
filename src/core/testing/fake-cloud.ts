@@ -1,16 +1,19 @@
 import type { Fetch, FetchInit, FetchResponse } from "../cloud/client.ts";
+import type { CommitBody, WireChange } from "../cloud/wire.ts";
+import { isRecord } from "../json.ts";
 
-/** WireChange is a history item as Things Cloud sends it. */
-export interface WireChange {
-  readonly t: number;
-  readonly e: string;
-  readonly p: Readonly<Record<string, unknown>>;
-}
+export type { WireChange } from "../cloud/wire.ts";
 
 /** WireCommit maps identifiers to their changes. */
-export type WireCommit = Readonly<Record<string, WireChange>>;
+export type WireCommit = CommitBody;
 
-/** FakeThingsCloud serves an in-memory history over the protocol's read routes, for tests. */
+/** ReceivedCommit is a commit a client posted: the head it built on and its body. */
+export interface ReceivedCommit {
+  readonly ancestorIndex: number;
+  readonly body: WireCommit;
+}
+
+/** FakeThingsCloud serves an in-memory history over the protocol's routes, for tests. */
 export class FakeThingsCloud {
   readonly email = "user@example.com";
   readonly password = "correct horse";
@@ -21,10 +24,19 @@ export class FakeThingsCloud {
   readonly requests: string[] = [];
   /** failures answers the next requests with these statuses instead of serving them. */
   readonly failures: number[] = [];
+  /** received lists every commit posted, accepted or not. */
+  readonly received: ReceivedCommit[] = [];
+  /** beforeCommit runs when a commit arrives, before it is checked, as another device writing first would. */
+  beforeCommit: (() => void) | undefined;
+  /** afterCommit runs once a commit is accepted, as another device writing right after would. */
+  afterCommit: (() => void) | undefined;
+  /** lostResponses accepts the next commits but fails their requests, as a dropped connection does. */
+  lostResponses = 0;
 
   readonly fetch: Fetch = (url: string, init: FetchInit): Promise<FetchResponse> => {
     const path = url.replace(/^https:\/\/cloud\.culturedcode\.com\/version\/1/u, "");
     this.requests.push(`${init.method} ${path}`);
+    if (init.method === "POST") return this.#commit(path, init);
     return Promise.resolve(this.#answer(path, init));
   };
 
@@ -37,6 +49,32 @@ export class FakeThingsCloud {
   replaceHistory(...commits: WireCommit[]): void {
     this.historyKey = `${this.historyKey}-next`;
     this.commits.splice(0, this.commits.length, ...commits);
+  }
+
+  #commit(path: string, init: FetchInit): Promise<FetchResponse> {
+    const failure = this.failures.shift();
+    if (failure !== undefined) return Promise.resolve(respond(failure, ""));
+    const route = /^\/history\/([^/?]+)\/commit\?ancestor-index=(\d+)&_cnt=1$/u.exec(path);
+    const body: unknown = JSON.parse(init.body ?? "null");
+    if (
+      route?.[1] === undefined ||
+      decodeURIComponent(route[1]) !== this.historyKey ||
+      init.headers["Content-Type"] !== "application/json; charset=UTF-8" ||
+      !isCommitBody(body)
+    ) {
+      return Promise.resolve(respond(400, ""));
+    }
+    const ancestorIndex = Number(route[2]);
+    this.received.push({ ancestorIndex, body });
+    this.beforeCommit?.();
+    if (ancestorIndex !== this.commits.length) return Promise.resolve(respond(409, ""));
+    this.commits.push(body);
+    this.afterCommit?.();
+    if (this.lostResponses > 0) {
+      this.lostResponses -= 1;
+      return Promise.reject(new TypeError("fetch failed: connection reset"));
+    }
+    return Promise.resolve(json({ "server-head-index": ancestorIndex + 1 }));
   }
 
   #answer(path: string, init: FetchInit): FetchResponse {
@@ -83,6 +121,17 @@ export class FakeThingsCloud {
       "latest-total-content-size": 0,
     });
   }
+}
+
+function isCommitBody(body: unknown): body is WireCommit {
+  if (!isRecord(body)) return false;
+  return Object.values(body).every(
+    (change) =>
+      isRecord(change) &&
+      typeof change["t"] === "number" &&
+      typeof change["e"] === "string" &&
+      isRecord(change["p"]),
+  );
 }
 
 function json(body: unknown): FetchResponse {

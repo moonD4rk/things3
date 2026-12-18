@@ -1,7 +1,12 @@
-import { CloudAuthError, CloudHttpError, CloudProtocolError } from "./errors.ts";
+import {
+  CloudAuthError,
+  CloudConflictError,
+  CloudHttpError,
+  CloudProtocolError,
+} from "./errors.ts";
 import { clientHeaders } from "./identity.ts";
-import { parseAccount, parseHead, parseItemsPage } from "./wire.ts";
-import type { Account, HistoryHead, ItemsPage } from "./wire.ts";
+import { parseAccount, parseCommitResult, parseHead, parseItemsPage } from "./wire.ts";
+import type { Account, CommitBody, HistoryHead, ItemsPage } from "./wire.ts";
 
 /** FetchInit is the subset of RequestInit the client uses. */
 export interface FetchInit {
@@ -43,7 +48,10 @@ export interface FetchedPage {
 /** thingsCloudUrl is the protocol's base URL. */
 export const thingsCloudUrl = "https://cloud.culturedcode.com/version/1";
 
-/** ThingsCloudClient issues the read requests of the Things Cloud protocol. */
+/** pushPriority is what the reference clients send with a commit, taken from captures of the Mac app. */
+const pushPriority = "5";
+
+/** ThingsCloudClient issues the requests of the Things Cloud protocol. */
 export class ThingsCloudClient {
   readonly #fetch: Fetch;
   readonly #headers: Record<string, string>;
@@ -82,6 +90,30 @@ export class ThingsCloudClient {
     );
     const text = await body(response, route);
     return { page: parseItemsPage(parse(text, route)), text };
+  }
+
+  /**
+   * commit appends one commit to a history on top of ancestorIndex, the head the caller has seen, and returns the
+   * new head. A history that moved past the ancestor refuses the commit with CloudConflictError.
+   */
+  async commit(historyKey: string, ancestorIndex: number, changes: CommitBody): Promise<number> {
+    const route = "POST /history/{key}/commit";
+    const response = await this.#fetch(
+      `${this.#baseUrl}/history/${encodeURIComponent(historyKey)}/commit?ancestor-index=${ancestorIndex}&_cnt=1`,
+      {
+        method: "POST",
+        headers: {
+          ...this.#headers,
+          "Content-Type": "application/json; charset=UTF-8",
+          "Content-Encoding": "UTF-8",
+          "Push-Priority": pushPriority,
+        },
+        body: JSON.stringify(changes),
+        signal: AbortSignal.timeout(this.#timeoutMs),
+      },
+    );
+    if (response.status === 409) throw new CloudConflictError(ancestorIndex);
+    return parseCommitResult(await json(response, route));
   }
 
   async #get(path: string, extra: Record<string, string> = {}): Promise<FetchResponse> {

@@ -69,12 +69,18 @@ describe("the MCP endpoint of the Worker", () => {
     await client.close();
 
     expect(tools.map((tool) => tool.name).toSorted()).toEqual([
+      "add_project",
+      "add_todo",
+      "complete",
+      "edit",
       "get",
       "list_areas",
       "list_projects",
       "list_tags",
       "list_todos",
+      "move",
       "open",
+      "schedule",
       "search",
     ]);
     expect(inbox.structuredContent).toMatchObject({
@@ -101,25 +107,29 @@ describe("the test environment", () => {
   });
 });
 
+function bulkCommit(): WireCommit {
+  const bulk: Record<string, WireChange> = { G1: create("Tag4", { tt: "Bulk" }) };
+  for (let index = 0; index < 120; index += 1) {
+    bulk[`B${index}`] = create("Task6", {
+      tt: `Bulk ${index}`,
+      tp: 0,
+      ss: 0,
+      st: 1,
+      tr: false,
+      ix: index,
+      cd: 1,
+      md: 1,
+      tg: ["G1"],
+    });
+  }
+  return bulk;
+}
+
 describe("Durable Object SQL limits", () => {
   it("answers past 100 bound parameters and 50-byte patterns", async () => {
     const cloud = new FakeThingsCloud();
-    const bulk: Record<string, WireChange> = { G1: create("Tag4", { tt: "Bulk" }) };
-    for (let index = 0; index < 120; index += 1) {
-      bulk[`B${index}`] = create("Task6", {
-        tt: `Bulk ${index}`,
-        tp: 0,
-        ss: 0,
-        st: 1,
-        tr: false,
-        ix: index,
-        cd: 1,
-        md: 1,
-        tg: ["G1"],
-      });
-    }
     // The account's object keeps its replica between tests, so the history continues the first test's.
-    cloud.append(firstCommit, bulk);
+    cloud.append(firstCommit, bulkCommit());
     serveCloud(cloud);
     const client = await connect("test-token");
     const anytime = await client.callTool({
@@ -141,5 +151,36 @@ describe("Durable Object SQL limits", () => {
     ).toBe(true);
     expect(searched.structuredContent).toMatchObject({ success: true, total: 0 });
     expect(got.structuredContent).toMatchObject({ success: false, error: { code: "not_found" } });
+  });
+});
+
+describe("writes from the Durable Object", () => {
+  it("commit on top of the replica's head and read the change back", async () => {
+    const cloud = new FakeThingsCloud();
+    cloud.append(firstCommit, bulkCommit());
+    serveCloud(cloud);
+    const client = await connect("test-token");
+    const added = await client.callTool({
+      name: "add_todo",
+      arguments: { title: "From the Worker", tags: ["Bulk"], when: "anytime" },
+    });
+    const completed = await client.callTool({
+      name: "complete",
+      arguments: { target: "Plan", status: "completed" },
+    });
+    await client.close();
+
+    expect(added.structuredContent).toMatchObject({
+      success: true,
+      verified: true,
+      item: { title: "From the Worker", tags: ["Bulk"], start: "anytime" },
+    });
+    expect(completed.structuredContent).toMatchObject({
+      success: true,
+      verified: true,
+      item: { title: "Plan", status: "completed" },
+    });
+    expect(cloud.received.map((commit) => commit.ancestorIndex)).toEqual([2, 3]);
+    expect(cloud.commits).toHaveLength(4);
   });
 });

@@ -14,6 +14,7 @@ import {
   parseDate,
   parseTimeOfDay,
   parseWhen,
+  checkWellFormed,
   scheduleUnchanged,
   statusUnchanged,
 } from "./change.ts";
@@ -58,6 +59,22 @@ describe("parsing", () => {
     expect(() => parseDate("deadline", "2025-02-29")).toThrow('invalid deadline "2025-02-29"');
   });
 
+  it("refuses days the app reads as markers, and text that is not valid Unicode", () => {
+    expect(() => parseDate("deadline", "4001-01-01")).toThrow(
+      "use a day from 1970-01-01 to 4000-12-31",
+    );
+    expect(() => parseWhen("0001-01-01", "2025-12-31")).toThrow('invalid when "0001-01-01"');
+    expect(() => {
+      checkWellFormed({ title: "half \ud83d pair" });
+    }).toThrow("title must be valid Unicode");
+    expect(() => {
+      checkWellFormed({ checklist: ["a", "nul \u0000"] });
+    }).toThrow("checklist must be");
+    expect(() => {
+      checkWellFormed({ title: "pair \ud83d\ude00", tags: null });
+    }).not.toThrow();
+  });
+
   it("turns when keywords into days in the account's calendar", () => {
     expect(parseWhen("today", "2025-12-31")).toEqual({ kind: "day", day: "2025-12-31" });
     expect(parseWhen("tomorrow", "2025-12-31")).toEqual({ kind: "day", day: "2026-01-01" });
@@ -93,6 +110,11 @@ describe("unchanged writes", () => {
     expect(scheduleUnchanged(item(todoAnytime), { when: { kind: "anytime" } }, today)).toBe(true);
     expect(scheduleUnchanged(item(todoSomeday), { when: { kind: "someday" } }, today)).toBe(true);
     expect(scheduleUnchanged(item(todoSomeday), { when: { kind: "anytime" } }, today)).toBe(false);
+    // A project's This Evening bucket is not read, so today is never known to hold for it.
+    const scheduledToday = { ...item(projectInArea1), start: 1, startDate: today };
+    expect(scheduleUnchanged(scheduledToday, { when: { kind: "day", day: today } }, today)).toBe(
+      false,
+    );
     const day: When = { kind: "day", day: "2021-03-28" };
     // A day in the past is never taken as unchanged: the app may move the item to today.
     expect(scheduleUnchanged(item(todoInToday), { when: day }, today)).toBe(false);

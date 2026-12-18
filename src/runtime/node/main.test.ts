@@ -63,7 +63,7 @@ describe("the things3 command", () => {
     [["mcp", "--unknown"], "--unknown"],
   ])("refuses %j as a usage error", (args, message) => {
     const result = run(...args);
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(1);
     expect(result.stderr).toContain(message);
   });
 
@@ -75,7 +75,7 @@ describe("the things3 command", () => {
 
   it("refuses a time zone it does not know", () => {
     const result = runWith({ THINGS_TIMEZONE: "Mars/Olympus" }, "mcp", "--db", fixturePath);
-    expect(result.status).toBe(2);
+    expect(result.status).toBe(1);
     expect(result.stderr).toContain("THINGS_TIMEZONE must name an IANA time zone");
   });
 

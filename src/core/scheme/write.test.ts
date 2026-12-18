@@ -1,15 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { InputError } from "../change/change.ts";
+import { InputError, maxChecklistItems, maxNotesLength, maxTitleLength } from "../change/change.ts";
 import type { Item, Project, Todo } from "../readmodel/model.ts";
-import {
-  addProjectUrl,
-  addTodoUrl,
-  editUrl,
-  maxChecklistItems,
-  maxNotesLength,
-  maxTitleLength,
-  scheduleUrl,
-} from "./write.ts";
+import { addProjectUrl, addTodoUrl, editUrl, scheduleUrl } from "./write.ts";
 
 const token = (): string => "token";
 const missing = (): string => "";

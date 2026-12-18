@@ -15,7 +15,7 @@ In the Go implementation a write is a URL handed to the Mac app, fire and forget
 - One tool call is one commit. Everything a logical operation changes travels together: a new todo and its checklist items are one commit, not several.
 - An identifier appears at most once in a commit. The body is a map, so a second operation on the same item would silently replace the first.
 - A stale ancestor is rejected with a conflict. The service then syncs, resolves the target again, re-evaluates the change against the new state, and retries once. A second conflict is reported as `execution_failed`. It never resends the original payload blindly, because the item may have changed underneath it.
-- Writes run inside the Durable Object, which handles one event at a time, so two tool calls cannot race each other.
+- Writes run one at a time. A Durable Object may interleave events while a request is in flight, so the writer queues writes itself, and each renders against a replica that already holds the one before.
 
 ### 2. A closed set of shapes
 
@@ -26,7 +26,7 @@ Capturing needs no traffic interception: an action performed in the app on the d
 Rules every builder obeys, each taken from a failure another project documented:
 
 - Identifiers are generated as canonical Base58 from 16 random bytes and validated before a commit is sent. A non-canonical identifier is the bug that poisoned histories elsewhere.
-- A create carries the complete property set the app writes, with `md` null. A modify carries only what changes, with `md` set to now.
+- A create carries the complete property set the app writes. A modify carries only what changes, with `md` set to now. The captures show the app setting `md` on a create as well, a moment after `cd`; one reference sends it null, which the app also accepts, and the builders follow the captures.
 - Timestamps keep fractional seconds.
 - The start state follows the app: Inbox `st=0`; Anytime `st=1` with no dates; Today `st=1` with `sr` and `tir` at today's midnight UTC; Someday `st=2` with no dates; a future date `st=2` with `sr` and `tir` at that day. A heading is always `st=1`, and an item created inside a project, heading, or area starts at `st=1`.
 - The entity kind and schema version written are the ones validated in section 6, never a guess at the newest.
@@ -41,10 +41,10 @@ The six write tools keep their names and parameters. What changes is how they ar
 | --- | --- |
 | `add_todo` | Create one `Task` (`tp=0`), plus one `ChecklistItem` per checklist entry |
 | `add_project` | Create one `Task` (`tp=1`), plus one `Task` per initial todo |
-| `complete` | Modify `ss` and `sp`: complete, cancel, or reopen |
-| `schedule` | Modify `st`, `sr`, `tir`, and optionally `ato` |
-| `move` | Modify `pr` or `ar`, clear `agr`, and set `st` where the destination requires it |
-| `edit` | Modify `tt`, `nt`, `dd`, `ato`, `tg`, and the checklist |
+| `complete` | Modify `ss` and `sp`: complete, cancel, or reopen; closing a project also archives its open headings |
+| `schedule` | Modify `st`, `sr`, `tir`, `sb`, and `ato`, which a schedule without a reminder clears |
+| `move` | A to-do: set `pr` or `ar` and clear the other two of `pr`, `ar`, `agr`, and set `st=1` when it leaves the Inbox. A project: set `ar` |
+| `edit` | Modify `tt`, `nt`, `dd` with `tir`, `ato`, and `tg`; delete and create `ChecklistItem` objects |
 
 Decisions that differ from the URL scheme:
 
@@ -55,7 +55,7 @@ Decisions that differ from the URL scheme:
 
 `internal/change` is ported with one adjustment: a tool's parameters still become a `change.Edit` or `change.Schedule`, but the result describes the change without naming a transport, and each backend renders it. The cloud renderer produces a property patch; the local one produces URL parameters (RFC 022). The rules stay in that one place. The rule that a reminder re-sends the item's day moves into the local renderer, because on the wire a reminder is its own property.
 
-Still refused, as today: trashed items and repeating templates as write targets (`ReadOnlyError`). Additionally, any change to a recurrence rule is refused, and so is any write to an item whose history uses a recurrence form that has not been validated.
+Still refused, as today: trashed items and repeating templates as write targets (`ReadOnlyError`). Additionally, any change to a recurrence rule is refused, and so is any write to an item whose history uses a recurrence form that has not been validated. In the first version that is every to-do of a repeating series, occurrences included: completing an occurrence of a series that repeats after completion also moves its template, which only the app computes.
 
 Not in the first version, although the protocol allows them: trash and restore, move to Inbox, creating tags and areas, checking off or editing a single checklist item, and reordering. They arrive after the tool surface review (RFC 020), each with its own captured shape.
 
@@ -63,7 +63,7 @@ Not in the first version, although the protocol allows them: trash and restore, 
 
 A commit returns the new head. The service syncs to that head, reads the item back from the replica, and compares it with the intended state property by property. `verified` in the tool result keeps its meaning and is now deterministic: there is no polling budget and no timeout.
 
-A mismatch after a successful commit is reported as `verified: false` together with the differing properties. It means another client changed the item in the same instant or the app normalized the value, and it is logged with the payload so the shape can be re-examined.
+A mismatch after a successful commit is reported as `verified: false` together with the differing properties. It means another client changed the item in the same instant or the app normalized the value, and it is logged with the names of the differing properties, never their values, so the shape can be re-examined without item content reaching a log.
 
 ### 5. The write switch
 
@@ -84,7 +84,19 @@ The validated pair of entity kind and schema version is recorded with the date a
 ## Implementation Notes
 
 - Order: identifier module and its tests, capture tooling and golden shapes, builders, `change` port, commit with conflict handling, verification, tool wiring, the soak driver.
-- A core-level dry run returns the payload a tool call would send without committing. It backs the shape tests and is not exposed as a tool parameter.
+- A core-level dry run returns the payload a tool call would send without committing. It backs the shape tests and is not exposed as a tool parameter; the command line offers it as `--dry-run` (RFC 023).
 - The capture tool reads the disposable account's history and extracts the commits the app made after a marked point. Captures are scrubbed of titles and notes before they are committed.
 - This RFC covers only the shapes listed in section 3. Adding an operation means adding a capture, a builder, a shape test, and a soak step in the same change.
 - Findings reused from the reference implementations (RFC 018), in particular the crash investigations in `arthursoares/things-cloud-sdk`, are credited where they shaped a rule.
+- As built: the renderer is `src/core/commit/`. `shapes.ts` holds the builders and the validated pair (`Task7` and `ChecklistItem3` on schema 301, captured from ThingsMac/32500508 on 2026-12-16); `render.ts` turns a change into a plan, `compare.ts` compares a commit with the replica, and `CloudWriter` in `writer.ts` carries a write out. `CloudBackend` takes the commit client only when `THINGS_WRITES=1`, in the Worker and in the Node command alike.
+- As built: the shape tests compare each create with the app's own creates in the tapes, value for value apart from timestamps and `ti`, the position in Today, which the builder leaves at 0 where the app sets it as it sorts Today; the CRC-32 of non-ASCII notes is included. Modifies are checked by key only: every key a modify can carry is one the app's modifies carry, or one of three the reference clients wrote live, `sb`, `pr`, and `agr`. Values no capture shows yet are left for the soak to confirm: a full-text note (`t: 1`) in a modify, where the app sends patches; nulls for `sr`, `tir`, `dd`, `ato`, and `sp`; an empty `ar`; and the delete of a checklist item, which follows the app's delete of a task.
+- As built: `tir`, the day an item enters Today, is its start day or else its deadline, the earlier of the two when both are set, as every capture shows. A new to-do goes after the last to-do of its place and a new project before the first project of its area, as the app's URL scheme places them; checklist lines are 1000 apart.
+- As built: the commit is `POST /history/{key}/commit?ancestor-index={head}&_cnt=1` with `Content-Type: application/json; charset=UTF-8` and `Push-Priority: 5`, as the references send it. HTTP 409 is the conflict. A request that fails without an answer is not sent again: the writer syncs and looks for the commit in the replica, and reports success only if it is there.
+- As built: verification and the no-op check are one comparison. Each property of the commit is decoded with the codec the sync folds it with and compared with the replica's column; a commit of modifies whose every property already holds, apart from `md`, is not sent. The checks of RFC 022 run first, so an item already as asked is not rendered as a change at all.
+- As built: tags resolve by exact title first, then by a title that differs only in case. On the cloud, titles and checklist lines must be one line, and the URL scheme's length limits apply as they do locally. A project closes only once its to-dos are closed, as the URL scheme also requires.
+- As built: `pnpm soak` is the driver of gate 4. It refuses an account without an area titled `things3 soak`, writes only inside it, gives every other new identifier a leading zero byte, and stops at the first write that does not verify. It has not been run yet.
+- As built: a modify carries only what changes. After rendering, each property is compared with the replica and dropped when it already holds, as is a modify left with nothing but `md`; a commit left empty is not sent. This also keeps the uncaptured null forms above out of most commits. A move sets `ix`, placing a to-do after the last one of its destination and a project before the first of its area, as creates are placed.
+- As built: before every commit, including the one after a conflict, the target is read again and every object the commit points at is checked against the replica: projects, headings, and to-dos must exist and be neither in the Trash nor part of a repeating series, areas and tags must exist. A to-do in a project or heading that is in the Trash, or in a repeating project, is refused, since moving it would restore it and changing it would change a series.
+- As built: an item with a row in `sync_issues`, or with a checklist line that has one, is refused, because the replica's copy of it may be out of date and a note or tag edit built on it would overwrite the real one. The replica must also hold the whole history: a writer that finds it behind syncs once, and refuses if it is still behind.
+- As built: a commit whose answer is lost (a timeout or a dropped connection, not an error status) is looked for after a sync. One created object proves it landed, since a commit is applied whole; a commit of modifies must read back whole. Otherwise the result says the change may still have been made and to look before retrying, because a retry of a create makes a second item.
+- As built: days outside 1970-01-01 to 4000-12-31 are refused for `when` and `deadline`, since the app reads 0001-01-01 and 4001-01-01 as markers, and text with an unpaired surrogate or a NUL is refused everywhere; both rules apply on both backends.

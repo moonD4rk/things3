@@ -1,6 +1,8 @@
-import type { BackendKind, WriteOutcome, Writer } from "../backend.ts";
+import { WriteRefusedError } from "../backend.ts";
+import type { Backend, BackendKind, WriteOutcome, Writer } from "../backend.ts";
 import {
   checkEdit,
+  checkWellFormed,
   editIsEmpty,
   InputError,
   parseDate,
@@ -90,12 +92,17 @@ export interface EditInput {
   readonly clear_checklist?: boolean;
 }
 
+/** WriteAction is one write tool's work on a backend: read the input, resolve it, and hand the change to the writer. */
+export type WriteAction = (writer: Writer, backend: Backend) => Promise<WriteOutcome>;
+
 const cloudFailureHint = "the change did not reach Things Cloud; retry shortly";
 const whenKeywords = new Set(["today", "tomorrow", "evening", "anytime", "someday"]);
 
-/** addTodo creates a to-do, placed in a project, under one of its headings, or in an area. */
-export function addTodo(context: ToolContext, input: AddTodoInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** addTodoAction creates a to-do, placed in a project, under one of its headings, or in an area. */
+export function addTodoAction(input: AddTodoInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     if (nonEmpty(input.project) && nonEmpty(input.area)) {
       throw new InputError("project and area are mutually exclusive");
     }
@@ -113,12 +120,19 @@ export function addTodo(context: ToolContext, input: AddTodoInput): Promise<Writ
       checklist: listed(input.checklist),
       ...placeTodo(model, input),
     });
-  });
+  };
 }
 
-/** addProject creates a project, optionally in an area and with initial to-dos. */
-export function addProject(context: ToolContext, input: AddProjectInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** addTodo is the add_todo tool. */
+export function addTodo(context: ToolContext, input: AddTodoInput): Promise<WriteResult> {
+  return writing(context, addTodoAction(input));
+}
+
+/** addProjectAction creates a project, optionally in an area and with initial to-dos. */
+export function addProjectAction(input: AddProjectInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     const notes = nonEmpty(input.notes) ? input.notes : undefined;
     const when = nonEmpty(input.when) ? parseWhen(input.when, model.today()) : undefined;
     const deadline = nonEmpty(input.deadline) ? parseDate("deadline", input.deadline) : undefined;
@@ -135,32 +149,53 @@ export function addProject(context: ToolContext, input: AddProjectInput): Promis
       areaId,
       todos: listed(input.todos),
     });
-  });
+  };
 }
 
-/** complete completes, cancels, or reopens a to-do or project; reopening prefers the closed item of a title. */
-export function complete(context: ToolContext, input: CompleteInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** addProject is the add_project tool. */
+export function addProject(context: ToolContext, input: AddProjectInput): Promise<WriteResult> {
+  return writing(context, addProjectAction(input));
+}
+
+/** completeAction completes, cancels, or reopens a to-do or project; reopening prefers the closed item of a title. */
+export function completeAction(input: CompleteInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     const prefer = input.status === "incomplete" ? "closed" : "open";
     return writer.complete(resolveTarget(model, input.target, prefer), input.status);
-  });
+  };
 }
 
-/** schedule sets when a to-do or project is scheduled, optionally with a reminder on that day. */
-export function schedule(context: ToolContext, input: ScheduleInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** complete is the complete tool. */
+export function complete(context: ToolContext, input: CompleteInput): Promise<WriteResult> {
+  return writing(context, completeAction(input));
+}
+
+/** scheduleAction sets when a to-do or project is scheduled, optionally with a reminder on that day. */
+export function scheduleAction(input: ScheduleInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     const reminder = nonEmpty(input.reminder) ? parseTimeOfDay(input.reminder) : undefined;
     const target = resolveTarget(model, input.target, "open");
     return writer.schedule(target, { when: parseWhen(input.when, model.today()), reminder });
-  });
+  };
 }
 
-/** move moves a to-do into a project or area, or a project into an area. */
-export function move(context: ToolContext, input: MoveInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** schedule is the schedule tool. */
+export function schedule(context: ToolContext, input: ScheduleInput): Promise<WriteResult> {
+  return writing(context, scheduleAction(input));
+}
+
+/** moveAction moves a to-do into a project or area, or a project into an area. */
+export function moveAction(input: MoveInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     if (equalFold(input.to, "inbox")) {
       throw new InputError(
-        context.backend.kind === "local"
+        backend.kind === "local"
           ? "the Things URL scheme cannot move items to the Inbox"
           : "moving items to the Inbox is not supported",
       );
@@ -170,12 +205,19 @@ export function move(context: ToolContext, input: MoveInput): Promise<WriteResul
     }
     const target = resolveTarget(model, input.target, "open");
     return writer.move(target, destinationOf(model, target, input.to));
-  });
+  };
 }
 
-/** edit changes a to-do's or project's attributes. */
-export function edit(context: ToolContext, input: EditInput): Promise<WriteResult> {
-  return writing(context, (writer, model) => {
+/** move is the move tool. */
+export function move(context: ToolContext, input: MoveInput): Promise<WriteResult> {
+  return writing(context, moveAction(input));
+}
+
+/** editAction changes a to-do's or project's attributes. */
+export function editAction(input: EditInput): WriteAction {
+  return (writer, backend) => {
+    const { model } = backend;
+    checkWellFormed(input);
     const change: Edit = {
       title: nonEmpty(input.title) ? input.title : undefined,
       notes: nonEmpty(input.notes) ? input.notes : undefined,
@@ -197,21 +239,30 @@ export function edit(context: ToolContext, input: EditInput): Promise<WriteResul
     const target = resolveTarget(model, input.target, "open");
     checkEdit(change, target);
     return writer.edit(target, change);
-  });
+  };
+}
+
+/** edit is the edit tool. */
+export function edit(context: ToolContext, input: EditInput): Promise<WriteResult> {
+  return writing(context, editAction(input));
 }
 
 function placeTodo(
   model: ReadModel,
   input: AddTodoInput,
-): { readonly listId?: string; readonly headingId?: string } {
+): { readonly list?: Destination; readonly headingId?: string } {
   if (nonEmpty(input.heading)) {
     if (!nonEmpty(input.project)) throw new InputError("heading requires project");
     const project = resolveProject(model, input.project);
     const heading = resolveHeading(model, project.uuid, input.heading);
-    return { listId: project.uuid, headingId: heading.uuid };
+    return { list: { kind: "project", uuid: project.uuid }, headingId: heading.uuid };
   }
-  if (nonEmpty(input.project)) return { listId: resolveProject(model, input.project).uuid };
-  if (nonEmpty(input.area)) return { listId: resolveArea(model, input.area).uuid };
+  if (nonEmpty(input.project)) {
+    return { list: { kind: "project", uuid: resolveProject(model, input.project).uuid } };
+  }
+  if (nonEmpty(input.area)) {
+    return { list: { kind: "area", uuid: resolveArea(model, input.area).uuid } };
+  }
   return {};
 }
 
@@ -244,15 +295,12 @@ function namesProject(model: ReadModel, query: string): boolean {
   }
 }
 
-async function writing(
-  context: ToolContext,
-  run: (writer: Writer, model: ReadModel) => Promise<WriteOutcome>,
-): Promise<WriteResult> {
+async function writing(context: ToolContext, run: WriteAction): Promise<WriteResult> {
   const { writer, model, kind } = context.backend;
   if (writer === undefined) return failed(invalidInput("this server is read-only"));
   let outcome: WriteOutcome;
   try {
-    outcome = await run(writer, model);
+    outcome = await run(writer, context.backend);
   } catch (error) {
     return failed(writeError(error, kind));
   }
@@ -271,6 +319,7 @@ function writeError(error: unknown, kind: BackendKind): ToolError {
   if (error instanceof NotFoundError || error instanceof AmbiguousError) {
     return resolutionError(error.query, error);
   }
+  if (error instanceof WriteRefusedError) return executionFailed(error, error.hint);
   return executionFailed(error, kind === "local" ? localFailureHint : cloudFailureHint);
 }
 

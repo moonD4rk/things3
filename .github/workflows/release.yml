@@ -192,13 +192,16 @@ jobs:
           repositories: homebrew-tap
 
       # The checksum is of the package npm serves, which an earlier run or a publish by hand may have built.
+      # npm lists a version minutes after publishing it; a package asked for before that stays 404 for longer.
       - name: Update the Homebrew formula
         if: ${{ !inputs.dry_run && env.PRERELEASE == 'false' }}
         env:
           GH_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
-          URL="https://registry.npmjs.org/$PACKAGE/-/things3-${VERSION#v}.tgz"
-          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/published.tgz" "$URL"
+          REGISTRY="https://registry.npmjs.org/$PACKAGE"
+          URL="$REGISTRY/-/things3-${VERSION#v}.tgz"
+          curl -fsS --retry 60 --retry-delay 10 --retry-all-errors -o /dev/null "$REGISTRY/${VERSION#v}"
+          curl -fsSL --retry 60 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/published.tgz" "$URL"
           sed -e "s|__URL__|$URL|" \
             -e "s|__SHA256__|$(sha256sum "$RUNNER_TEMP/published.tgz" | cut -d ' ' -f 1)|" \
             "$RUNNER_TEMP/things3.rb.in" > "$RUNNER_TEMP/things3.rb"

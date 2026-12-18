@@ -57,6 +57,7 @@ Facts that are easy to get wrong:
 - Durable Object SQL bills every row a statement scans, `COUNT(*)` included, against the free plan's 5 million rows read a day: most views scan `TMTask` once.
 - A secret that `cloudflare.config.ts` declares is typed `string` but arrives undefined when the deployer never set it: check it with `nonEmpty`.
 - Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
+- Nothing migrates the sync tables: `ensureReplicaSchema` compares each with its `CREATE` statement and empties a replica whose tables differ, so editing one costs every deployment a full download.
 - A modify of a row the replica does not have is recorded, never turned into a create.
 - Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.
 - The CI job names are required status checks of a Terraform-managed ruleset: rename them only together with it.

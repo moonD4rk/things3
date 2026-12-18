@@ -68,6 +68,17 @@ const tasks = (...names: string[]): CommitBody[] =>
   names.map((name) => ({ [name]: create("Task7", { tt: name }) }));
 
 describe("syncReplica", () => {
+  it("downloads the history again into a replica an older version left", async () => {
+    const h = harness();
+    h.cloud.append(...tasks("a", "b", "c"));
+    await h.sync();
+    h.db.exec("ALTER TABLE sync_state DROP COLUMN account_digest");
+    h.cloud.requests.length = 0;
+    expect(await h.sync()).toMatchObject({ done: true, commits: 3 });
+    expect(titles(h.db)).toEqual(["a", "b", "c"]);
+    expect(h.cloud.requests).toContain("GET /history/history-key-1/items?start-index=0");
+  });
+
   it("pulls the whole history page by page and stops at the head", async () => {
     const h = harness();
     h.cloud.append(...tasks("a", "b", "c", "d", "e"));

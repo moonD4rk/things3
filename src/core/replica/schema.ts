@@ -1,3 +1,4 @@
+import { textColumn } from "../sql.ts";
 import type { SqlDatabase } from "../sql.ts";
 
 /** Changes whenever folding or the app tables change; a mismatch refolds the raw pages. */
@@ -87,8 +88,8 @@ const appSchema = [
   `CREATE INDEX IF NOT EXISTS index_TMAreaTag_areas ON TMAreaTag(areas)`,
 ];
 
-const syncSchema = [
-  `CREATE TABLE IF NOT EXISTS sync_state (
+const syncSchema: Readonly<Record<string, string>> = {
+  sync_state: `CREATE TABLE IF NOT EXISTS sync_state (
     "id" INTEGER PRIMARY KEY CHECK ("id" = 1),
     "history_key" TEXT NOT NULL,
     "account_digest" TEXT NOT NULL,
@@ -99,27 +100,35 @@ const syncSchema = [
     "replica_version" INTEGER NOT NULL,
     "synced_at" REAL
   )`,
-  `CREATE TABLE IF NOT EXISTS raw_pages (
+  raw_pages: `CREATE TABLE IF NOT EXISTS raw_pages (
     "start_index" INTEGER NOT NULL,
     "part" INTEGER NOT NULL,
     "end_index" INTEGER NOT NULL,
     "text" TEXT NOT NULL,
     PRIMARY KEY ("start_index", "part")
   )`,
-  `CREATE TABLE IF NOT EXISTS sync_issues (
+  sync_issues: `CREATE TABLE IF NOT EXISTS sync_issues (
     "commit_index" INTEGER NOT NULL,
     "object" TEXT NOT NULL,
     "problem" TEXT NOT NULL
   )`,
-];
+};
 
-/** Creates whatever replica tables do not exist yet. */
+/**
+ * Creates whatever replica tables do not exist yet. Nothing migrates a sync table, so a replica whose
+ * sync tables another version shaped is emptied, and the next sync downloads the history again.
+ */
 export function ensureReplicaSchema(db: SqlDatabase): void {
   // The app's own database has a Meta table; a sync into it would overwrite what the app wrote.
   if (db.exec("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'Meta'").length > 0) {
     throw new Error("this is the Things app's database, not a replica");
   }
-  for (const statement of [...appSchema, ...syncSchema]) db.exec(statement);
+  db.transaction(() => {
+    if (Object.entries(syncSchema).some(([table, statement]) => reshaped(db, table, statement))) {
+      dropTables(db);
+    }
+    for (const statement of [...appSchema, ...Object.values(syncSchema)]) db.exec(statement);
+  });
 }
 
 /** Removes the folded tables and their issues, keeping the raw pages for a refold. */
@@ -131,8 +140,23 @@ export function dropAppTables(db: SqlDatabase): void {
 
 /** Forgets the history entirely: tables, raw pages, issues, and the cursor. */
 export function clearReplica(db: SqlDatabase): void {
-  for (const table of appTables) db.exec(`DROP TABLE IF EXISTS ${table}`);
-  for (const table of ["sync_state", "raw_pages", "sync_issues"])
-    db.exec(`DROP TABLE IF EXISTS ${table}`);
+  dropTables(db);
   ensureReplicaSchema(db);
+}
+
+function dropTables(db: SqlDatabase): void {
+  for (const table of [...appTables, ...Object.keys(syncSchema)]) {
+    db.exec(`DROP TABLE IF EXISTS ${table}`);
+  }
+}
+
+// SQLite keeps the statement that made a table, less IF NOT EXISTS and with every later ALTER written in.
+function reshaped(db: SqlDatabase, table: string, statement: string): boolean {
+  const [row] = db.exec("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?", table);
+  if (row === undefined) return false;
+  return spaced(textColumn(row, "sql") ?? "") !== spaced(statement.replace(" IF NOT EXISTS", ""));
+}
+
+function spaced(sql: string): string {
+  return sql.replaceAll(/\s+/gu, " ").trim();
 }

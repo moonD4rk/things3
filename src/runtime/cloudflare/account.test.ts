@@ -2,6 +2,7 @@ import { runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { ThingsCloudClient } from "../../core/cloud/client.ts";
+import { ensureReplicaSchema } from "../../core/replica/schema.ts";
 import { readSyncState } from "../../core/sync/store.ts";
 import { syncReplica } from "../../core/sync/sync.ts";
 import { create, delta, FakeThingsCloud, fullText, modify } from "../../core/testing/fake-cloud.ts";
@@ -40,6 +41,30 @@ describe("the replica in a Durable Object", () => {
       expect(db.exec("SELECT tasks, tags FROM TMTaskTag")).toEqual([{ tasks: "T1", tags: "G1" }]);
       expect(db.exec("SELECT task FROM TMChecklistItem")).toEqual([{ task: "T1" }]);
       expect(readSyncState(db)).toMatchObject({ nextIndex: 3, foldedIndex: 3, headIndex: 3 });
+    });
+  });
+
+  it("keeps the replica when the object starts again, and empties one of another shape", async () => {
+    const stub = exports.ThingsAccount.getByName("restart");
+    await runInDurableObject(stub, async (_instance: ThingsAccount, state) => {
+      const cloud = cloudWithHistory();
+      const db = new DurableObjectSqlDatabase(state.storage);
+      const deps = {
+        db,
+        client: new ThingsCloudClient({ fetch: cloud.fetch, appInstanceId: "test" }),
+        credentials: () => ({ email: cloud.email, password: cloud.password }),
+        clock: { now: () => 0 },
+      };
+      await syncReplica(deps);
+      ensureReplicaSchema(db);
+      expect(readSyncState(db)).toMatchObject({ nextIndex: 3, foldedIndex: 3 });
+      expect(db.exec("SELECT title FROM TMTask")).toEqual([{ title: "Plan" }]);
+      db.exec("ALTER TABLE sync_state DROP COLUMN account_digest");
+      ensureReplicaSchema(db);
+      expect(readSyncState(db)).toBeUndefined();
+      expect(db.exec("SELECT title FROM TMTask")).toEqual([]);
+      expect(await syncReplica(deps)).toMatchObject({ done: true, commits: 3 });
+      expect(db.exec("SELECT title FROM TMTask")).toEqual([{ title: "Plan" }]);
     });
   });
 

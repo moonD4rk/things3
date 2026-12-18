@@ -1,7 +1,7 @@
 {
   "name": "@moond4rk/things3",
   "version": "0.0.0",
-  "description": "Things 3 for AI agents: MCP tools and a command line over the Mac app or Things Cloud",
+  "description": "Things 3 for AI agents on any platform: MCP tools and a CLI over the Mac app or Things Cloud, deployable to Cloudflare Workers and reachable from anywhere",
   "keywords": [
     "cli",
     "cloudflare-workers",

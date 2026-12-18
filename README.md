@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/moond4rk/things3/actions/workflows/ci.yml/badge.svg)](https://github.com/moond4rk/things3/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@moond4rk/things3.svg)](https://www.npmjs.com/package/@moond4rk/things3) [![codecov](https://codecov.io/gh/moond4rk/things3/branch/main/graph/badge.svg)](https://codecov.io/gh/moond4rk/things3) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/moond4rk/things3/blob/main/LICENSE)
 
-[Things 3](https://culturedcode.com/things/) for AI agents, on any platform. things3 gives Claude and other [Model Context Protocol](https://modelcontextprotocol.io) clients thirteen tools to read and change a Things account, and gives people the same tools as a command line.
+[Things 3](https://culturedcode.com/things/) for AI agents, on any platform. things3 gives Claude and other [Model Context Protocol](https://modelcontextprotocol.io) clients thirteen tools to read and change a Things account, and gives people the same tools as a command line. It runs on a Mac beside the app, or deploys to a Cloudflare Worker that an assistant reaches from anywhere, with no Mac involved.
 
 With it, an assistant can answer and act on requests such as:
 

@@ -198,7 +198,7 @@ jobs:
           GH_TOKEN: ${{ steps.tap-token.outputs.token }}
         run: |
           URL="https://registry.npmjs.org/$PACKAGE/-/things3-${VERSION#v}.tgz"
-          curl -fsSL --retry 10 --retry-delay 6 --retry-all-errors -o "$RUNNER_TEMP/published.tgz" "$URL"
+          curl -fsSL --retry 40 --retry-delay 10 --retry-all-errors -o "$RUNNER_TEMP/published.tgz" "$URL"
           sed -e "s|__URL__|$URL|" \
             -e "s|__SHA256__|$(sha256sum "$RUNNER_TEMP/published.tgz" | cut -d ' ' -f 1)|" \
             "$RUNNER_TEMP/things3.rb.in" > "$RUNNER_TEMP/things3.rb"

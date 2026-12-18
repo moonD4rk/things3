@@ -68,4 +68,4 @@ With `dry_run` it stops after step 4 and publishes nothing; `gh workflow run rel
 
 A version with a suffix, such as `v1.0.0-rc.1`, is published under the npm tag `next`, marked a prerelease, and leaves the formula alone.
 
-Once, before the first release: npm accepts a trusted publisher only for a package that exists. Publish a placeholder by hand from a checkout (`npm publish`, which publishes the sources' `0.0.0`), then name this repository and `release.yml` as the trusted publisher on the package's page on npmjs.com, allowing `npm publish`, and run the workflow within two days: a publisher that has not published by then expires.
+npm trusts `release.yml` of this repository as the package's publisher, so the workflow holds no npm token. npm lists a new version a few minutes after it is published, which the last step waits for.

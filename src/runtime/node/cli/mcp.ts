@@ -8,12 +8,13 @@ export const mcpCommand = command({
   use: "mcp",
   summary: "Serve the Model Context Protocol over stdio for AI assistants",
   long: `mcp runs a local Model Context Protocol server over stdio, exposing the same
-verbs as the CLI as MCP tools. Configure an MCP client to launch it with
+verbs as the CLI as MCP tools. "things3 setup" registers it with the agents on
+this machine; any other MCP client launches it with
 {"command": "things3", "args": ["mcp"]}. On the local backend reads query the
 database and writes run through the Things URL scheme; on the cloud backend both
 go through a replica synced with Things Cloud. Logs go to stderr; stdout carries
 the protocol. The server stops at the end of standard input or on SIGINT/SIGTERM.`,
-  group: "Actions",
+  group: "Agents",
   examples: [
     "things3 mcp",
     "things3 mcp --read-only",

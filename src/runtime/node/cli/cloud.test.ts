@@ -10,6 +10,7 @@ import { create, FakeThingsCloud, fullText } from "../../../core/testing/fake-cl
 import { NodeSqlDatabase } from "../sqlite.ts";
 import { runCli } from "./cli.ts";
 import type { Environment } from "./context.ts";
+import { fakeHost } from "./fake-host.ts";
 
 const now = Date.parse("2026-12-17T12:00:00Z");
 
@@ -86,6 +87,7 @@ function account(writes: boolean): Account {
           [Symbol.dispose]: () => undefined,
         }),
         serve: () => Promise.resolve(),
+        host: fakeHost(),
       };
       const code = await runCli([...args, "--backend", "cloud"], env);
       return { code, stdout, stderr };

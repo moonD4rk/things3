@@ -6,7 +6,7 @@ Guidance for Claude Code when working in this repository.
 
 **things3** is Things 3 for AI agents on any platform, written in TypeScript (RFC 018). A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation it replaces (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) are kept on the `go` branch.
 
-Each phase is an RFC: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are built except OAuth, which waits for a client that needs it: the Worker and its full and read-only bearer tokens are measured on the free plan, and the Release workflow publishes the npm package `@moond4rk/things3` and the Homebrew formula. The tool surface review (RFC 025) is a draft.
+Each phase is an RFC: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are built except OAuth, which waits for a client that needs it: the Worker and its full and read-only bearer tokens are measured on the free plan, and the Release workflow publishes the npm package `@moond4rk/things3` and the Homebrew formula. `things3 setup` and `things3 guide` install it into the agents on a machine (RFC 026). The tool surface review (RFC 025) is a draft.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -42,7 +42,7 @@ pnpm things3 today       # the command line; --backend cloud reaches Things Clou
 - `src/core/cloud-backend.ts`: `CloudBackend` serves the tools from the replica, syncs before every tool call, and gets a writer only with `THINGS_WRITES=1`.
 - `src/core/tools/`: the MCP server. `createServer` takes a `Backend` (`local` or `cloud`), registers the reads, and the writes and `open` unless read-only, with the JSON Schemas the goldens pin, and generates the instructions from the backend. The schema builders of `schemas.ts` carry types, so each tool's input type is inferred from its schema and its handler's result is checked against its output schema. Handlers throw, and `toolError` gives each error its code in one place.
 - `src/runtime/node/main.ts` is the `things3` command; the Durable Object serves the same server through the SDK's `createMcpHandler`.
-- `src/runtime/node/cli/`: the command line of RFC 023 over `node:util` `parseArgs`. Each command declares its flags as a record keyed by name, and `command()` types its run by them. Reads (`reads.ts`) call the read model's views, writes (`writes.ts`) run the write tools' actions (`addTodoAction`, ...), and `--dry-run` and `--no-verify` set the writer's mode (`preview`, `send`, or `verify`).
+- `src/runtime/node/cli/`: the command line of RFC 023 over `node:util` `parseArgs`. Each command declares its flags as a record keyed by name, and `command()` types its run by them. Reads (`reads.ts`) call the read model's views, writes (`writes.ts`) run the write tools' actions (`addTodoAction`, ...), and `--dry-run` and `--no-verify` set the writer's mode (`preview`, `send`, or `verify`). `setup.ts` installs the MCP server and a skill into the agents it finds (RFC 026), reaching the machine only through `Host` (`host.ts`); `guide.ts` generates the guide the skill sends an agent to; `src/runtime/node/launcher.ts` works out the words that start this things3 again.
 
 Facts that are easy to get wrong:
 
@@ -69,6 +69,7 @@ Facts that are easy to get wrong:
 - A commit answered with a server error, or not at all, may have been applied: the writer syncs and looks for it, and only a client error settles a refusal. A retry of a create that landed makes a second item.
 - A cloud commit is checked again right before it is sent, after a conflict too: the target and every object it points at must still be live, and each modify keeps only the properties the replica does not already hold.
 - A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
+- `setup` never replaces an entry named `things3` that does not run a things3's `mcp` command, nor a skill without its marker: only `--force` does. It changes Claude Code's settings only through `claude mcp`, and never writes a credential.
 - The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` when the URL is built, after the lookups of a call.
 
 ## Privacy and the Test Account
@@ -79,7 +80,7 @@ Facts that are easy to get wrong:
 
 ## Development Workflow
 
-1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 025 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
+1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 026 specify the rewrite and what followed it; RFC 001 to RFC 017 describe the Go implementation.
 2. **Verify** with `pnpm run check` before finishing.
 3. **Sync docs**: `README.md` must match implemented behavior.
 

@@ -5,6 +5,8 @@ import { commands } from "./commands.ts";
 import { completionScript, shells } from "./completion.ts";
 import { checkGlobals, globalFlags } from "./context.ts";
 import type { Call, Environment, Selection } from "./context.ts";
+import { agentGuide } from "./guide.ts";
+import { commandLine } from "./host.ts";
 import { helpText, parse, switchesOf, unknownCommand, UsageError } from "./parse.ts";
 import type { Command, FlagValues } from "./parse.ts";
 import { errorText, exitCodeOf } from "./render.ts";
@@ -41,6 +43,23 @@ const completionCommand: Command<Call> = {
   },
 };
 
+const guideCommand: Command<Call> = {
+  name: "guide",
+  use: "guide",
+  summary: "Print the guide an AI agent reads before it uses this command line",
+  long: `guide prints, for an AI agent, the rules of this command line and every command
+with its options. The skill that "things3 setup" installs sends an agent here, so
+the guide always describes the installed version.`,
+  group: "Agents",
+  examples: ["things3 guide"],
+  args: [0, 0],
+  run: (call) => {
+    const started = commandLine(call.env.host.launcher.portable);
+    call.env.stdout(agentGuide(tree, globalFlags, started, version));
+    return Promise.resolve();
+  },
+};
+
 const tree: Command<Call> = {
   name: program,
   use: program,
@@ -50,7 +69,7 @@ URL scheme, or anywhere through Things Cloud. Its commands mirror the app's
 sidebar views and interaction verbs.`,
   args: [0, 0],
   flags: { version: { short: "v", kind: "boolean", usage: "show the version" } },
-  subcommands: [...commands, completionCommand, helpCommand],
+  subcommands: [...commands, guideCommand, completionCommand, helpCommand],
   run: () => Promise.resolve(),
 };
 

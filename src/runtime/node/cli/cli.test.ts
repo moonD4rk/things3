@@ -20,6 +20,7 @@ import { runCli } from "./cli.ts";
 import { commands } from "./commands.ts";
 import { globalFlags } from "./context.ts";
 import type { Call, Environment, Selection, ServeOptions } from "./context.ts";
+import { fakeHost } from "./fake-host.ts";
 import { defaultPageSize } from "./list.ts";
 import type { Command } from "./parse.ts";
 import { UsageError } from "./parse.ts";
@@ -120,6 +121,7 @@ async function cliOn(copy: FixtureCopy, ...args: string[]): Promise<Ran> {
       served.push(options);
       return Promise.resolve();
     },
+    host: fakeHost(),
   };
   const code = await runCli(args, env);
   return { code, stdout, stderr, sent, opened, selections, served };
@@ -323,7 +325,7 @@ describe("the command line", () => {
   it("prints the root help with the command groups", async () => {
     const ran = await cli("--help");
     expect(ran.code).toBe(0);
-    for (const group of ["Views:", "Collections:", "Lookup:", "Actions:"]) {
+    for (const group of ["Views:", "Collections:", "Lookup:", "Actions:", "Agents:"]) {
       expect(ran.stdout).toContain(group);
     }
   });
@@ -1392,10 +1394,10 @@ describe("resolving queries", () => {
 });
 
 describe("the mcp command", () => {
-  it("is an action with examples, and its flags are its own", async () => {
+  it("is a command for agents with examples, and its flags are its own", async () => {
     const mcp = commands.find((command) => command.name === "mcp");
     const own = ["read-only", "log-level", "max-limit"];
-    expect(mcp?.group).toBe("Actions");
+    expect(mcp?.group).toBe("Agents");
     expect(mcp?.examples?.length).toBeGreaterThan(0);
     expect(own.filter((name) => !Object.hasOwn(mcp?.flags ?? {}, name))).toEqual([]);
     expect(Object.keys(globalFlags).filter((name) => own.includes(name))).toEqual([]);

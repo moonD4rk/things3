@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawn } from "node:child_process";
 import { closeSync, mkdirSync, openSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -18,7 +19,9 @@ import { version } from "../../core/version.ts";
 import { findDatabase, openAppDatabase } from "./database.ts";
 import { runCli } from "./cli/cli.ts";
 import type { Opened, Selection, ServeOptions } from "./cli/context.ts";
+import type { Host, Launcher, ProgramResult } from "./cli/host.ts";
 import { UsageError } from "./cli/parse.ts";
+import { findLauncher, findProgram } from "./launcher.ts";
 import { leveledLogger } from "./logger.ts";
 import { schemeRunner } from "./scheme.ts";
 import { NodeSqlDatabase } from "./sqlite.ts";
@@ -34,7 +37,48 @@ export function main(args: readonly string[]): Promise<number> {
     },
     open: (selection) => openBackend(selection, leveledLogger("warn")),
     serve,
+    host: thisHost(),
   });
+}
+
+function thisHost(): Host {
+  const { platform } = process;
+  const path = process.env["PATH"] ?? "";
+  let launcher: Launcher | undefined;
+  return {
+    platform,
+    home: homedir(),
+    variable: (name) => emptyToUndefined(process.env[name]),
+    find: (program) => findProgram(program, path, platform),
+    run: runProgram,
+    get launcher() {
+      launcher ??= findLauncher({
+        script: process.argv[1] ?? "",
+        node: process.execPath,
+        path,
+        platform,
+      });
+      return launcher;
+    },
+  };
+}
+
+function runProgram(program: string, args: readonly string[]): Promise<ProgramResult> {
+  const { promise, resolve, reject } = Promise.withResolvers<ProgramResult>();
+  const child = spawn(program, [...args], { stdio: ["ignore", "pipe", "pipe"] });
+  let stdout = "";
+  let stderr = "";
+  child.stdout.setEncoding("utf8").on("data", (text: string) => {
+    stdout += text;
+  });
+  child.stderr.setEncoding("utf8").on("data", (text: string) => {
+    stderr += text;
+  });
+  child.once("error", reject);
+  child.once("close", (code) => {
+    resolve({ code: code ?? 1, stdout, stderr });
+  });
+  return promise;
 }
 
 function openBackend(selection: Selection, logger: Logger): Opened {

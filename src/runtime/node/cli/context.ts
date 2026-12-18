@@ -1,5 +1,6 @@
 import type { Backend, WriteMode } from "../../../core/backend.ts";
 import type { LogLevel } from "../logger.ts";
+import type { Host } from "./host.ts";
 import { sortKeys } from "./list.ts";
 import type { Command, FlagReader, Flags, FlagValues } from "./parse.ts";
 import { conflictError, UsageError } from "./parse.ts";
@@ -25,7 +26,7 @@ export interface ServeOptions {
   readonly logLevel: LogLevel;
 }
 
-/** What the command line reaches outside the core: its streams and its backends. */
+/** What the command line reaches outside the core: its streams, its backends, and its machine. */
 export interface Environment {
   readonly stdout: (text: string) => void;
   readonly stderr: (text: string) => void;
@@ -33,6 +34,8 @@ export interface Environment {
   readonly open: (selection: Selection) => Opened;
   /** Runs the MCP server over standard input and output until its client goes away. */
   readonly serve: (selection: Selection, options: ServeOptions) => Promise<void>;
+  /** The machine setup installs into. */
+  readonly host: Host;
 }
 
 /** Accepted by every command; the list flags are honored by the list commands only. */

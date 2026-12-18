@@ -35,8 +35,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -52,8 +55,10 @@ jobs:
         run: |
           npm pack --pack-destination "$RUNNER_TEMP"
           npm install --global --prefix "$RUNNER_TEMP/global" "$RUNNER_TEMP"/moond4rk-things3-*.tgz
-          "$RUNNER_TEMP/global/bin/things3" --version
-          "$RUNNER_TEMP/global/bin/things3" --db testdata/main.sqlite today --json > /dev/null
+          bin="$RUNNER_TEMP/global/bin/things3"
+          [ -e "$bin" ] || bin="$RUNNER_TEMP/global/things3"
+          "$bin" --version
+          "$bin" --db testdata/main.sqlite today --json > /dev/null
       - name: Upload coverage
         if: matrix.os == 'ubuntu-latest'
         uses: codecov/codecov-action@v7

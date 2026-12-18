@@ -16,7 +16,7 @@ pnpm things3 mcp   # serve the tools over stdio from this Mac's Things database
 pnpm things3 today # any command of the command line, from the sources
 ```
 
-The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with the Cloudflare Vite plugin, Vitest 5 with the Cloudflare Vitest plugin, and `cf`, which reads `cloudflare.config.ts`, builds and deploys the Worker, and generates its types. Node runs the sources directly, so scripts need no build step.
+The toolchain: TypeScript 7, Oxlint with type-aware rules, Oxfmt, Vite 8 with the Cloudflare Vite plugin, Vitest 5 with the Cloudflare Vitest plugin, and `cf`, which reads `cloudflare.config.ts`, builds and deploys the Worker, and generates its types. Node runs the sources directly, so scripts need no build step. CI runs the tests, the Worker build, and an install of the packed npm package on Linux, macOS, and Windows.
 
 | Path | Contents |
 | --- | --- |

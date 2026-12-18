@@ -38,6 +38,7 @@ coverage/
 !LICENSE
 !.gitignore
 !.codecov.yml
+!assets/*.svg
 !.github/**/*.yml
 !**/testdata/**/*.json
 !testdata/**/*.sqlite

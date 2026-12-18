@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-labelledby="title desc">
+  <title id="title">things3: Things 3 for AI agents</title>
+  <desc id="desc">An assistant asks things3 what is due today and gets three to-dos, then adds a to-do for tomorrow and things3 confirms it.</desc>
+  <defs>
+    <clipPath id="frame">
+      <rect width="1280" height="640" rx="24" />
+    </clipPath>
+    <radialGradient id="glow" cx="954" cy="320" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2f6feb" stop-opacity="0.3" />
+      <stop offset="0.55" stop-color="#2f6feb" stop-opacity="0.08" />
+      <stop offset="1" stop-color="#2f6feb" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .step { animation-duration: 16s; animation-iteration-count: infinite; animation-timing-function: ease-out; }
+    .ask1 { animation-name: ask1; }
+    .call1 { animation-name: call1; }
+    .list { animation-name: list; }
+    .row1 { animation-name: row1; }
+    .row2 { animation-name: row2; }
+    .row3 { animation-name: row3; }
+    .ask2 { animation-name: ask2; }
+    .call2 { animation-name: call2; }
+    .done { animation-name: done; }
+    @keyframes ask1 { 0%, 3.75% { opacity: 0; transform: translateY(10px); } 6.25%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes call1 { 0%, 10% { opacity: 0; transform: translateY(10px); } 12.5%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes list { 0%, 15% { opacity: 0; transform: translateY(10px); } 17.5%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes row1 { 0%, 17.5% { opacity: 0; } 19.5%, 91% { opacity: 1; } 95%, 100% { opacity: 0; } }
+    @keyframes row2 { 0%, 19.5% { opacity: 0; } 21.5%, 91% { opacity: 1; } 95%, 100% { opacity: 0; } }
+    @keyframes row3 { 0%, 21.5% { opacity: 0; } 23.5%, 91% { opacity: 1; } 95%, 100% { opacity: 0; } }
+    @keyframes ask2 { 0%, 40% { opacity: 0; transform: translateY(10px); } 42.5%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes call2 { 0%, 46.25% { opacity: 0; transform: translateY(10px); } 48.75%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @keyframes done { 0%, 52.5% { opacity: 0; transform: translateY(10px); } 55%, 91% { opacity: 1; transform: translateY(0); } 95%, 100% { opacity: 0; transform: translateY(0); } }
+    @media (prefers-reduced-motion: reduce) { .step { animation: none; } }
+  </style>
+
+  <g clip-path="url(#frame)">
+    <rect width="1280" height="640" fill="#0b0e14" />
+    <rect width="1280" height="640" fill="url(#glow)" />
+  </g>
+  <rect x="0.5" y="0.5" width="1279" height="639" rx="23.5" fill="none" stroke="#1f2630" />
+
+  <rect x="72" y="88" width="306" height="36" rx="18" fill="#10151d" stroke="#263041" />
+  <circle cx="93" cy="106" r="4" fill="#4c9cff" />
+  <text x="107" y="111.500" font-size="16" fill="#9aa4b2">MCP server and CLI for Things 3</text>
+
+  <text x="70" y="206" font-size="74" font-weight="800" letter-spacing="-2" fill="#f0f3f6">Things 3,</text>
+  <text x="70" y="290" font-size="74" font-weight="800" letter-spacing="-2" fill="#4c9cff">for AI agents.</text>
+
+  <text font-size="21" fill="#9aa4b2">
+    <tspan x="72" y="344">Your assistant reads and changes your to-dos:</tspan>
+    <tspan x="72" y="374">on your Mac beside the app, or from anywhere</tspan>
+    <tspan x="72" y="404">through a Worker in your own Cloudflare account.</tspan>
+  </text>
+
+  <rect x="72" y="436" width="372" height="52" rx="12" fill="#10151d" stroke="#263041" />
+  <text class="mono" x="94" y="468.500" font-size="18"><tspan fill="#6b7685">$ </tspan><tspan fill="#d5dbe3">npm i -g @moond4rk/things3</tspan></text>
+
+  <text x="72" y="530" font-size="12" letter-spacing="2.4" fill="#6b7685">WORKS WITH</text>
+  <g font-size="15" fill="#c3ccd8" text-anchor="middle">
+    <rect x="72" y="546" width="146" height="34" rx="17" fill="#10151d" stroke="#263041" />
+    <text x="145" y="568">Claude Desktop</text>
+    <rect x="228" y="546" width="124" height="34" rx="17" fill="#10151d" stroke="#263041" />
+    <text x="290" y="568">Claude Code</text>
+    <rect x="362" y="546" width="98" height="34" rx="17" fill="#10151d" stroke="#263041" />
+    <text x="411" y="568">claude.ai</text>
+    <rect x="470" y="546" width="152" height="34" rx="17" fill="#10151d" stroke="#263041" />
+    <text x="546" y="568">Any MCP client</text>
+  </g>
+
+  <rect x="700" y="50" width="508" height="540" rx="28" fill="#0f131a" stroke="#232c39" />
+  <circle cx="736" cy="84" r="11" fill="#16233a" stroke="#4c9cff" stroke-width="1.6" />
+  <circle cx="736" cy="84" r="3.500" fill="#4c9cff" />
+  <text x="758" y="90" font-size="17" font-weight="600" fill="#f0f3f6">Assistant</text>
+  <circle cx="1108" cy="84" r="4" fill="#3fb950" />
+  <text class="mono" x="1120" y="89" font-size="14" fill="#9aa4b2">things3</text>
+  <line x1="700.500" y1="116" x2="1207.500" y2="116" stroke="#1c232d" />
+
+  <g class="step ask1">
+    <rect x="968" y="130" width="216" height="42" rx="21" fill="#1f6feb" />
+    <text x="1076" y="157.500" font-size="18" fill="#ffffff" text-anchor="middle">What is due today?</text>
+  </g>
+
+  <g class="step call1">
+    <rect x="724" y="184" width="304" height="34" rx="9" fill="#121821" stroke="#263041" />
+    <circle cx="741" cy="201" r="3" fill="#4c9cff" />
+    <text class="mono" x="754" y="206" font-size="15"><tspan fill="#4c9cff">list_todos</tspan><tspan fill="#8b98a9"> { view: "today" }</tspan></text>
+  </g>
+
+  <g class="step list">
+    <rect x="724" y="228" width="460" height="138" rx="14" fill="#10151d" stroke="#232c39" />
+    <text x="744" y="254" font-size="15" font-weight="600" fill="#f0f3f6">Today</text>
+    <text x="1164" y="254" font-size="13" fill="#6b7685" text-anchor="end">3 to-dos</text>
+    <g class="step row1">
+      <circle cx="752" cy="279" r="7.500" fill="none" stroke="#4b5869" stroke-width="1.6" />
+      <text x="772" y="284" font-size="17" fill="#d5dbe3">Review the budget draft</text>
+      <text x="1164" y="284" font-size="13" fill="#e3b341" text-anchor="end">due Friday</text>
+    </g>
+    <g class="step row2">
+      <circle cx="752" cy="307" r="7.500" fill="none" stroke="#4b5869" stroke-width="1.6" />
+      <text x="772" y="312" font-size="17" fill="#d5dbe3">Call the dentist</text>
+    </g>
+    <g class="step row3">
+      <circle cx="752" cy="335" r="7.500" fill="none" stroke="#4b5869" stroke-width="1.6" />
+      <text x="772" y="340" font-size="17" fill="#d5dbe3">Renew the passport</text>
+    </g>
+  </g>
+
+  <g class="step ask2">
+    <rect x="844" y="380" width="340" height="42" rx="21" fill="#1f6feb" />
+    <text x="1014" y="407.500" font-size="18" fill="#ffffff" text-anchor="middle">Add “Book flights” for tomorrow</text>
+  </g>
+
+  <g class="step call2">
+    <rect x="724" y="434" width="314" height="34" rx="9" fill="#121821" stroke="#263041" />
+    <circle cx="741" cy="451" r="3" fill="#4c9cff" />
+    <text class="mono" x="754" y="456" font-size="15"><tspan fill="#4c9cff">add_todo</tspan><tspan fill="#8b98a9"> { when: "tomorrow" }</tspan></text>
+  </g>
+
+  <g class="step done">
+    <circle cx="736" cy="492" r="9" fill="#1a7f37" />
+    <path d="M731.500 492.200l3.200 3.200 5.800-6.400" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+    <text x="754" y="498" font-size="17" fill="#d5dbe3">Added to Upcoming, verified in Things</text>
+  </g>
+
+  <rect x="724" y="524" width="460" height="38" rx="19" fill="#0b0e14" stroke="#232c39" />
+  <text x="746" y="548" font-size="14" fill="#55606e">Ask about your to-dos</text>
+</svg>

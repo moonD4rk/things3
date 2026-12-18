@@ -1,58 +1,43 @@
-# things3
+<div align="center">
+
+<img src="assets/hero.svg" alt="things3: Things 3 for AI agents. An assistant asks what is due today, gets three to-dos, then adds one for tomorrow." width="100%">
 
 [![CI](https://github.com/moond4rk/things3/actions/workflows/ci.yml/badge.svg)](https://github.com/moond4rk/things3/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@moond4rk/things3.svg)](https://www.npmjs.com/package/@moond4rk/things3) [![codecov](https://codecov.io/gh/moond4rk/things3/branch/main/graph/badge.svg)](https://codecov.io/gh/moond4rk/things3) [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/moond4rk/things3/blob/main/LICENSE)
 
-[Things 3](https://culturedcode.com/things/) for AI agents, on any platform. things3 gives Claude and other [Model Context Protocol](https://modelcontextprotocol.io) clients thirteen tools to read and change a Things account, and gives people the same tools as a command line. It runs on a Mac beside the app, or deploys to a Cloudflare Worker that an assistant reaches from anywhere, with no Mac involved.
+</div>
 
-With it, an assistant can answer and act on requests such as:
+[Things 3](https://culturedcode.com/things/) for AI agents, on any platform. things3 gives Claude and other [Model Context Protocol](https://modelcontextprotocol.io) clients thirteen tools to read and change a Things account, and gives people the same tools as a command line.
 
-- What is on my Today list, and which deadlines fall this week?
-- Add "Book flights" to the Trip project for tomorrow, with a deadline on Friday.
-- Find the to-do about the dentist and mark it done.
-
-## Choose a setup
-
-| Where the assistant runs | Setup | What it reaches |
-| --- | --- | --- |
-| On a Mac that runs Things: Claude Desktop, Claude Code | [Local](#on-a-mac-with-things) | The app's database and its URL scheme, with no account password and no network |
-| On a computer without Things: Linux, Windows, a server | [Things Cloud](#anywhere-through-things-cloud) | The account, through the app's sync service |
-| In claude.ai or the Claude apps on a phone | [Cloudflare Worker](#on-cloudflare-for-claudeai-and-phones) | The same account, from a Worker in your own Cloudflare account |
-
-## Install
-
-```bash
-brew install moond4rk/tap/things3        # Homebrew, on macOS and Linux
-npm install --global @moond4rk/things3   # npm, with Node 26 or later
-```
-
-`npx -y @moond4rk/things3 <command>` runs it without installing it. The Cloudflare setup installs nothing on your machine.
-
-## Use with Claude
+## Get started
 
 ### On a Mac with Things
 
-1. Add the server to the client. In Claude Code:
+```bash
+brew install moond4rk/tap/things3
+claude mcp add things3 -- things3 mcp
+```
 
-   ```bash
-   claude mcp add things3 -- things3 mcp
-   ```
+Reads work at once, with no password and no network. To let the assistant write, turn on Things URLs in the app's settings.
 
-   In Claude Desktop, in `claude_desktop_config.json`:
+<details>
+<summary>Claude Desktop, npm, and the server's options</summary>
 
-   ```json
-   {
-     "mcpServers": {
-       "things3": {
-         "command": "things3",
-         "args": ["mcp"]
-       }
-     }
-   }
-   ```
+`npm install --global @moond4rk/things3` installs it with Node 26 or later, and `npx -y @moond4rk/things3 <command>` runs it without installing it.
 
-   Without installing, the command is `npx` and the arguments are `-y`, `@moond4rk/things3`, and `mcp`.
+In Claude Desktop, add the server to `claude_desktop_config.json`:
 
-2. To let it write, turn on Things URLs in the app's settings. Reads need only the app's database.
+```json
+{
+  "mcpServers": {
+    "things3": {
+      "command": "things3",
+      "args": ["mcp"]
+    }
+  }
+}
+```
+
+Without installing, the command is `npx` and the arguments are `-y`, `@moond4rk/things3`, and `mcp`.
 
 `things3 mcp` takes these options:
 
@@ -65,16 +50,56 @@ npm install --global @moond4rk/things3   # npm, with Node 26 or later
 | `--backend local\|cloud` | The backend, overriding `THINGS_BACKEND`; `local` by default |
 | `--replica PATH` | The cloud backend's replica file, overriding `THINGS_REPLICA` |
 
-### Anywhere, through Things Cloud
+</details>
 
-The account must have Things Cloud turned on in the app. Give the server the account in its environment:
+### From anywhere, on Cloudflare
+
+For claude.ai and the Claude apps on a phone: no Mac involved, nothing installed.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/moonD4rk/things3)
+
+1. **Deploy.** The button copies this repository to your GitHub account and deploys the Worker to your Cloudflare account.
+2. **Add the secrets** `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_TIMEZONE`, and `THINGS_MCP_TOKEN` in the Worker's settings. The Worker answers nothing until a token is set.
+3. **Connect.** Add a custom connector in Claude with the address `https://<worker>/mcp` and the token.
+
+<details>
+<summary>Secrets, other clients, limits, and troubleshooting</summary>
+
+Set the secrets in the dashboard under the Worker's settings, or with `cf workers secrets update <name>`. A changed secret can take a few minutes to reach the Durable Object.
+
+| Secret | Meaning |
+| --- | --- |
+| `THINGS_EMAIL`, `THINGS_PASSWORD` | The Things Cloud account |
+| `THINGS_MCP_TOKEN` | The bearer token clients send, such as the output of `openssl rand -base64 32` |
+| `THINGS_TIMEZONE` | The IANA time zone that decides what today is, such as `Europe/Berlin` |
+| `THINGS_MCP_READ_TOKEN` | Optional: a second token that gets only the read tools |
+| `THINGS_WRITES` | Optional: `1` turns the write tools on; a write becomes part of the account's history and cannot be undone |
+
+Every request must carry `Authorization: Bearer <token>` ([RFC 024](rfcs/024_rfc_authentication_and_deployment.md)).
+
+- In a Claude custom connector, enter `https://<worker>/mcp` and add the `Authorization` request header with the token as its value; Claude adds the `Bearer` prefix.
+- In Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`.
+
+The Worker serves the tools at `/mcp` from a Durable Object that keeps the account's replica. From a checkout, `pnpm exec cf auth login` and `pnpm exec cf deploy --secrets-file <file>` deploy it with the secrets of a dotenv file kept outside the repository.
+
+One account fits the Workers free plan ([RFC 019](rfcs/019_rfc_things_cloud_sync_and_replica.md) amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks.
+
+If the button stops with "You must reinstall the Cloudflare GitHub App", your GitHub account holds an installation of Cloudflare's app from before it could copy repositories. Reinstalling the app interrupts the builds of projects that already use it; the other way is to fork this repository and import the fork as a Worker in the Cloudflare dashboard.
+
+</details>
+
+### On any other computer, through Things Cloud
 
 ```bash
-export THINGS_EMAIL=... THINGS_PASSWORD=... THINGS_TIMEZONE=Europe/Berlin
+npm install --global @moond4rk/things3
+export THINGS_EMAIL=... THINGS_PASSWORD=...
 things3 mcp --backend cloud
 ```
 
-In an MCP client's configuration, add `--backend` and `cloud` to the arguments, and the variables to the server's `env`.
+Linux, Windows, or a server, with Things Cloud turned on in the app. In an MCP client's configuration, add `--backend` and `cloud` to the arguments, and the variables to the server's `env`.
+
+<details>
+<summary>Variables and the replica</summary>
 
 | Variable | Meaning |
 | --- | --- |
@@ -86,32 +111,32 @@ In an MCP client's configuration, add `--backend` and `cloud` to the arguments, 
 
 The replica is a local copy of the account that each call brings up to date before it answers. It holds the account's tasks and its history key, so the file is created readable only by its owner; on Windows, where file modes do not apply, it relies on the permissions of the home directory. Credentials of another account rebuild it from that account's history, and the app's own database is refused as a replica.
 
-### On Cloudflare, for claude.ai and phones
+</details>
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/moonD4rk/things3)
+## How it works
 
-The Worker serves the tools at `/mcp` from a Durable Object that keeps the account's replica, so its clients need no Mac and nothing installed.
+<img src="assets/how-it-works.svg" alt="On a Mac, Claude Desktop and Claude Code reach the Things app through things3 mcp. From anywhere, claude.ai and other clients reach Things Cloud through a things3 Worker in your Cloudflare account. The app syncs with Things Cloud." width="100%">
 
-1. **Deploy.** The button copies this repository to your GitHub account and deploys the Worker to your Cloudflare account. It asks for no secrets, and the Worker answers nothing until a token is set.
-2. **Add the secrets**, in the dashboard under the Worker's settings or with `cf workers secrets update <name>`. A changed secret can take a few minutes to reach the Durable Object.
+The same tools answer on both paths: a sync folds the account's Things Cloud history into SQLite tables named and typed like the Things app's own database, so one read model serves the cloud replica and the app alike.
 
-   | Secret | Meaning |
-   | --- | --- |
-   | `THINGS_EMAIL`, `THINGS_PASSWORD` | The Things Cloud account |
-   | `THINGS_MCP_TOKEN` | The bearer token clients send, such as the output of `openssl rand -base64 32` |
-   | `THINGS_TIMEZONE` | The IANA time zone that decides what today is, such as `Europe/Berlin` |
-   | `THINGS_MCP_READ_TOKEN` | Optional: a second token that gets only the read tools |
-   | `THINGS_WRITES` | Optional: `1` turns the write tools on; a write becomes part of the account's history and cannot be undone |
+<details>
+<summary>More on sync and writes</summary>
 
-3. **Connect a client.** Every request must carry `Authorization: Bearer <token>` ([RFC 024](rfcs/024_rfc_authentication_and_deployment.md)).
-   - In a Claude custom connector, enter `https://<worker>/mcp` and add the `Authorization` request header with the token as its value; Claude adds the `Bearer` prefix.
-   - In Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`.
+- Things Cloud keeps each account as an append-only history of commits. A sync pulls the commits after its cursor and folds them into the replica.
+- The raw pages are kept beside the replica: a fix to the mapping refolds the history without downloading it again.
+- On Cloudflare each account is one Durable Object that owns its replica. The same core runs on Node over `node:sqlite`.
+- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`; they were soaked on a disposable account before the first write to a real one (RFC 021).
 
-From a checkout, `pnpm exec cf auth login` and `pnpm exec cf deploy --secrets-file <file>` deploy the Worker with the secrets of a dotenv file kept outside the repository.
-
-One account fits the Workers free plan ([RFC 019](rfcs/019_rfc_things_cloud_sync_and_replica.md) amendment 3). A real account's first sync of 13,687 commits took 661 ms of CPU in one invocation, and a tool call takes a few milliseconds of CPU and about 250 ms end to end. The daily allowance of rows read binds first: about 900 list calls or 200 searches a day for an account of 5,500 tasks.
+</details>
 
 ## Tools
+
+`list_todos` · `list_projects` · `list_areas` · `list_tags` · `search` · `get` · `add_todo` · `add_project` · `complete` · `schedule` · `move` · `edit` · `open`
+
+Wherever a tool takes an item, it accepts a UUID, a UUID prefix of four or more characters, an exact title, or part of a title.
+
+<details>
+<summary>What each tool does, on each backend</summary>
 
 | Tool | What it does |
 | --- | --- |
@@ -128,9 +153,7 @@ One account fits the Workers free plan ([RFC 019](rfcs/019_rfc_things_cloud_sync
 | `edit` | Changes the title, notes, deadline, tags, checklist, or reminder |
 | `open` | Shows an item, a list, or a search in the Things app |
 
-Wherever a tool takes an item, it accepts a UUID, a UUID prefix of four or more characters, an exact title, or part of a title; a title that names several items answers with the candidates. Lists are paged and report `total` and `pages`.
-
-The backend decides how each tool works:
+A title that names several items answers with the candidates. Lists are paged and report `total` and `pages`.
 
 | Backend | Reads | Writes | `open` |
 | --- | --- | --- | --- |
@@ -145,9 +168,9 @@ What the tools do not do:
 - Cloud writes take existing tags only, where the app ignores an unknown tag, and close a project only once its to-dos are closed.
 - On the cloud backend, calls answer `execution_failed` until the first sync of an account has finished.
 
-## Command line
+</details>
 
-The same reads and writes are commands named after the app's sidebar and its verbs, on either backend.
+## Command line
 
 ```bash
 things3 today                                   # the Today list, This Evening last
@@ -157,6 +180,11 @@ things3 add "Buy milk" --when today --tags Errand
 things3 schedule "Buy milk" tomorrow --dry-run  # print what would be sent, send nothing
 things3 --backend cloud inbox                   # the same commands through Things Cloud
 ```
+
+<details>
+<summary>Commands and flags</summary>
+
+The same reads and writes are commands named after the app's sidebar and its verbs, on either backend.
 
 | Group | Commands |
 | --- | --- |
@@ -174,27 +202,18 @@ things3 --backend cloud inbox                   # the same commands through Thin
 
 `things3 <command> --help` lists a command's options and examples. The Homebrew formula installs the shell completions; elsewhere, `things3 completion zsh` prints the script.
 
-## How it works
-
-- Things Cloud keeps each account as an append-only history of commits. A sync pulls the commits after its cursor and folds them into a SQLite replica whose tables and columns are named and typed like the Things app's own database, so one read model serves the replica and the app's database alike.
-- The raw pages are kept beside the replica: a fix to the mapping refolds the history without downloading it again.
-- On Cloudflare each account is one Durable Object that owns its replica. The same core runs on Node over `node:sqlite`.
-- Reading an account issues only GET requests. A write is one commit to the history, built only from shapes the Things app itself writes, then synced back and compared property by property. Writes are off unless `THINGS_WRITES=1`; they were soaked on a disposable account before the first write to a real one (RFC 021).
+</details>
 
 ## Privacy
 
 - Credentials come from the environment or a secret store, never from files in the repository.
 - The history key reads an account's history without a password. It is never logged or stored outside the replica.
-- A real account's history is never committed. Tests use synthesized histories and tapes from a disposable account.
 - A deployed Worker runs in the deployer's own Cloudflare account: the credentials are its secrets, and the replica stays in its Durable Object.
+- A real account's history is never committed. Tests use synthesized histories and tapes from a disposable account.
 
 ## The Go version
 
-Versions up to v0.6.0 were a Go library, command line, and MCP server for the Mac. That code is kept on the [`go`](https://github.com/moonD4rk/things3/tree/go) branch.
-
-- The MCP tools kept their names, parameters, and results, so a client set up for the Go server works unchanged.
-- The command line kept its commands, flags, output, and exit codes; the `version` command became the `--version` flag.
-- A Go program that imports the library must pin it with `go get github.com/moond4rk/things3@v0.6.0`: `@latest` now names a version without Go code.
+Versions up to v0.6.0 were a Go library, command line, and MCP server for the Mac, kept on the [`go`](https://github.com/moonD4rk/things3/tree/go) branch. The MCP tools and the command line kept their names, parameters, and results, except that the `version` command became the `--version` flag. A Go program that imports the library must pin it with `go get github.com/moond4rk/things3@v0.6.0`: `@latest` now names a version without Go code.
 
 ## Contributing
 

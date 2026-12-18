@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400" role="img" aria-labelledby="title desc">
+  <title id="title">How things3 reaches a Things account</title>
+  <desc id="desc">On a Mac, Claude Desktop and Claude Code talk to things3 over stdio, and things3 uses the Things app's database and URL scheme. From anywhere, claude.ai and other clients talk over HTTPS to a things3 Worker in your Cloudflare account, which uses Things Cloud. The Things app syncs with Things Cloud.</desc>
+  <defs>
+    <marker id="head" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0l10 5-10 5z" fill="#4c9cff" />
+    </marker>
+    <marker id="sync" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0l10 5-10 5z" fill="#6b7685" />
+    </marker>
+  </defs>
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    .flow { stroke: #4c9cff; stroke-width: 2; stroke-dasharray: 6 7; fill: none; animation: flow 1s linear infinite; }
+    @keyframes flow { from { stroke-dashoffset: 13; } to { stroke-dashoffset: 0; } }
+    @media (prefers-reduced-motion: reduce) { .flow { animation: none; } }
+  </style>
+
+  <rect width="1280" height="400" rx="24" fill="#0b0e14" />
+  <rect x="0.5" y="0.5" width="1279" height="399" rx="23.5" fill="none" stroke="#1f2630" />
+
+  <text x="48" y="102" font-size="20" font-weight="700" fill="#f0f3f6">On your Mac</text>
+  <text x="48" y="127" font-size="14" fill="#6b7685">no password, no network</text>
+
+  <rect x="240" y="64" width="316" height="84" rx="14" fill="#10151d" stroke="#263041" />
+  <text x="262" y="100" font-size="18" font-weight="600" fill="#f0f3f6">Claude Desktop, Claude Code</text>
+  <text x="262" y="125" font-size="14" fill="#8b98a9">MCP over stdio</text>
+
+  <path class="flow" d="M562 106H628" marker-end="url(#head)" />
+
+  <rect x="636" y="64" width="264" height="84" rx="14" fill="#101a2b" stroke="#2f6feb" stroke-width="1.5" />
+  <text class="mono" x="658" y="100" font-size="18" font-weight="600" fill="#f0f3f6">things3 mcp</text>
+  <text x="658" y="125" font-size="14" fill="#8b98a9">the local backend</text>
+
+  <path class="flow" d="M906 106H972" marker-end="url(#head)" />
+
+  <rect x="980" y="64" width="252" height="84" rx="14" fill="#10151d" stroke="#263041" />
+  <text x="1002" y="100" font-size="18" font-weight="600" fill="#f0f3f6">Things app</text>
+  <text x="1002" y="125" font-size="14" fill="#8b98a9">database and URL scheme</text>
+
+  <path d="M1106 156V244" fill="none" stroke="#6b7685" stroke-width="1.5" stroke-dasharray="3 5" marker-start="url(#sync)" marker-end="url(#sync)" />
+  <text x="1122" y="205" font-size="14" fill="#8b98a9">syncs</text>
+
+  <text x="48" y="290" font-size="20" font-weight="700" fill="#f0f3f6">From anywhere</text>
+  <text x="48" y="315" font-size="14" fill="#6b7685">no Mac involved</text>
+
+  <rect x="240" y="252" width="316" height="84" rx="14" fill="#10151d" stroke="#263041" />
+  <text x="262" y="288" font-size="18" font-weight="600" fill="#f0f3f6">claude.ai and phone apps</text>
+  <text x="262" y="313" font-size="14" fill="#8b98a9">or any MCP client, over HTTPS</text>
+
+  <path class="flow" d="M562 294H628" marker-end="url(#head)" />
+
+  <rect x="636" y="252" width="264" height="84" rx="14" fill="#101a2b" stroke="#2f6feb" stroke-width="1.5" />
+  <text class="mono" x="658" y="288" font-size="18" font-weight="600" fill="#f0f3f6">things3 Worker</text>
+  <text x="658" y="313" font-size="14" fill="#8b98a9">in your Cloudflare account</text>
+
+  <path class="flow" d="M906 294H972" marker-end="url(#head)" />
+
+  <rect x="980" y="252" width="252" height="84" rx="14" fill="#10151d" stroke="#263041" />
+  <text x="1002" y="288" font-size="18" font-weight="600" fill="#f0f3f6">Things Cloud</text>
+  <text x="1002" y="313" font-size="14" fill="#8b98a9">the app's sync service</text>
+</svg>

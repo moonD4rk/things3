@@ -1,6 +1,6 @@
 # Golden files
 
-The Go MCP server's answers to a fixed set of tool calls over `testdata/main.sqlite`. The TypeScript rewrite on the `ts` branch replays the same calls against the same fixture and must give the same answers (RFC 020 and RFC 022 there).
+The Go MCP server's answers to a fixed set of tool calls over `testdata/main.sqlite`. The TypeScript rewrite replays the same calls against the same fixture and must give the same answers (RFC 020 and RFC 022).
 
 ## Layout
 
@@ -18,7 +18,7 @@ Case names starting with `error_` fail inside the envelope (`success` is false).
 
 ## Regenerating
 
-On `main`, in `cmd/things3`:
+On the `go` branch, in `cmd/things3`:
 
 ```bash
 go test ./internal/mcpserver -run '^TestGolden$' -update

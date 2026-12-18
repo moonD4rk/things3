@@ -4,9 +4,9 @@ Guidance for Claude Code when working in this repository.
 
 ## What This Is
 
-**things3** is being rewritten in TypeScript on the `ts` branch (RFC 018): Things 3 for AI agents on any platform. A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) stay on `main` until the rewrite replaces them.
+**things3** is Things 3 for AI agents on any platform, written in TypeScript (RFC 018). A Cloudflare Worker reads and writes an account through Things Cloud, the app's sync service, and a local backend keeps every Mac feature of the Go implementation it replaces (app database reads, URL-scheme writes, `open`, the CLI). The Go library, CLI, and MCP server (v0.6.0) are kept on the `go` branch.
 
-Each phase is an RFC and a PR into `ts`: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are in progress: the Worker and its full and read-only bearer tokens are built and measured on the free plan, while the release build and the switch to `main` remain. The tool surface review (RFC 025) is a draft.
+Each phase is an RFC: cloud sync and replica (RFC 019), read model and tools on the replica (RFC 020), cloud writes (RFC 021, every gate passed), local backend (RFC 022), and the CLI (RFC 023) are implemented. Authentication and deployment (RFC 024) are built except OAuth, which waits for a client that needs it: the Worker and its full and read-only bearer tokens are measured on the free plan, and the Release workflow publishes the npm package `@moond4rk/things3` and the Homebrew formula. The tool surface review (RFC 025) is a draft.
 
 The single most important architectural fact: **the replica is the app's database**. A sync folds the account's Things Cloud history into SQLite tables named and typed like the app's own (`TMTask`, `TMChecklistItem`, `TMArea`, `TMTag`, `TMTaskTag`, `TMAreaTag`), so one read model serves the cloud replica and the app's database alike.
 
@@ -19,6 +19,7 @@ pnpm test                # Vitest: the node and workers projects
 pnpm run lint            # Oxlint with type-aware rules
 pnpm run format          # Oxfmt
 pnpm run build           # bundle the Worker with Vite (cf build)
+pnpm run bundle          # bundle the command line into dist/things3.js for npm
 pnpm run dev             # serve the Worker locally (cf dev)
 pnpm protocol <command>  # replica sync, key counts, app comparison, test tapes
 pnpm soak                # the RFC 021 write soak; writes, so a disposable account only
@@ -30,7 +31,7 @@ pnpm things3 today       # the command line; --backend cloud reaches Things Clou
 
 - `src/core/` imports nothing platform-specific, and the linter enforces it: no `node:*`, no `cloudflare:*`, no `process` or `Buffer`. Runtimes inject `SqlDatabase` (synchronous `exec` and `transaction`), `Clock`, `Fetch`, and `Logger`.
 - `src/runtime/node/` adapts `node:sqlite`. `src/runtime/cloudflare/` holds the Durable Object, one per account and owner of its replica, and the Worker.
-- `cloudflare.config.ts` declares the Worker for `cf`: its required secrets and the `ThingsAccount` Durable Object, an export with SQLite storage that the Worker reaches through `ctx.exports`, not an `env` binding. Vite bundles the Worker, so its tsconfig resolves modules as a bundler does. `cf workers types` (run by `typecheck`) writes `Env` and the runtime types to `.cloudflare/types`; `env.d.ts` adds only the optional settings.
+- `cloudflare.config.ts` declares the Worker for `cf`: the `ThingsAccount` Durable Object, an export with SQLite storage that the Worker reaches through `ctx.exports`, not an `env` binding, and no secret. Vite bundles the Worker, so its tsconfig resolves modules as a bundler does. `cf workers types` (run by `typecheck`) writes `Env` and the runtime types to `.cloudflare/types`; `env.d.ts` declares the secrets, every one optional.
 - `src/core/cloud/`: the Things Cloud protocol client and wire parsers. The client identity headers live in `identity.ts`, so a change is one edit.
 - `src/core/replica/`: the schema (DDL mirrors the app's tables, types, and indexes), the mapping from wire keys to columns, and the codecs.
 - `src/core/sync/`: `foldPage` collapses a page of commits in memory and writes each row once. `syncReplica` stores the raw page, folds it, and advances the cursor in one transaction, so an interrupted sync resumes after the last whole page.
@@ -51,10 +52,12 @@ Facts that are easy to get wrong:
 - The app stores a repeat rule as an XML property list; the replica stores the wire's JSON. Decoders take the parsed object.
 - No wire key carries a series' next start day: the app keeps it in the template's `tir`, and the replica derives `rt1_nextInstanceStartDate` from it as a generated column, NULL while the series is paused (`icp`), as the app clears it.
 - The Worker tells the Durable Object what a token grants in the `things3-access` header, overwriting the caller's; the object serves only the reads unless it says `full`.
+- The sources keep version `0.0.0`: the Release workflow writes the release's version into `package.json` and `src/core/version.ts`, and `main.test.ts` checks that the two agree.
 - A deploy can reach the Durable Object minutes after the Worker in front of it: until then the object runs the previous version with its secrets.
 - Durable Object SQL bills every row a statement scans, `COUNT(*)` included, against the free plan's 5 million rows read a day: most views scan `TMTask` once.
-- A secret that `cloudflare.config.ts` declares is typed `string` but arrives undefined when the deployer never set it: check it with `nonEmpty`.
+- `cf` refuses the first deploy of a Worker without every secret its configuration declares, which the Deploy button cannot supply: secrets are declared in `env.d.ts` alone, as optional, and checked with `nonEmpty`.
 - Raw pages are kept in `raw_pages`: a mapping fix bumps `replicaVersion`, and the next sync refolds without downloading.
+- Nothing migrates the sync tables: `ensureReplicaSchema` compares each with its `CREATE` statement and empties a replica whose tables differ, so editing one costs every deployment a full download.
 - A modify of a row the replica does not have is recorded, never turned into a create.
 - Identifiers are 16 random bytes in Bitcoin Base58 (21 or 22 characters); old histories also carry UUID-shaped ones.
 - The CI job names are required status checks of a Terraform-managed ruleset: rename them only together with it.
@@ -63,6 +66,7 @@ Facts that are easy to get wrong:
 - A replica belongs to one account: `sync_state` keeps a digest of the email, never the email. A sync under another email first asks Things Cloud for that account's history key, even inside the freshness window, and rebuilds the replica when the key differs, since the history key alone reads and writes a history.
 - Two syncs of one replica must never overlap, or a page is folded twice: every caller goes through `coalesceRuns`, which also makes a caller that arrives mid-sync wait for a sync that starts after it, so it sees what it expects.
 - A cloud write never assembles properties freely: a new key or entity kind needs a native capture, a builder, a shape test, and a soak step. A new identifier is validated as canonical Base58 before it is sent, since a malformed one poisons the history for every client.
+- A commit answered with a server error, or not at all, may have been applied: the writer syncs and looks for it, and only a client error settles a refusal. A retry of a create that landed makes a second item.
 - A cloud commit is checked again right before it is sent, after a conflict too: the target and every object it points at must still be live, and each modify keeps only the properties the replica does not already hold.
 - A write that would provably change nothing is not sent (RFC 022 section 3). The checks answer "unchanged" only when sure: a false "changed" costs one ignored write, a false "unchanged" drops one.
 - The URL scheme's limits (title and note lengths, separators in tags and checklists, a reminder needing a day) are the local renderer's, raised as `InputError` when the URL is built, after the lookups of a call.
@@ -75,7 +79,7 @@ Facts that are easy to get wrong:
 
 ## Development Workflow
 
-1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 022 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
+1. **Design first**: significant changes start as an RFC in `rfcs/NNN_snake_case_title.md` (header: Status/Author/Date; sections: Summary, Design, Implementation Notes). RFC 018 to RFC 025 specify the rewrite; RFC 001 to RFC 017 describe the Go implementation.
 2. **Verify** with `pnpm run check` before finishing.
 3. **Sync docs**: `README.md` must match implemented behavior.
 
@@ -88,7 +92,7 @@ Code style: strict TypeScript (`exactOptionalPropertyTypes`, `noUncheckedIndexed
 - Vitest runs two projects: `node` (the core and the Node runtime) and `workers` (the Durable Object inside workerd, through `@cloudflare/vitest-plugin`).
 - fast-check property tests cover the codecs, identifiers, notes, and the sync loop under injected faults: an interrupted sync must end equal to a clean one.
 - `testdata/main.sqlite` is a real Things database. The replica schema is checked against it column by column.
-- `testdata/golden/` holds the Go server's answers over the fixture, generated on `main` and since edited only to drop the `things3: ` prefix of error messages; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
+- `testdata/golden/` holds the Go server's answers over the fixture, generated by the Go tests on the `go` branch and since edited only to drop the `things3: ` prefix of error messages; the tools must reproduce them exactly. `rejected_` cases compare only `isError`, since the SDKs word schema errors differently.
 - Each view test names the RFC 016 rule it protects; cases the fixture lacks run on a changed copy (`fixtureCopy`).
 - Tests never reach Things Cloud or any other host: the workers project answers escaping requests with status 599. Only the protocol tooling, the soak, and the cloud backend reach Things Cloud, run by hand with credentials from the environment.
 

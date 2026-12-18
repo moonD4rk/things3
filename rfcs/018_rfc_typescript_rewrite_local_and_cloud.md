@@ -107,14 +107,14 @@ On Cloudflare, one named Durable Object instance is the account. It owns the rep
 - `ts` is a long-lived integration branch. TypeScript lives at the repository root from the first commit and the Go sources are removed on that branch; `testdata/` and `rfcs/` stay.
 - Pull requests target `ts`. `main` keeps the Go version and continues to take fixes until the switch.
 - Before the Go sources leave the branch, generators in the Go test suite write the golden files (RFC 020, 022). They are generated once and committed.
-- The switch: cut a final Go release, preserve the Go code on a `go` branch, then merge `ts` into `main` with an ordinary pull request. No force push and no default-branch change are needed.
+- The switch: cut a final Go release, preserve the Go code on a `go` branch, then land the work on `main` as one stack of pull requests, the plan from `ts` at the bottom and the parts above it, each squashed into one commit: `main` takes only linear history, and each phase keeps its commit. No force push to `main` and no default-branch change are needed. Amended 2026-12-18: the first plan squashed the parts into `ts` and rebased `ts` onto `main`, which GitHub's stacked pull requests do without the second step.
 - The switch waits until the local backend matches the Go version in full, the MCP server and the CLI alike, because after it there is no Go release line to fall back on.
 - After the switch every release is cut from the TypeScript version. A consequence to state in the final Go release notes: once a TypeScript release is tagged `vX.Y.Z`, `go get github.com/moond4rk/things3@latest` resolves to a commit without Go code, so users of the Go library must pin the last Go version.
-- The Homebrew formula moves to the TypeScript build at the switch, and the repository name is settled then, not before.
+- The Homebrew formula moves to the npm package at the switch (RFC 024 section 5), and the repository name is settled then, not before.
 
 ### 7. Phases
 
-Four pull requests into `ts`, each usable on its own:
+Four pull requests on top of `ts`, each usable on its own:
 
 1. **Cloud sync and replica** (RFC 019). Protocol client, history folding, the replica, and the feasibility spike that gates the cloud backend. Read-only against Things Cloud.
 2. **Read model and read tools on both backends** (RFC 020, 022). The six read tools and `open` at parity with the Go server, proven by golden files. The local backend is usable from here on.
@@ -137,10 +137,10 @@ The project is not affiliated with Cultured Code, and the documentation says so 
 ## Implementation Notes
 
 - Toolchain: Node and pnpm, TypeScript in strict mode, and `cf`, Cloudflare's command line, with Vite and the Cloudflare Vite plugin; they replaced `wrangler` on 2026-12-17 (RFC 024). Local development of the cloud backend runs entirely in `workerd`; no Cloudflare account is needed until deployment.
-- Tests: plain Vitest for `core`, Cloudflare's Vitest integration for the Durable Object. Core tests never touch the network or the Things app; protocol tests replay recorded responses and URL-scheme tests record the command instead of running it.
+- Tests: plain Vitest for `core`, Cloudflare's Vitest integration for the Durable Object. Core tests never touch the network or the Things app; protocol tests replay recorded responses and URL-scheme tests record the command instead of running it. CI runs both on Linux, macOS, and Windows.
 - Runtime dependencies stay minimal. As built there is one, the MCP TypeScript SDK (`@modelcontextprotocol/server`): its `createMcpHandler` serves the Durable Object's endpoint, so the Agents SDK was not needed, and the tools write their JSON Schemas with typed builders of their own, so no schema library was needed either.
 - Configuration: `THINGS_BACKEND` (`local` or `cloud`); for the cloud backend `THINGS_EMAIL`, `THINGS_PASSWORD`, `THINGS_TIMEZONE`, and `THINGS_WRITES` (off by default). Credentials are read from the runtime's secret store and never written to the replica or to logs. As built, Node also reads `THINGS_REPLICA`, the replica's path, and the Worker requires `THINGS_MCP_TOKEN` (RFC 024).
 - As built: the Worker checks the bearer token and forwards `/mcp` to the account's Durable Object, reached through `ctx.exports`, which builds the server and serves the tools itself (RFC 020, 024). URL-scheme confirmation lives in `scheme/`, so there is no `verify/`, and `commit/` renders cloud writes (RFC 021); `CLAUDE.md` keeps the current map of the code.
-- Progress (2026-12-17): phases 1 to 4 are built (RFC 019 to 023), the cloud writes passed every gate of RFC 021, and a deployment serves a real account on the Workers free plan (RFC 019 amendment 3). The switch waits for the rest of RFC 024, chiefly the command line's release build, and for the final Go release; the tool surface review (RFC 025) is designed but not built.
+- Progress (2026-12-17): phases 1 to 4 are built (RFC 019 to 023), the cloud writes passed every gate of RFC 021, and a deployment serves a real account on the Workers free plan (RFC 019 amendment 3). The npm package and its release workflow are built (RFC 024). As decided on 2026-12-18, `v0.6.0` is the final Go release, since `main` took no change after it, and the first TypeScript release is `v1.0.0`; the tool surface review (RFC 025) is designed but not built.
 - `CLAUDE.md` and `README.md` on `ts` are rewritten for the TypeScript project in the first pull request. House rules are unchanged: English only, no emoji, no local machine paths.
 - Reference implementations for the cloud protocol, all MIT licensed and credited where code or findings are reused: `arthursoares/things-cloud-sdk` (Go), `mattydsmith/things-cloud-mcp` (Go), `evanpurkhiser/things3-cloud` (Rust).

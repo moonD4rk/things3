@@ -142,6 +142,7 @@ A real history is private data. It is never committed. Fixtures in the repositor
 - Order: wire types and identifiers, protocol client with recorded-response tests, codecs with property tests, folding, the sync loop, then the spike scripts.
 - The protocol client records the shape of every response it parses in tests ("tapes"), so a change in Things Cloud fails a test with a readable diff.
 - A fault-injection test interrupts a sync at random page boundaries and asserts that the cursor sits at the last committed page, that no row is applied twice, and that the final replica equals a clean single-pass sync.
+- Nothing migrates the sync tables (`sync_state`, `raw_pages`, `sync_issues`). Each is compared with the statement that creates it, as SQLite keeps it, and a replica whose tables another version shaped is emptied and downloaded again (2026-12-18). Before that an older replica failed on every call, and a Durable Object's storage cannot be reset without new code.
 - The spike's results are appended to this RFC as an amendment, and the "to confirm" rows of section 3 are resolved there before RFC 020 starts.
 
 ## Amendment 1: Spike Results on the Test Account (2026-12-17)

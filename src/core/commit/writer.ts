@@ -144,12 +144,11 @@ export class CloudWriter implements Writer {
             { cause: error },
           );
         }
-        // An answer that refuses the commit settles it; a request that ends without one leaves it open.
-        if (error instanceof CloudHttpError || error instanceof CloudAuthError) throw error;
+        if (refuses(error)) throw error;
         const landed = await this.#landed(plan);
         if (landed === "yes") return this.#outcome(plan);
         throw new WriteRefusedError(
-          `the answer to the commit was lost (${messageOf(error)}), and ${
+          `Things Cloud did not say whether it took the commit (${messageOf(error)}), and ${
             landed === "no"
               ? "the replica does not show it"
               : "the replica could not be synced to look for it"
@@ -194,7 +193,7 @@ export class CloudWriter implements Writer {
     return state;
   }
 
-  // Whether a commit whose answer was lost reached the history. A commit is applied whole, so one created
+  // Whether a commit without a clear answer reached the history. A commit is applied whole, so one created
   // object proves it; a commit of modifies shows only once every property reads back.
   async #landed(plan: Plan): Promise<"yes" | "no" | "unknown"> {
     try {
@@ -269,6 +268,12 @@ function checkIdentifiers(body: CommitBody): void {
       throw new Error(`refusing to commit the non-canonical identifier ${JSON.stringify(id)}`);
     }
   }
+}
+
+// A client error settles a commit; a server error or no answer at all leaves open whether it was applied.
+function refuses(error: unknown): boolean {
+  if (error instanceof CloudAuthError) return true;
+  return error instanceof CloudHttpError && error.status < 500;
 }
 
 function behind(state: SyncState): boolean {

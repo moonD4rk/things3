@@ -67,7 +67,7 @@ The fixture stores repeat rules as property lists while the replica stores JSON 
 ## Implementation Notes
 
 - Order: `SqlDatabase` over the fixture, model types and conversion, filters and SQL generation, views, resolution, tool definitions, then the Durable Object wiring.
-- The golden generator is merged to `main` as an ordinary Go change, because it must run where the Go code still exists. Its output is committed to `ts`.
+- The golden generator is merged to `main` as an ordinary Go change, because it must run where the Go code still exists. Its output is committed to `ts`. As built, it was not merged there: it is the one commit the `go` branch holds after `v0.6.0`.
 - Each view gets a test that names the RFC 016 rule it protects, so a failing golden comparison points at a rule and not only at a diff.
 - As built: the tools register Go's JSON Schemas unchanged through the SDK's `fromJsonSchema`, and return the result as structured content and as JSON text. The golden replay covers every case over the in-memory transport; `rejected_` cases compare only that the call failed, because the TypeScript SDK words schema errors differently from the Go one. `open` adds `url` and `opened` to the Go result (RFC 022).
 - As built: the Worker forwards `/mcp` to the account's Durable Object, which serves the server through the SDK's `createMcpHandler`; 2025-era clients are served statelessly. Until the deployment RFC settles how users sign in, a shared bearer token (`THINGS_MCP_TOKEN`) guards the endpoint, and without it the endpoint is off.

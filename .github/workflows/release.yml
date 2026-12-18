@@ -26,6 +26,7 @@ env:
 
 jobs:
   release:
+    if: github.repository == 'moonD4rk/things3'
     runs-on: ubuntu-latest
     steps:
       - name: Validate version format

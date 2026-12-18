@@ -7,6 +7,8 @@ export default defineConfig({
     compatibilityDate: "2026-12-01",
     entrypoint,
     observability: { enabled: true },
+    workersDev: true,
+    previewUrls: true,
     exports: {
       ThingsAccount: exports.durableObject({ storage: "sqlite" }),
     },

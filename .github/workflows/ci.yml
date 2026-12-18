@@ -17,6 +17,8 @@ jobs:
   # The job names are the required status checks of the repository's ruleset: rename them only together.
   checks:
     name: Code Quality Checks
+    # A copy of the repository, such as the Deploy to Cloudflare button makes, has no use for these checks.
+    if: github.repository == 'moonD4rk/things3'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,6 +34,7 @@ jobs:
 
   test:
     name: Test & Build (${{ matrix.os }})
+    if: github.repository == 'moonD4rk/things3'
     strategy:
       fail-fast: false
       matrix:

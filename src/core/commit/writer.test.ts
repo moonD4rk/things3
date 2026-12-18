@@ -448,6 +448,41 @@ describe("cloud write commits", () => {
     expect(w.cloud.received).toHaveLength(1);
   });
 
+  it("find a commit that a server error answered in the history instead of sending it again", async () => {
+    const w = world();
+    w.cloud.brokenAnswers.push(502);
+    const result = await w.call("add_todo", { title: "Buy milk" });
+    expect(result).toMatchObject({ success: true, verified: true, item: { title: "Buy milk" } });
+    expect(w.cloud.received).toHaveLength(1);
+  });
+
+  it("say a server error leaves the change open when the replica does not show it", async () => {
+    const w = world();
+    w.cloud.refusals.push(503);
+    expect(await w.call("add_todo", { title: "Buy milk" })).toMatchObject({
+      success: false,
+      error: {
+        code: "execution_failed",
+        hint: "the change may still have been made: look for it with get or a list before trying again",
+      },
+    });
+    expect(w.cloud.received).toHaveLength(1);
+  });
+
+  it("take a client error as a settled refusal", async () => {
+    const w = world();
+    w.cloud.refusals.push(400);
+    expect(await w.call("add_todo", { title: "Buy milk" })).toMatchObject({
+      success: false,
+      error: {
+        code: "execution_failed",
+        message: "Things Cloud answered HTTP 400 to POST /history/{key}/commit",
+        hint: "the change did not reach Things Cloud; retry shortly",
+      },
+    });
+    expect(w.cloud.requests.filter((request) => request.startsWith("GET"))).toHaveLength(2);
+  });
+
   it("report a commit that another device changed right after", async () => {
     const w = world();
     w.cloud.afterCommit = () => {

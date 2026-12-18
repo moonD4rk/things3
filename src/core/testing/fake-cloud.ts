@@ -27,6 +27,10 @@ export class FakeThingsCloud {
   afterCommit: (() => void) | undefined;
   /** Accepts the next commits but fails their requests, as a dropped connection does. */
   lostResponses = 0;
+  /** Accepts the next commits but answers them with these statuses, as a failing gateway does. */
+  readonly brokenAnswers: number[] = [];
+  /** Answers the next commits with these statuses without accepting them. */
+  readonly refusals: number[] = [];
 
   readonly fetch: Fetch = (url: string, init: FetchInit): Promise<FetchResponse> => {
     const path = url.replace(/^https:\/\/cloud\.culturedcode\.com\/version\/1/u, "");
@@ -61,6 +65,8 @@ export class FakeThingsCloud {
     }
     const ancestorIndex = Number(route[2]);
     this.received.push({ ancestorIndex, body });
+    const refusal = this.refusals.shift();
+    if (refusal !== undefined) return Promise.resolve(respond(refusal, ""));
     this.beforeCommit?.();
     if (ancestorIndex !== this.commits.length) return Promise.resolve(respond(409, ""));
     this.commits.push(body);
@@ -69,6 +75,8 @@ export class FakeThingsCloud {
       this.lostResponses -= 1;
       return Promise.reject(new TypeError("fetch failed: connection reset"));
     }
+    const broken = this.brokenAnswers.shift();
+    if (broken !== undefined) return Promise.resolve(respond(broken, ""));
     return Promise.resolve(json({ "server-head-index": ancestorIndex + 1 }));
   }
 

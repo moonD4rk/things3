@@ -92,7 +92,7 @@ The replica is a local copy of the account that each call brings up to date befo
 
 The Worker serves the tools at `/mcp` from a Durable Object that keeps the account's replica, so its clients need no Mac and nothing installed.
 
-1. **Deploy.** The button copies this repository to your GitHub account and deploys the Worker to your Cloudflare account. It asks for no secrets, and the Worker answers nothing until a token is set.
+1. **Deploy.** The button copies this repository to your GitHub account and deploys the Worker to your Cloudflare account. It asks for no secrets, and the Worker answers nothing until a token or a sign-in is set up.
 2. **Add the secrets**, in the dashboard under the Worker's settings or with `cf workers secrets update <name>`. A changed secret can take a few minutes to reach the Durable Object.
 
    | Secret | Meaning |
@@ -101,11 +101,21 @@ The Worker serves the tools at `/mcp` from a Durable Object that keeps the accou
    | `THINGS_MCP_TOKEN` | The bearer token clients send, such as the output of `openssl rand -base64 32` |
    | `THINGS_TIMEZONE` | The IANA time zone that decides what today is, such as `Europe/Berlin` |
    | `THINGS_MCP_READ_TOKEN` | Optional: a second token that gets only the read tools |
+   | `THINGS_ACCESS_TEAM`, `THINGS_ACCESS_AUD` | Optional: sign in with Cloudflare Access instead of a token, as described below |
    | `THINGS_WRITES` | Optional: `1` turns the write tools on; a write becomes part of the account's history and cannot be undone |
 
 3. **Connect a client.** Every request must carry `Authorization: Bearer <token>` ([RFC 024](rfcs/024_rfc_authentication_and_deployment.md)).
    - In a Claude custom connector, enter `https://<worker>/mcp` and add the `Authorization` request header with the token as its value; Claude adds the `Bearer` prefix.
    - In Claude Code, `claude mcp add --transport http things3 https://<worker>/mcp --header "Authorization: Bearer <token>"`.
+
+**Signing in instead of sending a token.** [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) can stand in front of the Worker and sign you in with GitHub, Google, or a code by email. An app that speaks OAuth, such as Claude on the web or a phone, then asks you to sign in and needs no header.
+
+1. Give the Worker a custom domain, and create a self-hosted Access application for that hostname with a policy that allows only you.
+2. Turn on Managed OAuth for the application, with dynamic client registration and `https://claude.ai/api/mcp/auth_callback` among the allowed redirect URIs.
+3. Set `THINGS_ACCESS_TEAM` to the team domain, such as `https://team.cloudflareaccess.com`, and `THINGS_ACCESS_AUD` to the application's AUD tag.
+4. Enter `https://<hostname>/mcp` in the app. Whoever the policy lets in gets what `THINGS_MCP_TOKEN` grants.
+
+The Worker checks Access's signature on every request. Disable its `workers.dev` address, or keep a token set for it: Access does not cover that address.
 
 From a checkout, `pnpm exec cf auth login` and `pnpm exec cf deploy --secrets-file <file>` deploy the Worker with the secrets of a dotenv file kept outside the repository.
 

@@ -1,6 +1,8 @@
 import { nonEmpty } from "../../core/text.ts";
 import { accessHeader } from "./account.ts";
 import type { Access } from "./account.ts";
+import { signedIn } from "./sign-in.ts";
+import type { AccessApplication } from "./sign-in.ts";
 
 export { ThingsAccount } from "./account.ts";
 
@@ -15,8 +17,10 @@ export default {
   async fetch(request, env, ctx): Promise<Response> {
     if (new URL(request.url).pathname !== "/mcp") return notFound();
     const grants = grantsOf(env);
-    if (grants.length === 0) return notFound();
-    const access = await accessOf(request, grants);
+    const application = applicationOf(env);
+    if (grants.length === 0 && application === undefined) return notFound();
+    const access =
+      (await grantedByToken(request, grants)) ?? (await grantedBySignIn(request, application));
     if (access === undefined) {
       return new Response("Unauthorized\n", {
         status: 401,
@@ -40,7 +44,24 @@ function grantsOf(env: Cloudflare.Env): Grant[] {
   return grants;
 }
 
-async function accessOf(request: Request, grants: readonly Grant[]): Promise<Access | undefined> {
+function applicationOf(env: Cloudflare.Env): AccessApplication | undefined {
+  const { THINGS_ACCESS_TEAM: team, THINGS_ACCESS_AUD: audience } = env;
+  return nonEmpty(team) && nonEmpty(audience) ? { team, audience } : undefined;
+}
+
+// The application's policy decides who gets in, so whoever it signed in is the owner.
+async function grantedBySignIn(
+  request: Request,
+  application: AccessApplication | undefined,
+): Promise<Access | undefined> {
+  if (application === undefined) return undefined;
+  return (await signedIn(request, application)) ? "full" : undefined;
+}
+
+async function grantedByToken(
+  request: Request,
+  grants: readonly Grant[],
+): Promise<Access | undefined> {
   const header = request.headers.get("Authorization") ?? "";
   const given = await digest(header.startsWith("Bearer ") ? header.slice("Bearer ".length) : "");
   for (const grant of grants) {

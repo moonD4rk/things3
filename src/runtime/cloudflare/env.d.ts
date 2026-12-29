@@ -6,6 +6,8 @@ declare namespace Cloudflare {
     THINGS_TIMEZONE?: string;
     THINGS_MCP_TOKEN?: string;
     THINGS_MCP_READ_TOKEN?: string;
+    THINGS_ACCESS_TEAM?: string;
+    THINGS_ACCESS_AUD?: string;
     THINGS_WRITES?: string;
   }
 }
